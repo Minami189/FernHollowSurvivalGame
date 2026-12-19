@@ -71,6 +71,44 @@ func run() -> void:
 	w.regrow()
 	check(w.regrowth.is_empty() and g.plants.back().kind=="balm" and g.plants.back().position.distance_to(old_pos)<220,"rare regrowth after load")
 	j.restore(base)
+	for species in ["quiller","frost_maw"]:
+		var ranged = c._spawn("Ranged",start+Vector2.RIGHT*90,species)
+		ranged.advance(0.01,c)
+		p.position += Vector2.DOWN*24
+		var lock := 0.36 if species=="quiller" else 0.30
+		ranged.advance(ranged.stats.windup-lock,c)
+		var mark: Vector2 = p.position
+		check(ranged.target==mark and ranged.aim_locked(),species+" follows movement until commitment")
+		p.position += Vector2.UP*95
+		ranged.advance(lock*0.5,c)
+		check(ranged.target==mark,species+" does not home")
+		if species=="quiller":
+			var origin: Vector2 = ranged.position
+			ranged.position += Vector2.RIGHT*12
+			var save: Dictionary = j.snapshot()
+			check(j.check.valid(save),"mid-flight save valid")
+			j.restore(save)
+			ranged = c.get_node("Ranged")
+			check(ranged.launch_point==origin and ranged.target==mark,"launch and target survive knockback and reload")
+		ranged.advance(lock*0.5+0.001,c)
+		check(s.health==100 and ranged.rest>0,species+" sidestep avoids impact")
+		p.position = mark
+		ranged.rest = 0
+		ranged.advance(0.01,c)
+		ranged.advance(ranged.stats.windup+0.01,c)
+		check(s.health<100,species+" hits stationary target")
+		j.restore(base)
+	for kind in ["melon","balm","bell"]:
+		var cast = g.spawn(kind,start+Vector2.RIGHT*70,true)
+		g.hostile(cast,0.01)
+		p.position += Vector2.DOWN*20
+		g.hostile(cast,0.33 if kind=="bell" else 0.18)
+		var mark: Vector2 = p.position
+		check(cast.aim==mark and cast.aim_locked(),kind+" tracks until release or final warning")
+		p.position += Vector2.UP*60
+		g.hostile(cast,0.5)
+		check(cast.aim==mark and s.health==100 and cast.cooldown>0,kind+" misses after dodge")
+		j.restore(base)
 	var violet = c._spawn("Violet",start+Vector2.RIGHT*60,"mottle")
 	violet.advance(0.01,c)
 	p.position = start+Vector2(60,55)

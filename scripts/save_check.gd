@@ -126,7 +126,7 @@ func valid(data: Variant) -> bool:
 		var actor: Variant = combat.actors[key]
 		if not actor is Dictionary or actor.get("species") not in Atlas.FAUNA or not actor.has_all(["route","repath","velocity","boss","origin","den","retreat","reach","warning","recovery","position","home","hp","alerted","windup","target","rest","idle","waypoint","returning","random"]):
 			return false
-		if not like(actor,initial.combat.actors.values()[0]):
+		if not like(actor,initial.combat.actors.values()[0]) or not actor.get("launch_point",actor.position) is Vector2:
 			return false
 		if actor.origin=="resident_den" and (actor.den<0 or actor.den>=combat.wild.dens.size() or actor.slot<0 or actor.slot>=5):
 			return false

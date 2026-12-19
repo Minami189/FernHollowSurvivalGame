@@ -1,3 +1,7 @@
+# Ranged attack warnings
+
+Enemies aim during windup. A gold marker means the target has locked. Check a Quillback by crossing its facing direction before release, then changing direction after launch. Try leaving a Frost Maw field during its last 0.30 seconds and standing inside for the next cast. Check simultaneous boss warnings for separate lock times.
+
 # Automated Windows builds
 
 The Windows release workflow publishes a tested ZIP on pushes to main and on manual runs from main. The packaging script also works locally with the Godot 4.8 console executable, matching Windows templates and an output directory outside the project. Check the release asset, extract the folder and launch the game to verify distribution.

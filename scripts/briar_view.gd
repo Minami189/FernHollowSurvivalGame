@@ -85,7 +85,7 @@ func _draw() -> void:
 		elif c.species=="frost_maw":
 			var radius: float = c.stats.impact_radius/unit_scale
 			draw_circle(p,radius,Color("47aff844"))
-			draw_arc(p,radius,0,TAU,44,Color("b9f9ff"),2)
+			draw_arc(p,radius,0,TAU,44,Color("ffe28c" if c.aim_locked() else "b9f9ff"),2)
 			for i in 12:
 				var ray := Vector2.RIGHT.rotated(i*TAU/12)
 				var rim := p+ray*radius*(1.0-progress)
@@ -93,13 +93,17 @@ func _draw() -> void:
 				if c.swing>0:
 					var foot := p+ray*radius*0.8
 					draw_colored_polygon(PackedVector2Array([foot+Vector2(-6,0),foot+Vector2(6,0),foot-Vector2(0,38*(1-release))]),Color("98e9ff"))
-		elif c.stats.reach>100:
-			var bolt := Vector2(0,-8).lerp(p,progress)
-			bolt.y -= 25*sin(progress*PI)
-			draw_line(bolt-direction*17,bolt,Color("763b3b"),5)
-			draw_line(bolt-direction*11,bolt,Color("fff4af"),3)
-			draw_line(p-Vector2(5,5),p+Vector2(5,5),Color("f77a56"),2)
-			draw_line(p-Vector2(-5,5),p+Vector2(-5,5),Color("f77a56"),2)
+		elif c.species=="quiller":
+			var marker := Color("ffe28c" if c.aim_locked() else "f77a56")
+			draw_line(p-Vector2(5,5),p+Vector2(5,5),marker,2)
+			draw_line(p-Vector2(-5,5),p+Vector2(-5,5),marker,2)
+			if c.windup>0 and c.aim_locked():
+				var t := clampf(1.0-c.windup/c.QUILL_FLIGHT,0,1)
+				var start: Vector2 = (c.launch_point-c.position)/unit_scale+Vector2(0,-8)
+				var bolt := start.lerp(p,t)-Vector2(0,25*sin(t*PI))
+				var heading := (p-start-Vector2(0,25*PI*cos(t*PI))).normalized()
+				draw_line(bolt-heading*17,bolt,Color("763b3b"),5)
+				draw_line(bolt-heading*11,bolt,Color("fff4af"),3)
 		else:
 			var radius: float = c.stats.reach/unit_scale
 			var begin := p.angle()-1.1
@@ -120,7 +124,7 @@ func _draw() -> void:
 			return
 	elif c.species in Art.SHAPES:
 		var bob := roundf(sin(clock*(17 if c.velocity.length()>0 else 4))*(2 if c.species=="frost_maw" else 1))
-		var face: float = -1 if (direction.x if c.windup>0 else c.velocity.x)<0 else 1
+		var face: float = -1 if (direction.x if c.windup>0 or c.swing>0 else c.velocity.x)<0 else 1
 		draw_rect(Rect2(-14,3,28,6),Color("51342b66"))
 		draw_set_transform(motion,0,Vector2(face,1))
 		Art.draw(self,c.species,Vector2(0,8+bob))

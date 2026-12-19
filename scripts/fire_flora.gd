@@ -29,7 +29,8 @@ static func tick(garden: Node2D,plant: StaticBody2D,delta: float) -> void:
 			if foes.is_empty():
 				plant.warning = 0
 				return
-			plant.aim = foes[0].position
+			if not plant.aim_locked():
+				plant.aim = foes[0].position
 			if plant.warning<=0:
 				garden.begin_cast(plant,plant.aim)
 				return
@@ -39,7 +40,7 @@ static func tick(garden: Node2D,plant: StaticBody2D,delta: float) -> void:
 			h.heading = plant.position.angle_to_point(plant.aim)
 			h.left = 5.0
 			garden.plant_effect.emit("fire",plant.position,Color("ff8033"))
-		if not foes.is_empty():
+		elif not foes.is_empty():
 			h.heading = rotate_toward(h.heading,plant.position.angle_to_point(foes[0].position),delta*0.85)
 		h.radius = REACH
 	else:

@@ -70,6 +70,15 @@ func wander(delta: float) -> void:
 		return
 	velocity = (waypoint-position).limit_length(stats.roam_speed*delta)/delta
 	move_and_slide()
+const Atlas = preload("res://scripts/atlas.gd")
+const QUILL_FLIGHT := 0.36
+var launch_point := Vector2.ZERO
+
+func aim_locked() -> bool:
+	if species=="quiller":
+		return windup<=QUILL_FLIGHT+0.000001
+	return species=="frost_maw" and windup<=Atlas.AIM_LOCK_SECONDS+0.000001
+
 var barrier := false
 var windup := 0.0
 var rest := 0.0
@@ -187,10 +196,11 @@ func advance(delta: float, arena: Node2D) -> void:
 		boss.advance(self,arena,delta)
 		return
 	if windup > 0:
-		if not barrier:
-			var bait: Node2D = null if species=="leech" else arena.garden.taunting_pet(self)
-			var focus: Vector2 = bait.position if bait else arena.player.position
-			target = position+(focus-position).limit_length(stats.reach)
+		if not aim_locked():
+			if not barrier:
+				target = position+(player_pos-position).limit_length(stats.reach)
+			if species=="quiller":
+				launch_point = position
 		windup = maxf(0,windup-attack_delta)
 		if windup <= 0:
 			rest = Guardian.ICE_RECOVERY if species=="queen" else stats.recovery
@@ -327,8 +337,9 @@ func resolve_attack(arena: Node2D) -> void:
 		return
 	if stats.reach>100:
 		arena.garden.hit_allies(target,stats.impact_radius,stats.damage,self)
-		if hero.distance_to(target)<=stats.impact_radius and arena.clear_path(position,hero):
-			arena.hurt_player(stats.damage,position,species)
+		var source := launch_point if species=="quiller" else position
+		if hero.distance_to(target)<=stats.impact_radius and arena.clear_path(source,hero):
+			arena.hurt_player(stats.damage,source,species)
 			if species=="frost_maw" and arena.player.shield_time<=0:
 				arena.player.slow_time = 3.0
 		return

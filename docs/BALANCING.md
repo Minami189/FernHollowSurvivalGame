@@ -74,3 +74,8 @@ A living deployed Hart protects the player regardless of distance or order. The 
 At 170 units per second for the player, the minimum enemy walking and roaming speed is 144.5. The floor applies to regular enemies and bosses. Attack timing, dashes, stuns and idle pauses keep their individual rules.
 
 Companions choose points within 118 units of the player, 68 for armored allies, or 74 around a guard position. Attacks and navigation around obstacles can take them outside these bounds temporarily. Ranged and support companions try to maintain about three quarters of their attack range. Health and hunger are capped at 100 and the gauges round remaining points up.
+
+
+## Ranged warnings
+
+Hostile instant ranged hits lock their target 0.30 seconds before release. This includes Frost Maw, wild plant beams and hexes, Gurgle, Screech, Rift and Meteor. Each parallel cast uses its own attack speed. Coalroot locks its opening direction and can steer slowly again during the stream. Quillback commits for the last 0.36 of its 0.88 seconds. Seeds and petals commit when their flight starts, 74% of the cast duration before impact.

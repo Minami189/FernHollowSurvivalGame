@@ -245,12 +245,16 @@ func run() -> void:
 	p.position += Vector2(0,25)
 	garden.hostile(witch,0.25)
 	check(witch.aim==p.position,"hex tracks initial movement")
+	garden.hostile(witch,0.07)
+	var hex_mark: Vector2 = witch.aim
 	p.position += Vector2(0,52)
-	garden.hostile(witch,0.45)
-	check(p.grass_time>0 and witch.aim==p.position,"hex tracks through the telegraph")
+	garden.hostile(witch,0.31)
+	check(p.grass_time==0 and witch.aim==hex_mark and witch.cooldown>0,"sidestep locked hex")
 	p.grass_time = 0
 	garden._physics_process(20.1)
 	check(witch.warning>0,"standing still retriggers after cooldown")
+	garden.hostile(witch,0.63)
+	check(p.grass_time>0,"standing on the locked hex still transforms")
 	j.restore(old)
 	var near = w.spawn("briar",start+Vector2(80,0),"wild")
 	var other = w.spawn("briar",start+Vector2(105,0),"wild")

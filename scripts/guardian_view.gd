@@ -113,6 +113,8 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	var tone := SNOW if frost else FIRE if actor.species=="maw" else Color("bdffbf")
 	var fill := Color(tone,0.31) if active else WARN
 	var edge := tone if active else Color("ff9961") if b.secondary else EDGE
+	if not active and b.aim_locked(actor.species):
+		edge = Color("ffe28c")
 	var progress := 0.0 if move=="" else clampf(1+t/b.windup(),0,1)
 	var spin := b.direction.angle()
 	if move in ["claw","ravage","screech","gurgle"]:

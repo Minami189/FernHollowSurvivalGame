@@ -112,6 +112,16 @@ func run() -> void:
 				check(b.volleys.is_empty(),"dive sand expires underground")
 				health.life.maximum = 200
 				health.health = 200
+			if move in ["gurgle","screech","rift","meteor"]:
+				hero.position += Vector2.DOWN*14
+				actor.advance(-b.elapsed/rate-0.30,arena)
+				var mark: Vector2 = hero.position
+				var locked_heading := b.direction
+				check(b.aim==mark,"ranged boss turns during "+move)
+				hero.position += Vector2.UP*100
+				actor.advance(0.28,arena)
+				check(b.aim==mark and b.direction==locked_heading,"final 300 ms locked "+move)
+				hero.position = mark
 			var remaining := -b.elapsed/rate
 			actor.advance(remaining-0.005,arena)
 			check(b.elapsed<0,"still charging "+move)

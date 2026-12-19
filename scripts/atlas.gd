@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AIM_LOCK_SECONDS := 0.30
 const BOUNDS := Rect2(-3200,-1440,8000,3840)
 const REGIONS := ["Mirewood","Honeyfen","Cinder Vale"]
 const ICE_ARENA_SCALE := 1.3

@@ -395,7 +395,8 @@ func hostile(plant: Plant, delta: float) -> void:
 		return
 	if plant.warning>0:
 		var tracking_range: float = plant.traits.get("hex",plant.traits.get("aura",180 if plant.traits.get("range",0)>100 else 86))
-		plant.aim = plant.position+(player.position-plant.position).limit_length(tracking_range)
+		if not plant.aim_locked():
+			plant.aim = plant.position+(player.position-plant.position).limit_length(tracking_range)
 		plant.warning = maxf(0,plant.warning-delta)
 		if plant.warning<=0:
 			if plant.kind not in ["hazel","loom"]:

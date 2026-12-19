@@ -325,17 +325,25 @@ func steer(actor: CharacterBody2D,player: Node2D,delta: float) -> void:
 func tempo() -> float:
 	return 1.2*1.3 if move=="claw" else 2.0 if move=="screech" else 1.0
 
+func cast_rate(species: String) -> float:
+	return attack_rate(species)*tempo()*(ICE_TEMPO if species=="queen" else 1.0)
+
+func aim_locked(species: String) -> bool:
+	return move in ["screech","gurgle","meteor","rift"] and -elapsed<=Atlas.AIM_LOCK_SECONDS*cast_rate(species)+0.000001
+
 func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 	var hero: CharacterBody2D = arena.player
 	if hero.position.distance_to(actor.home)>345*Atlas.arena_scale(actor.species):
 		finish(actor)
 		return
-	if elapsed<0 and not secondary:
+	# Identical parallel casts keep their spread. Other casts use their own clock.
+	var independent: bool = not secondary or move!=actor.boss.move
+	if elapsed<0 and independent and not aim_locked(actor.species):
 		var heading := actor.position.direction_to(hero.position)
 		if not heading.is_zero_approx():
 			var turn := direction.angle_to(heading)
 			for extra in extras:
-				if extra.elapsed<0:
+				if extra.move==move and extra.elapsed<0:
 					extra.direction = extra.direction.rotated(turn)
 					extra.aim = hero.position+(extra.aim-aim).rotated(turn)
 			direction = heading
@@ -344,9 +352,7 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 		if move=="appetite":
 			aim = actor.home+(aim-actor.home).limit_length(214)
 	var timing: Array = MOVES[move]
-	delta *= attack_rate(actor.species)*tempo()
-	if actor.species=="queen":
-		delta *= ICE_TEMPO
+	delta *= cast_rate(actor.species)
 	var previous := elapsed
 	elapsed += delta
 	if elapsed<0:

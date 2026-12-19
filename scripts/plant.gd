@@ -57,6 +57,8 @@ func draw_flower() -> void:
 	var tint := Color.WHITE.lerp(Color(1.6,1.4,1.1),progress)
 	if warning>0:
 		lean += sin(motion*46)*progress*2.0
+		if wild and not low:
+			lean += 6*position.direction_to(aim).x
 	elif beam>0:
 		lean += signf(aim.x-position.x)*beam*18
 	if kind=="melon" and aim!=Vector2.ZERO and aim.x<position.x:
@@ -89,7 +91,7 @@ func charge_particles() -> void:
 		if kind=="bell":
 			draw_line(point,point+direction*5,hue,2)
 	var target := aim-position
-	var color := Color("ff765b") if wild else hue
+	var color := Color("ffe28c" if aim_locked() else "ff765b") if wild else hue
 	if kind=="hazel" and not wild:
 		target = Vector2.ZERO
 		draw_arc(target,traits.hex,0,TAU,48,Color(hue,0.36),1.5)
@@ -117,8 +119,13 @@ func lightning() -> void:
 
 const FLIGHT_FRACTION := 0.74
 
+func aim_locked() -> bool:
+	if not wild or warning<=0 or kind in ["burr","pumpkin"]:
+		return false
+	return in_flight() if kind in ["melon","balm"] else warning<=Atlas.AIM_LOCK_SECONDS+0.000001
+
 func in_flight() -> bool:
-	return kind in ["melon","balm"] and warning>0 and warning<windup()*FLIGHT_FRACTION
+	return kind in ["melon","balm"] and warning>0 and warning<=windup()*FLIGHT_FRACTION+0.000001
 
 func volley() -> void:
 	var t := clampf(1.0-warning/(windup()*FLIGHT_FRACTION),0,1)

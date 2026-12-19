@@ -24,7 +24,7 @@ The normal sword recovers in 1.25 seconds. Other melee weapons recover in 0.75 s
 ## New wildlife and hostiles
 
 - Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
-- The Quillback tracks the target during its warning. Process its spines into Needle. Combine one Needle and two Pulp for a Pip Archer.
+- The Quillback tracks for 0.52 seconds. The gold cross marks where the quill will land 0.36 seconds later. Process its spines into Needle. Combine one Needle and two Pulp for a Pip Archer.
 - Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. One Ichor and two Nectar make a Rose Sprite at the lab.
 - Frost Maws channel a slowing field for 25 damage. One Rime and two Chime make a Thunder Finch.
 - Burning Axolotls flank in threes around fire pits and explode on death. One Spark and two Ray make a Sun Wisp. Its mark heals 18 without damaging enemies.
