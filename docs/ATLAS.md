@@ -14,7 +14,7 @@ C opens the workbench in range and hand crafting elsewhere. Discover ingredients
 | Sword | 2 Flint, 1 Vine, 1 Stick | 8 damage, 98 reach |
 | Seed Shot | 3 Pulp, 2 Wood, 1 Cord | Starts at 50. One Pulp reloads 25. |
 | Healing Patch | 1 Nectar, 1 Vine | Heals 25 HP |
-| Pike | 2 Needle, 2 Sticks, 1 Cord | 12 damage, 119 reach |
+| Pike | 2 Needle, 2 Sticks, 1 Cord | 12 damage, 170 reach, linear spear thrust, 135 uses |
 | Bloodroot Tonic | 1 Ichor, 2 Nectar | Heals 45 HP |
 | Ice Sabre | 2 Rime, 1 Sword, 1 Cord | 16 damage, 112 reach |
 | Flare Gun | 2 Spark, 2 Stone, 2 Wood | Starts at 18. One Spark reloads 9. |
@@ -105,12 +105,12 @@ Click the drop from a defeated organism. Place whole plants from the hotbar or p
 
 ### Companion field notes
 
-Each mobile form uses its own sprite in the world, inventory and hotbar. F6 shows the skill alongside the recipe. Select a plant and press A to grant the mobile item. Equip and click to deploy. Press J for the next party order.
+Each mobile form uses its own sprite in the world, inventory and hotbar. F6 shows the skill alongside the recipe. Select a plant and press A to grant the mobile item. Equip and click to deploy. Press J for the next party order. Mobile allies cannot target, channel, or damage a boss while the player is outside that boss's arena (`> 335 × arena_scale` from its lair center).
 
 | Companion | Skill |
 |---|---|
 | Lantern Imp | A mobile light source that shelters the player from darkness. It does not attack or heal. |
-| Shellback | 96 HP, 40% armor. Draws ordinary enemies within 160 units and retaliates when hit with a 5 damage slam within 84 units. |
+| Shellback | 96 HP, 40% armor. Closes into melee to attack (8 damage) and draws ordinary enemies within 160 units, retaliating when hit with a 5 damage slam within 84 units. |
 | Pip Archer | A winged melon archer shoots black seeds at up to 235 units. |
 | Rose Sprite | Heals nearby party members for 5 HP every two seconds. |
 | Silk Runner | Protects nearby allies and the player with 25% damage reduction. |

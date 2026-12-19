@@ -38,11 +38,11 @@ static func register(id: String,title: String) -> void:
 
 const ROAST := {"chicken_meat":"roast_chicken","boar_meat":"roast_boar"}
 const HEAL := {"roast_chicken":10,"roast_boar":10,"patch":25,"tonic":45}
-const WEARING_BLADES := ["sword","thorn"]
+const WEARING_BLADES := ["sword","thorn","pike"]
 const SWORDS := ["sword","thorn","ice_sabre"]
 const WEAPONS := {
 	"sword":[8,1.25,98,114,0],"seed_shot":[9,0.25,335,0,50],
-	"pike":[12,0.75,119,52,0],"ice_sabre":[16,0.75,112,125,0],"flare_gun":[24,0.58,410,0,18]
+	"pike":[12,0.75,170,0,0],"ice_sabre":[16,0.75,112,125,0],"flare_gun":[24,0.58,410,0,18]
 }
 
 static func _static_init() -> void:

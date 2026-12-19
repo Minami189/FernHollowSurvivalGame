@@ -69,17 +69,28 @@ func run() -> void:
 	check(g.plants.size()==before,"rose placement is idempotent")
 	for id in Pack.WEARING_BLADES:
 		bag.slots[0] = Pack.make(id)
-		check(bag.slots[0].durability==68,id+" starts at 68")
+		check(bag.slots[0].durability==135,id+" starts at 135")
 		bag.slots[0].durability = 1
 		c.recovery = 0
 		c.attack()
 		check(bag.slots[0].is_empty(),id+" breaks on final swing")
 	c.recovery = 0
+	bag.slots[0] = Pack.make("pike")
+	p.aim = Vector2.RIGHT
+	var far_target = w.spawn("boar",start+Vector2(165,0),"game")
+	var side_target = w.spawn("boar",start+Vector2(100,48),"game")
+	c.attack()
+	check(bag.slots[0].durability==134 and c.blade=="pike" and c.reach==170,"pike wears durability and uses 170 reach")
+	check(far_target.life.current==52 and side_target.life.current==64,"pike thrusts long straight line and misses off-axis")
+	for enemy in [far_target,side_target]:
+		c.enemies.erase(enemy)
+		enemy.queue_free()
+	c.recovery = 0
 	bag.slots[0] = Pack.make("sword")
 	p.aim = Vector2.RIGHT
 	var a = w.spawn("boar",start+Vector2(35,0),"game")
 	c.attack()
-	check(bag.slots[0].durability==67 and c.recovery==1.25 and a.life.current==56,"normal sword single hit and cooldown")
+	check(bag.slots[0].durability==134 and c.recovery==1.25 and a.life.current==56,"normal sword single hit and cooldown")
 	c.attack()
 	check(a.life.current==56,"attack blocked during cooldown")
 	Input.action_press("move_right")

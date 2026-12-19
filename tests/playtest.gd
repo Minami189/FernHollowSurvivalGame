@@ -59,7 +59,7 @@ func run() -> void:
 	old.field.chest[0].durability = 0
 	check(journal.check.valid(old),"pre-map save accepted")
 	journal.store.migrate_v3(old)
-	check(journal.check.valid(old) and old.life.items[0].durability==68 and old.field.chest[0].durability==68,"old swords receive durability")
+	check(journal.check.valid(old) and old.life.items[0].durability==135 and old.field.chest[0].durability==135,"old swords receive durability")
 	journal.restore(original)
 	var life = session.state
 	life.darkness_hit.connect(func() -> void: slashes += 1)

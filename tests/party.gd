@@ -136,5 +136,51 @@ func run() -> void:
 	for i in 35:
 		await physics_frame
 	check(archer.position.distance_to(archer.guard)<80,"stays on guard")
+	g.restore_party(empty)
+	check(g.order==0,"back to follow for melee check")
+	p.position = Vector2(900,480)
+	for kind in ["pumpkin","burr","coal"]:
+		g.restore_party(empty)
+		var brawler = g.add_pet(kind,p.position)
+		if kind!="pumpkin":
+			brawler.cooldown = 5.0
+		var enemy: CharacterBody2D = c._spawn("MeleeTarget_"+kind,p.position+Vector2(130,0))
+		var start_gap: float = brawler.position.distance_to(enemy.position)
+		for i in 45:
+			brawler._physics_process(1.0/60)
+		var end_gap: float = brawler.position.distance_to(enemy.position)
+		check(end_gap<start_gap and end_gap<=42.0,kind+" closes into melee range instead of kiting")
+		if kind=="pumpkin":
+			check(enemy.life.current<48,"shellback attacks in melee")
+		c.enemies.erase(enemy)
+		enemy.free()
+	var stag := c.get_node("stag") as CharacterBody2D
+	var stag_hp: float = stag.life.current
+	var outside: Vector2 = stag.home+Vector2(360,0)
+	p.position = outside
+	stag.position = stag.home+Vector2(200,0)
+	for kind in ["melon","pumpkin","bell"]:
+		g.restore_party(empty)
+		var ally = g.add_pet(kind,stag.position+Vector2(30,0))
+		ally.focus = str(stag.name)
+		ally.cooldown = 0.0
+		ally._physics_process(0.016)
+		if kind=="pumpkin":
+			ally.slam()
+		check(ally.focus=="" and stag.life.current==stag_hp,kind+" does not attack boss while player is outside arena")
+	var bridge_foe: CharacterBody2D = c._spawn("ChainBridge",stag.position+Vector2(50,0))
+	g.restore_party(empty)
+	var finch = g.add_pet("bell",bridge_foe.position+Vector2(20,0))
+	finch.cooldown = 0.0
+	finch.chain(bridge_foe)
+	check(stag.life.current==stag_hp,"chain lightning skips boss while player is outside arena")
+	c.enemies.erase(bridge_foe)
+	bridge_foe.free()
+	g.restore_party(empty)
+	p.position = stag.home+Vector2(280,0)
+	var active_archer = g.add_pet("melon",stag.position+Vector2(60,0))
+	active_archer.cooldown = 0.0
+	active_archer._physics_process(0.016)
+	check(stag.life.current<stag_hp,"ally attacks boss once player is inside arena")
 	world.free()
 	quit(int(failed))

@@ -86,14 +86,15 @@ func slam() -> void:
 	flash = 0.36
 	garden.plant_effect.emit("thump",position,Color("ffb44f"))
 	for enemy in garden.targets(self,position,84):
-		garden.hurt_foe(enemy,5,position)
+		if garden.boss_engaged(enemy):
+			garden.hurt_foe(enemy,5,position)
 
 func tag(enemy: Node2D) -> String:
 	return str(enemy.name) if enemy is CharacterBody2D else "plant"+str(enemy.position)
 
 func find_focus() -> Node2D:
 	for enemy in garden.arena.enemies+garden.plants:
-		if enemy is CharacterBody2D and enemy.neutral():
+		if enemy is CharacterBody2D and (enemy.neutral() or not garden.boss_engaged(enemy)):
 			continue
 		if tag(enemy)==focus and (enemy is CharacterBody2D or enemy.wild):
 			return enemy
@@ -109,7 +110,7 @@ func chain(first: Node2D) -> void:
 		garden.hurt_foe(target,5,position)
 		var next: Node2D
 		for enemy in garden.targets(target,target.position,110):
-			if enemy not in hit:
+			if enemy not in hit and garden.boss_engaged(enemy):
 				next = enemy
 				break
 		if not next:
@@ -183,7 +184,7 @@ func follow_point(hero: Vector2,delta: float,index: int,reach: float) -> Vector2
 	var gap := position.distance_to(hero)
 	var foes: Array[Node2D] = []
 	if not melee and garden.order!=2 and gap<200:
-		foes = garden.targets(self,position,reach+65)
+		foes = garden.targets(self,position,reach+65).filter(func(foe: Node2D) -> bool: return garden.boss_engaged(foe))
 	var kite := not foes.is_empty()
 	var support := role in ["Medic","Healer","Lantern","Guardian","Protector"]
 	var danger := false
@@ -252,13 +253,15 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	var hero: Vector2 = guard if garden.order==1 else garden.player.position
 	var index: int = garden.allies.find(self)
-	var reach := float({"melon":235,"bell":235,"flare":235,"coal":148,"burr":180}.get(kind,135))
+	var melee := role=="Armored"
+	var reach := float({"melon":235,"bell":235,"flare":235,"coal":148,"burr":180,"pumpkin":42}.get(kind,135))
+	var engage_reach := 42.0 if melee else reach
 	var anchor := follow_point(hero,delta,index,reach)
 	if position.distance_to(hero)>245:
 		regroup = true
 	if regroup and position.distance_to(hero)<86:
 		regroup = false
-	if regroup or garden.order==2 or role in ["Healer","Medic","Lantern"] or kind=="pumpkin":
+	if regroup or garden.order==2 or role in ["Healer","Medic","Lantern"]:
 		remaining = 0
 		focus = ""
 		travel(hero if regroup else anchor,delta)
@@ -269,40 +272,46 @@ func _physics_process(delta: float) -> void:
 	if not locked:
 		focus = ""
 		for candidate in garden.targets(self,hero,260):
-			if kind=="burr" and candidate is StaticBody2D:
+			if (kind=="burr" and candidate is StaticBody2D) or not garden.boss_engaged(candidate):
 				continue
 			locked = candidate
 			focus = tag(candidate)
 			break
-	if locked and (position.distance_to(locked.position)>reach or not garden.visible_target(self,locked)):
-		anchor = locked.position if role=="Armored" else locked.position+locked.position.direction_to(position)*reach*0.72
-	elif locked and cooldown<=0:
-		var foe := locked
-		goal = foe.position
-		if goal.x!=position.x:
-			facing = signf(goal.x-position.x)
-		if kind=="coal" and position.distance_to(goal)>36:
-			travel(goal,delta)
-			return
-		cooldown = 1.1
-		match kind:
-			"bell":
-				chain(foe)
-			"coal","burr","flare":
-				focus = tag(foe)
-				mark = goal
-				remaining = {"coal":3.0,"burr":0.7,"flare":2.0}[kind]
-				cooldown = {"coal":4.0,"burr":10.0,"flare":5.0}[kind]
-				pulse = 0.5
-				if kind=="coal":
-					garden.hurt_foe(foe,7,position)
-				garden.plant_effect.emit("bud_charge",position,Color.WHITE)
-			_:
-				tracer = 0.16
-				if kind=="melon":
-					cooldown = 0.9
-				garden.hurt_foe(foe,14 if Atlas.FLORA[kind][3] in Atlas.BOSSES else 8,position)
-	var strolling: bool = focus=="" and not evading and role!="Armored" and garden.player.velocity.length()<5 and position.distance_to(hero)<120
+	if locked:
+		var distance := position.distance_to(locked.position)
+		var can_roll: bool = kind=="burr" and cooldown<=0 and distance<=reach
+		var close_enough: bool = distance<=engage_reach or can_roll
+		if melee:
+			anchor = locked.position+locked.position.direction_to(position)*24.0
+		if not close_enough or not garden.visible_target(self,locked):
+			anchor = locked.position if melee else locked.position+locked.position.direction_to(position)*reach*0.72
+		elif cooldown<=0:
+			var foe := locked
+			goal = foe.position
+			if goal.x!=position.x:
+				facing = signf(goal.x-position.x)
+			if kind=="coal" and distance>36:
+				travel(goal,delta)
+				return
+			cooldown = 1.1
+			match kind:
+				"bell":
+					chain(foe)
+				"coal","burr","flare":
+					focus = tag(foe)
+					mark = goal
+					remaining = {"coal":3.0,"burr":0.7,"flare":2.0}[kind]
+					cooldown = {"coal":4.0,"burr":10.0,"flare":5.0}[kind]
+					pulse = 0.5
+					if kind=="coal":
+						garden.hurt_foe(foe,7,position)
+					garden.plant_effect.emit("bud_charge",position,Color.WHITE)
+				_:
+					tracer = 0.16
+					if kind=="melon":
+						cooldown = 0.9
+					garden.hurt_foe(foe,14 if Atlas.FLORA[kind][3] in Atlas.BOSSES else 8,position)
+	var strolling: bool = focus=="" and not evading and not melee and garden.player.velocity.length()<5 and position.distance_to(hero)<120
 	travel(anchor,delta,78.0 if strolling else 205.0)
 
 func _draw() -> void:

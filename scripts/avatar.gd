@@ -196,11 +196,15 @@ func hold(id: String,step: float) -> void:
 	if id in ["sword","ice_sabre","pike","thorn"]:
 		var combat := $"../../Combat"
 		var heading := player.aim.angle()-0.6*side
-		var length := 36.0 if id=="sword" else 42.0
+		var length := 36.0 if id=="sword" else 58.0 if id=="pike" else 42.0
 		if combat.slash>0:
 			var t: float = 1-combat.slash/0.24
-			heading = combat.angle+lerpf(-combat.spread,combat.spread,minf(1,t*1.45))
-			hand = Vector2.RIGHT.rotated(heading)*13
+			if id=="pike":
+				heading = combat.angle
+				hand = Vector2.RIGHT.rotated(heading)*(10.0+sin(minf(1.0,t*1.35)*PI)*26.0)
+			else:
+				heading = combat.angle+lerpf(-combat.spread,combat.spread,minf(1,t*1.45))
+				hand = Vector2.RIGHT.rotated(heading)*13
 		var along := Vector2.RIGHT.rotated(heading)
 		draw_set_transform(hand+along*length*0.46,heading+PI/4,Vector2.ONE*length/(30 if id=="thorn" else 20))
 		Icons.paint(self,id)

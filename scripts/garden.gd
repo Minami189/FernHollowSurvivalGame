@@ -238,6 +238,11 @@ func targets(source: Node2D,center: Vector2,radius: float) -> Array[Node2D]:
 	found.sort_custom(func(a: Node2D,b: Node2D) -> bool: return center.distance_squared_to(a.position)<center.distance_squared_to(b.position))
 	return found
 
+func boss_engaged(foe: Node2D) -> bool:
+	if not (foe is CharacterBody2D and foe.boss):
+		return true
+	return player.position.distance_to(foe.home)<=335.0*Atlas.arena_scale(foe.species)
+
 func hurt_foe(foe: Node2D,power: float,source := Vector2.INF) -> float:
 	if foe is Plant:
 		var before: float = foe.hp

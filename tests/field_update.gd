@@ -166,6 +166,15 @@ func run() -> void:
 	tools.life.items[1] = Pack.make("pumpkin_armor")
 	j.store.migrate_v5(tools)
 	check(tools.life.items[0].durability==27 and tools.field.chest[0].durability==54 and tools.field.drops["0"].item.durability==68 and tools.life.items[1].durability==120,"only tools and blades gain 50 percent durability")
+	var v6_tools := base.duplicate(true)
+	v6_tools.life.items[0] = Pack.make("axe")
+	v6_tools.life.items[0].durability = 54
+	v6_tools.life.items[1] = Pack.make("pike")
+	v6_tools.life.items[1].durability = 0
+	v6_tools.field.chest[0] = Pack.make("sword")
+	v6_tools.field.chest[0].durability = 68
+	j.store.migrate_v6(v6_tools)
+	check(v6_tools.life.items[0].durability==108 and v6_tools.life.items[1].durability==135 and v6_tools.field.chest[0].durability==135,"v6 migration doubles tools and initializes pike durability")
 	var old := base.duplicate(true)
 	old.erase("map_cover")
 	old.field.erase("planted_once")
@@ -193,7 +202,7 @@ func run() -> void:
 	check(not migrated.is_empty(),"older journey can open")
 	if not migrated.is_empty():
 		j.restore(migrated.resume)
-		check(f.bag.slots.size()==20 and f.chest.slots.size()==30 and f.bag.slots[14].durability==68 and f.chest.slots[7].durability==68,"storage migration preserves slots and blades")
+		check(f.bag.slots.size()==20 and f.chest.slots.size()==30 and f.bag.slots[14].durability==135 and f.chest.slots[7].durability==135,"storage migration preserves slots and blades")
 	j.restore(base)
 	f.bag.slots[0] = Pack.make("sword")
 	for i in 12:

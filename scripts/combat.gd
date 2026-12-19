@@ -10,6 +10,7 @@ const Item = preload("res://scripts/item.gd")
 const Briar = preload("res://scenes/briar.tscn")
 const MIN_WALK_RATIO := 0.85
 const CELL := 20
+const PIKE_HALF_WIDTH := 10.0
 @onready var player := $"../Player" as CharacterBody2D
 @onready var field := $"../Foraging"
 @onready var survival = $"../Session".state
@@ -262,6 +263,15 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		enemy.name = "Fallen"+str(enemy.get_instance_id())
 		enemy.queue_free()
 
+func in_melee(target: Vector2,pad: float,close_fallback := true) -> bool:
+	var offset: Vector2 = target-player.position
+	var dir := Vector2.RIGHT.rotated(angle)
+	if blade=="pike":
+		var along := offset.dot(dir)
+		var perp := absf(offset.dot(dir.orthogonal()))
+		return along>=0.0 and along<=reach+pad and perp<=PIKE_HALF_WIDTH+pad
+	return offset.length()<=reach+pad and ((close_fallback and offset.length()<pad) or absf(dir.angle_to(offset))<=spread)
+
 func attack() -> void:
 	if field.use_left>0 or player.stun_time>0 or player.grass_time>0 or garden.active or recovery > 0 or field.opened or survival.health <= 0:
 		return
@@ -289,23 +299,20 @@ func attack() -> void:
 		slash = 0.24
 		blade = item.id
 		for plant in garden.plants.duplicate():
-			var gap: Vector2 = plant.position-player.position
-			if plant.wild and gap.length() <= reach+12 and absf(player.aim.angle_to(gap)) <= spread and garden.visible_target(player,plant):
+			if plant.wild and in_melee(plant.position,12.0,false) and garden.visible_target(player,plant):
 				garden.damage(plant,item.damage)
 		var targets: Array[CharacterBody2D] = []
 		for creature in enemies:
 			if creature.life.current<=0 or (creature.boss and creature.boss.hidden()):
 				continue
-			var offset: Vector2 = creature.position-player.position
-			if creature.attached or offset.length() <= reach+18*creature.get_node("Shape").scale.x and (offset.length()<18 or absf(player.aim.angle_to(offset)) <= spread):
+			if creature.attached or in_melee(creature.position,18.0*creature.get_node("Shape").scale.x):
 				if creature.attached or clear_path(player.position,creature.position):
 					targets.append(creature)
 		var cleave := item.id in Pack.SWORDS and targets.size()>1
 		for creature in targets:
 			strike(creature,item.damage*(0.6 if cleave else 1.0))
 		for i in wild.dens.size():
-			var gap: Vector2 = wild.dens[i].pos-player.position
-			if wild.dens[i].species!="leech" and gap.length()<=reach+30 and (gap.length()<30 or absf(player.aim.angle_to(gap))<=spread) and clear_path(player.position,wild.dens[i].pos):
+			if wild.dens[i].species!="leech" and in_melee(wild.dens[i].pos,30.0) and clear_path(player.position,wild.dens[i].pos):
 				wild.Den.damage(wild,i,item.damage)
 	recovery = item.interval if item.ammo_capacity>0 or item.id in Pack.SWORDS else 0.75
 	attack_time = minf(0.24,recovery)
@@ -402,6 +409,19 @@ func _draw() -> void:
 	if slash > 0:
 		var tint := Color({"sword":"ffe496","thorn":"a5ee66","ice_sabre":"7be9ff","pike":"ffc383","axe":"e3bd9c"}.get(blade,"e9ebe3"))
 		var t := 1.0-slash/0.24
+		if blade=="pike":
+			var dir := Vector2.RIGHT.rotated(angle)
+			var ext := sin(minf(1.0,t*1.35)*PI)
+			var base := player.position+dir*14.0
+			var tip := player.position+dir*lerpf(28.0,reach,ext)
+			var side := dir.orthogonal()
+			var alpha := 1.0-t*t
+			draw_line(base,tip,Color(tint,0.42*alpha),10.0*(1.0-t*0.5))
+			draw_line(base,tip,Color(tint,0.85*alpha),4.0)
+			draw_line(player.position+dir*lerpf(28.0,reach*0.45,ext),tip,Color(Color.WHITE,0.9*alpha),2.5)
+			var head := PackedVector2Array([tip+dir*10.0,tip-dir*14.0+side*7.0,tip-dir*14.0-side*7.0])
+			draw_colored_polygon(head,Color(Color.WHITE,0.92*alpha))
+			return
 		var tip := angle+lerpf(-spread,spread,minf(1,t*1.45))
 		var radius := reach*0.67
 		var start := maxf(angle-spread,tip-spread*1.22)+maxf(0,t-0.7)*spread*3.5
