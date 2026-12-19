@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION := 4
+const VERSION := 5
 const MAGIC := 0x46535231
 const LIMIT := 16777216
 var folder := "user://journeys"
@@ -86,9 +86,28 @@ func read(path: String) -> Dictionary:
 	if version<4:
 		for state in [data.dawn,data.resume]:
 			migrate_v3(state)
+	if version<5:
+		for state in [data.dawn,data.resume]:
+			migrate_v4(state)
 	if data.dawn.life.night or data.dawn.life.day!=data.resume.life.day:
 		return {}
 	return data
+
+func migrate_v4(state: Dictionary) -> void:
+	# Preserve the fraction of daylight or night already played.
+	const TUNING = preload("res://data/survival.tres")
+	const RULES = preload("res://data/encounters.tres")
+	var life: Dictionary = state.life
+	var old_night := minf(480.0,240.0+24.0*(life.day-1))
+	var new_night: float = TUNING.night_seconds(life.day)
+	if life.night:
+		life.elapsed *= new_night/old_night
+		var waves: Dictionary = state.combat.waves
+		waves.next = RULES.warning_seconds+new_night*waves.launched/RULES.wave_count(life.day)
+	else:
+		life.elapsed *= (TUNING.cycle_seconds-new_night)/(1200.0-old_night)
+	for site in state.field.sites.values():
+		site.wait *= TUNING.cycle_seconds/1200.0
 
 func migrate_v3(state: Dictionary) -> void:
 	# Validated legacy stacks used zero for indestructible swords.

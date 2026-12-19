@@ -57,10 +57,11 @@ func safe(distance: float) -> bool:
 	return sheltered or not night or (fuel > 0 and distance <= tuning.light_radius)
 
 func night_share() -> float:
-	return minf(0.4,0.2+0.02*(day-1))
+	return tuning.night_seconds(day)/tuning.cycle_seconds
 
 func duration() -> float:
-	return tuning.phase_seconds*2*(night_share() if night else 1.0-night_share())
+	var dark := tuning.night_seconds(day)
+	return dark if night else tuning.cycle_seconds-dark
 
 func advance(seconds: float, moving: bool, distance: float) -> void:
 	# Split at boundaries so a partial tick of darkness never counts as a full one.

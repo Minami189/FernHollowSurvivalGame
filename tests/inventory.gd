@@ -92,7 +92,7 @@ func run() -> void:
 	for i in 3:
 		f.cooldown = 0
 		mouse(MOUSE_BUTTON_LEFT,f.get_canvas_transform()*trunk)
-	check(f.sites[tree].wait == 3600.0,"tree three-day timer")
+	check(f.sites[tree].wait == 1800.0,"tree three-day timer")
 	check(f.drops.size()==1 and pack.total("wood")==6,"wood waits on ground")
 	check(not f.player.test_move(f.player.transform,Vector2(-48,0)),"harvest clears tree collision")
 	if DisplayServer.get_name() != "headless":
@@ -181,12 +181,12 @@ func run() -> void:
 			mouse(MOUSE_BUTTON_LEFT,f.get_canvas_transform()*Vector2(f.sites[key].pos))
 		check(pack.total(id)==old and f.drops.size()==1,id+" spawned on ground")
 		if id in ["vine","berries"]:
-			check(f.sites[key].wait == 1200.0,id+" one-day timer")
+			check(f.sites[key].wait == 600.0,id+" one-day timer")
 		if id == "stone":
 			check(world.obstacles[key].disabled and pack.slots[1].durability==33,"boulder clears and pick wears")
 			var mined: Dictionary = f.snapshot()
-			check(f.sites[key].wait == 3600.0,"boulder three-day timer")
-			f.tick(3599)
+			check(f.sites[key].wait == 1800.0,"boulder three-day timer")
+			f.tick(1799)
 			check(world.obstacles[key].disabled,"boulder absent before three days")
 			f.tick(1)
 			check(not world.obstacles[key].disabled,"boulder returns")

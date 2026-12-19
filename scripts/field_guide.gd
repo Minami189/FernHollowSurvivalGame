@@ -81,7 +81,7 @@ func refresh(g: Node) -> void:
 	if s.night or s.duration()-s.elapsed<55:
 		if p.distance_to(fire)>s.tuning.reach:
 			point("Return to the campfire   •   F to stoke",fire)
-		elif s.fuel<maxf(120,s.duration()-s.elapsed if s.night else 240):
+		elif s.fuel<maxf(120,s.duration()-s.elapsed if s.night else s.tuning.night_seconds(s.day)+s.duration()-s.elapsed):
 			if s.wood>0:
 				point("F  •  Stoke the campfire with wood",fire)
 			elif bag.total("axe")>0:

@@ -1,6 +1,6 @@
 # Current field tuning
 
-Each 1,200-second cycle starts with daylight. Night starts at 20% and gains two percentage points per day until reaching 40% on day 11. Nights 1–5 have two waves. From night 6 there are three. The final early wave can flank the player.
+Each 600-second cycle starts with daylight. Day 1 has seven minutes of daylight and three minutes of night. Each new day shifts 12 seconds from daylight to night through day 11, when both last five minutes. Nights 1–5 have two waves. From night 6 there are three. The final early wave can flank the player.
 
 Ordinary hits cause 0.2 seconds of stun and a 320-unit/s initial shove. Bosses receive reduced knockback. Chickens have 16 HP. The Mottle thrusts along a straight lane. The Skipper commits to its charge at release. With all moves available, Swamp Puppy weights bite, smack and gurgle at 48, 28 and 24. Its 10% double uses a 0.3-second second windup.
 
@@ -27,7 +27,7 @@ Stage 1 uses data/motion.tres. Edit this resource in the Inspector. Introduce ty
 | Stage | Target | Purpose |
 |---|---|---|
 | 1 | 170 px/s walk, 600 px/s dash for 0.15 s, 1.2 s between starts | 90 px unobstructed burst |
-| 2 | 600 seconds day + 600 night | Fixed preparation and defense windows |
+| 2 | 600 seconds per full cycle | Night grows from 180 to 300 seconds |
 | 2 | Tentative 1% idle or 2% moving per 30 seconds | Food pressure |
 | 2 | 3 s darkness grace, starvation 2 HP/s, regen 1 HP/s above 70% hunger | Fair recovery opportunities |
 | 3 | 15 slots including 8 hotbar | Carrying and access limits |
@@ -35,7 +35,7 @@ Stage 1 uses data/motion.tres. Edit this resource in the Inspector. Introduce ty
 | 9 | Tentative 2 / 4 / 6 / 8 allies | Progression and AI budget |
 | 10 | Initially 3 upgrade levels and 1 active weapon mutation | Separate power from behavior |
 
-Stage 2 uses data/survival.tres. Both phases share phase_seconds. Fade lasts 20 seconds on each side of a boundary. Health and hunger start at 100. The fire burns continuously for 720 seconds initially, up to 1200 seconds. Each of six temporary logs adds up to 120 seconds within 88 px. Safe radius is 170 px. Test acceleration defaults to 20x. Values are provisional. Keep percentages between 0 and 100.
+Stage 2 uses data/survival.tres. The cycle_seconds setting controls the full cycle. Fade lasts 20 seconds on each side of a boundary. Health and hunger start at 100. The fire burns continuously for 720 seconds initially, up to 1200 seconds. Each of six temporary logs adds up to 120 seconds within 88 px. Safe radius is 170 px. Test acceleration defaults to 20x. Values are provisional. Keep percentages between 0 and 100.
 
 ## Stage 3 defaults
 
@@ -53,7 +53,7 @@ Foraging building_clearance defaults to 200 world pixels from the centers of cam
 
 Briar defaults use 65 px home radius, 29 px/s wander speed and 1.8 to 4.5 s pauses. A chase may leave the home radius. Footsteps use 48 px of ordinary movement per step. Moving briars chitter at 2.4 to 5.5 s intervals with distance attenuation. Spore and blade sounds follow accepted attacks.
 
-Regrowth counts complete day/night cycles from harvest. Trees, boulders and flint outcrops wait three cycles. Vines, berry bushes and loose repair supplies wait one. At 600 seconds per phase these intervals are 3600 and 1200 simulation seconds. Occupied tree sites and unavailable random positions defer spawning until clear.
+Regrowth counts complete day/night cycles from harvest. Trees, boulders and flint outcrops wait three cycles. Vines, berry bushes and loose repair supplies wait one. These intervals are 1,800 and 600 simulation seconds. Occupied tree sites and unavailable random positions defer spawning until clear.
 
 ## Stage 6
 Hit recoil starts at 180 units/s and loses 1600 units/s². The thump sits 10 dB below ordinary actions. Plants heal 1 HP/s in light. Each repair costs one matching matter for up to 40 HP. Salvage returns one matter or one wood for a post. Light radius is 144, turret range 220, and placement reach 200. One glow adds 60 night seconds, with a 120-second cap. Individual refuelling may become a chore for large bases. Test upkeep before increasing post counts.

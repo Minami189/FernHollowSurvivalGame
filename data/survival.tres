@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-phase_seconds = 600
+cycle_seconds = 600
 fade_seconds = 20
 health_max = 100
 hunger_max = 100

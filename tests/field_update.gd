@@ -43,12 +43,12 @@ func run() -> void:
 	var s = c.survival
 	var base: Dictionary = j.snapshot()
 	var start: Vector2 = p.position
-	for d in [1,5,6,11,20]:
+	for d in range(1,14):
 		s.day = d
 		s.night = true
 		var night: float = s.duration()
 		s.night = false
-		check(is_equal_approx(night+s.duration(),1200.0) and is_equal_approx(night,minf(480,240+24*(d-1))),"night length day "+str(d))
+		check(is_equal_approx(night+s.duration(),600.0) and is_equal_approx(night,minf(300,180+12*(d-1))),"night length day "+str(d))
 		check(w.rules.wave_count(d)==(2 if d<6 else 3),"wave count day "+str(d))
 	s.day = 1
 	directions.refresh(g)
@@ -87,6 +87,17 @@ func run() -> void:
 		blue.advance(1.0/60,c)
 	check(s.health==90 and p.stun_time==0.2 and blue.charge.is_zero_approx(),"contact ends charge and stuns once")
 	j.restore(base)
+	var previous := base.duplicate(true)
+	previous.life.elapsed = 480.0
+	previous.field.sites.branch.wait = 900.0
+	j.store.migrate_v4(previous)
+	check(previous.life.elapsed==210.0 and previous.field.sites.branch.wait==450.0,"legacy daylight and regrowth progress")
+	previous = base.duplicate(true)
+	previous.life.night = true
+	previous.life.elapsed = 120.0
+	previous.combat.waves.launched = 1
+	j.store.migrate_v4(previous)
+	check(previous.life.elapsed==90.0 and previous.combat.waves.next==102.0,"legacy night progress and next wave")
 	var old := base.duplicate(true)
 	old.erase("map_cover")
 	old.field.erase("planted_once")

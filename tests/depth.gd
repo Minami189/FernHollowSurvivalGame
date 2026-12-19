@@ -50,7 +50,7 @@ func run() -> void:
 		for i in 2:
 			field.cooldown = 0
 			field.gather(id)
-		field.tick(1199)
+		field.tick(599)
 		check(site.wait==1,id+" still depleted")
 		field.tick(1)
 		check(site.wait==0,id+" returns at one full cycle")

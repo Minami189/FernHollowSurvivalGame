@@ -281,7 +281,7 @@ func gather(key: String) -> void:
 	if last:
 		site.hits = 0
 		var days := loose_regrow_days if loose else item.regrow_days
-		site.wait = days * session.state.tuning.phase_seconds * 2.0
+		site.wait = days * session.state.tuning.cycle_seconds
 		if loose:
 			tell("+%d  %s" % [amount,item.title])
 		else:

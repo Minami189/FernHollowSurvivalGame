@@ -88,9 +88,9 @@ General:
 
 ## 5.2 Day and night
 
-- One complete day lasts 20 real-time minutes.
-- Daylight lasts 10 minutes.
-- Nighttime lasts 10 minutes.
+- One complete cycle lasts 10 real-time minutes.
+- Day 1 starts with seven minutes of daylight followed by three minutes of night.
+- Each new day adds 12 seconds to the night and removes 12 seconds of daylight until both last five minutes on day 11.
 - The day/night cycle uses a fixed timer.
 - Players cannot skip daytime.
 - The game can be manually paused.
