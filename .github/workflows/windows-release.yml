@@ -1,0 +1,62 @@
+name: Windows release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fern-hollow-windows-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install Godot 4.8 and Windows release templates
+        working-directory: ${{ runner.temp }}
+        run: |
+          $url = 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable'
+          function Get-VerifiedArchive($Suffix, $Hash) {
+            curl.exe --fail --location --silent --show-error --retry 3 --output $Suffix "$($url)_$Suffix"
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash $Suffix -Algorithm SHA256).Hash -ne $Hash) {
+              throw "Download or hash check failed for $Suffix"
+            }
+          }
+          Get-VerifiedArchive 'win64.exe.zip' 'a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001'
+          Get-VerifiedArchive 'export_templates.tpz' 'b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78'
+          Expand-Archive -LiteralPath win64.exe.zip -DestinationPath engine
+          $templates = New-Item -ItemType Directory -Force -Path "$env:APPDATA/Godot/export_templates/4.8.stable"
+          $archive = [IO.Compression.ZipFile]::OpenRead("$PWD/export_templates.tpz")
+          try {
+            foreach ($name in 'windows_release_x86_64.exe','windows_release_x86_64_console.exe') {
+              $entry = $archive.GetEntry("templates/$name")
+              [IO.Compression.ZipFileExtensions]::ExtractToFile($entry,(Join-Path $templates.FullName $name),$true)
+            }
+          } finally { $archive.Dispose() }
+
+      - name: Test and package Windows x64
+        run: |
+          ./tools/package_windows.ps1 -Godot "$env:RUNNER_TEMP/engine/Godot_v4.8-stable_win64_console.exe" -OutputDirectory "$env:RUNNER_TEMP/dist"
+
+      - name: Publish tested ZIP to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "windows-$env:GITHUB_RUN_NUMBER-$env:GITHUB_RUN_ATTEMPT"
+          $zip = "$env:RUNNER_TEMP/dist/Fern-Hollow-Windows.zip"
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
+          $notes = "Download Fern-Hollow-Windows.zip, extract the entire folder, and run Fern Hollow.exe. Keep the PCK beside it. Godot is not required.`n`nWindows x64 | Unsigned playtest build`n`nSHA-256: $hash"
+          gh release create $tag $zip --target $env:GITHUB_SHA --title "Fern Hollow | Windows build $env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT" --notes $notes --latest

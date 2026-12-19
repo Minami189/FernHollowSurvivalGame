@@ -1,3 +1,7 @@
+# Automated Windows builds
+
+The Windows release workflow publishes a tested ZIP on pushes to main and on manual runs from main. The packaging script also works locally with the Godot 4.8 console executable, matching Windows templates and an output directory outside the project. Check the release asset, extract the folder and launch the game to verify distribution.
+
 # Field and survival update
 
 The pack holds 20 items including the eight hotbar slots. Chests share a separate 30-slot store. Hover for stats, click for a fading item name and switch slots to cancel a consumable during its 0.45-second use. The workbench shows item purposes. The guide in scripts/field_guide.gd follows missing materials, crafting, placement, processing, mixing and deployment. Returning to the fire takes priority near dusk.
