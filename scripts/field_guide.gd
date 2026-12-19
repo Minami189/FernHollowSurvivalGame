@@ -6,9 +6,12 @@ const Book = preload("res://scripts/crafting.gd")
 const Art = preload("res://scripts/hud_art.gd")
 var goal := Vector2.INF
 var message := ""
+var material := ""
+const DASH_TIP := "Press Space while moving to dash and dodge attacks"
 var wait := 0.0
 
 func point(text: String,destination := Vector2.INF) -> void:
+	material = ""
 	message = text
 	goal = destination
 
@@ -35,6 +38,29 @@ func plant_spot(g: Node,id: String) -> Vector2:
 			best = plant.position
 	return best
 
+func gather(g: Node,id: String,dest: Vector2,missing: int,title: String) -> void:
+	var f: Node = g.field
+	var item: String = "a stick" if id=="stick" else Pack.CATALOG[id].title.to_lower()
+	var action := "Find "+item
+	if dest.is_finite():
+		var pickup := "Press F or left-click to pick up "
+		if dest.distance_to(g.player.position)<=f.reach and f.closest_building(true)!="":
+			pickup = "Left-click to pick up "
+		action = pickup+item
+		if id in ["vine","stone","wood"]:
+			for site in f.sites.values():
+				if site.pos!=dest or site.wait>0 or site.id!=id or site.get("loose",false):
+					continue
+				if id=="vine":
+					action = "Left-click to pull vines"
+				elif id=="stone":
+					action = "Equip the pick and left-click a rock"
+				else:
+					action = "Equip the axe and left-click a tree"
+				break
+	point("%s   •   %s needs %d more"%[action,title,missing],dest)
+	material = id
+
 func make(g: Node,id: String) -> void:
 	var f: Node = g.field
 	var title: String = Pack.CATALOG[id].title
@@ -52,7 +78,7 @@ func make(g: Node,id: String) -> void:
 			if not dest.is_finite() and cost=="stone" and f.bag.total("pick")==0:
 				make(g,"pick")
 				return
-			point("%s   •   Gather %d %s"%[title,missing,Pack.CATALOG[cost].title],dest)
+			gather(g,cost,dest,missing,title)
 			return
 		point("C  •  Craft "+title+(" at the workbench" if r.station=="Workbench" else ""),f.bench_position if r.station=="Workbench" else g.player.position)
 		return
@@ -106,9 +132,9 @@ func refresh(g: Node) -> void:
 				return
 		for drop in f.drops.values():
 			if drop.item.id in Atlas.FLORA:
-				point("F  •  Collect the plant to grow an ally",drop.pos)
+				point("Press F or left-click to pick up the plant and grow an ally",drop.pos)
 				return
-		point("Defeat a wild plant and plant its drop",plant_spot(g,""))
+		point("Left-click to attack a wild plant, then collect its drop",plant_spot(g,""))
 		return
 	if not f.core_taken:
 		point("F  •  Recover the core at the old lab",f.ruin_position)
@@ -151,10 +177,31 @@ func refresh(g: Node) -> void:
 		point("Lantern Imp  •  Collect a Briar husk",closest)
 
 func paint(hud: Control,g: Node) -> void:
-	if message.is_empty():
+	var teach_dash: bool = not g.player.has_dashed and g.allies.is_empty()
+	if message.is_empty() and not teach_dash:
 		return
 	var center := hud.size*0.5
-	Art.label(hud,Vector2(center.x,20),message,Art.CREAM,14)
+	var title := DASH_TIP if message.is_empty() else message
+	var extra := teach_dash and not message.is_empty()
+	var font := ThemeDB.fallback_font
+	var width := font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+34
+	if not material.is_empty():
+		width += 30
+	if extra:
+		width = maxf(width,font.get_string_size(DASH_TIP,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+34)
+	var bar := Rect2(roundf(center.x-width/2),4,width,50 if extra else 30)
+	Art.panel(hud,bar,15,Color(Art.INK,0.9))
+	var label := Vector2(center.x,19)
+	if not material.is_empty():
+		hud.draw_set_transform(bar.position+Vector2(23,15))
+		preload("res://scripts/icons.gd").paint(hud,material)
+		hud.draw_set_transform(Vector2.ZERO)
+		label.x += 15
+	Art.label(hud,label,title,Art.CREAM,14)
+	if extra:
+		Art.label(hud,Vector2(center.x,39),DASH_TIP,Color("ffcc84"),13)
+	if message.is_empty():
+		return
 	var spot := Vector2.INF
 	if message.begins_with("C  •") and goal.is_finite() and goal.distance_to(g.player.position)<=g.field.station_reach:
 		spot = hud.get_node("../PackUI").shortcut_point("C")

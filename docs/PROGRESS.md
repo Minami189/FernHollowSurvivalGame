@@ -1,3 +1,9 @@
+# Guide bar and enemy facing
+
+The top notification bar pairs the current objective with its arrow. During gathering, check the icon, action and remaining quantity for sticks, vines and flint. Try Space during the intro, then dash after waking. Only a successful dash clears the lesson. Save and reload to check it stays dismissed.
+
+Cross behind a Quillback, Spittermelon or boss during windup. The attack marker should follow until commitment while the sprite keeps its starting orientation. Melee sprites stay upright during turns.
+
 # Ranged attack warnings
 
 Enemies aim during windup. A gold marker means the target has locked. Check a Quillback by crossing its facing direction before release, then changing direction after launch. Try leaving a Frost Maw field during its last 0.30 seconds and standing inside for the next cast. Check simultaneous boss warnings for separate lock times.

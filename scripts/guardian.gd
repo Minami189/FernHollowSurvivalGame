@@ -347,7 +347,6 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 					extra.direction = extra.direction.rotated(turn)
 					extra.aim = hero.position+(extra.aim-aim).rotated(turn)
 			direction = heading
-			facing = -1 if direction.x<0 else 1
 		aim = hero.position
 		if move=="appetite":
 			aim = actor.home+(aim-actor.home).limit_length(214)

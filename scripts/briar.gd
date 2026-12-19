@@ -73,6 +73,13 @@ func wander(delta: float) -> void:
 const Atlas = preload("res://scripts/atlas.gd")
 const QUILL_FLIGHT := 0.36
 var launch_point := Vector2.ZERO
+var attack_facing := 1.0
+
+func begin_attack(point: Vector2,obstacle := false) -> void:
+	target = point
+	barrier = obstacle
+	attack_facing = -1.0 if point.x<position.x else 1.0
+	windup = stats.windup
 
 func aim_locked() -> bool:
 	if species=="quiller":
@@ -266,8 +273,7 @@ func advance(delta: float, arena: Node2D) -> void:
 			if boss:
 				boss.start(self,player_pos)
 				return
-			target = player_pos
-			windup = stats.windup
+			begin_attack(player_pos)
 		return
 	if position.distance_to(destination) < 3:
 		return
@@ -276,9 +282,7 @@ func advance(delta: float, arena: Node2D) -> void:
 		if not obstruction.is_empty() and obstruction.collider is Plant:
 			var wall = obstruction.collider
 			if arena.garden.breakable(wall) and position.distance_to(wall.position)<=stats.reach:
-				target = wall.position
-				barrier = true
-				windup = stats.windup
+				begin_attack(wall.position,true)
 				return
 	var point := destination
 	if not arena.clear_path(position,destination) or test_move(transform,position.direction_to(destination)*18):

@@ -113,11 +113,11 @@ func run() -> void:
 				health.life.maximum = 200
 				health.health = 200
 			if move in ["gurgle","screech","rift","meteor"]:
-				hero.position += Vector2.DOWN*14
+				hero.position = actor.position+Vector2(75,14)
 				actor.advance(-b.elapsed/rate-0.30,arena)
 				var mark: Vector2 = hero.position
 				var locked_heading := b.direction
-				check(b.aim==mark,"ranged boss turns during "+move)
+				check(b.aim==mark and b.direction.x>0 and b.facing<0,"boss tracks without flipping during "+move)
 				hero.position += Vector2.UP*100
 				actor.advance(0.28,arena)
 				check(b.aim==mark and b.direction==locked_heading,"final 300 ms locked "+move)

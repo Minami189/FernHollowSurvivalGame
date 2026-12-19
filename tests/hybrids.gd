@@ -126,11 +126,12 @@ func run() -> void:
 	j.restore(active)
 	check(j.snapshot()==active,"cinders and mark restored")
 	var old: Dictionary = active.duplicate(true)
+	old.erase("has_dashed")
 	old.field.party.erase("bush")
 	for pet in old.field.party.pets:
 		pet.pop_back()
 	for row in old.field.garden:
-		row.pop_back()
+		row.resize(9) # Version 1 predates both heat and facing.
 	for actor in old.combat.actors.values():
 		actor.erase("stunned")
 	check(j.store.migrate_v1(old) and j.check.valid(old),"old save migration")

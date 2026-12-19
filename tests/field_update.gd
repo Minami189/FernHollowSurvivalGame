@@ -52,7 +52,26 @@ func run() -> void:
 		check(w.rules.wave_count(d)==(2 if d<6 else 3),"wave count day "+str(d))
 	s.day = 1
 	directions.refresh(g)
-	check(directions.goal.is_finite() and directions.message.contains("Gather"),"first material marked")
+	check(directions.goal.is_finite() and directions.material=="stick" and directions.message.contains("Press F or left-click"),"guide explains first pickup")
+	f.bag.insert(Pack.make("stick",2))
+	directions.refresh(g)
+	check(directions.material=="vine" and directions.message.contains("pull vines"),"guide distinguishes harvesting")
+	f.bag.insert(Pack.make("vine"))
+	directions.refresh(g)
+	check(directions.material=="flint" and directions.message.contains("pick up flint"),"guide explains flint pickup")
+	p.stun_time = 0.1
+	p.advance(0.01,Vector2.RIGHT,Vector2.RIGHT,true)
+	check(not p.has_dashed,"blocked dash keeps lesson")
+	p.stun_time = 0
+	p.advance(0.01,Vector2.RIGHT,Vector2.RIGHT,true)
+	var learned: Dictionary = j.snapshot()
+	j.restore(learned)
+	check(p.has_dashed and j.check.valid(learned),"dash lesson completed across save")
+	learned.erase("has_dashed")
+	for row in learned.field.garden:
+		row.pop_back()
+	check(j.check.valid(learned),"old guide and plant saves load")
+	j.restore(base)
 	s.night = true
 	p.position += Vector2(200,0)
 	directions.refresh(g)
@@ -74,11 +93,12 @@ func run() -> void:
 	for species in ["quiller","frost_maw"]:
 		var ranged = c._spawn("Ranged",start+Vector2.RIGHT*90,species)
 		ranged.advance(0.01,c)
-		p.position += Vector2.DOWN*24
+		p.position = ranged.position+Vector2(40,24)
 		var lock := 0.36 if species=="quiller" else 0.30
 		ranged.advance(ranged.stats.windup-lock,c)
 		var mark: Vector2 = p.position
 		check(ranged.target==mark and ranged.aim_locked(),species+" follows movement until commitment")
+		check(ranged.attack_facing==-1 and ranged.target.x>ranged.position.x,species+" keeps sprite facing while tracking across")
 		p.position += Vector2.UP*95
 		ranged.advance(lock*0.5,c)
 		check(ranged.target==mark,species+" does not home")
@@ -89,7 +109,7 @@ func run() -> void:
 			check(j.check.valid(save),"mid-flight save valid")
 			j.restore(save)
 			ranged = c.get_node("Ranged")
-			check(ranged.launch_point==origin and ranged.target==mark,"launch and target survive knockback and reload")
+			check(ranged.launch_point==origin and ranged.target==mark and ranged.attack_facing==-1,"launch and target survive knockback and reload")
 		ranged.advance(lock*0.5+0.001,c)
 		check(s.health==100 and ranged.rest>0,species+" sidestep avoids impact")
 		p.position = mark
@@ -101,10 +121,10 @@ func run() -> void:
 	for kind in ["melon","balm","bell"]:
 		var cast = g.spawn(kind,start+Vector2.RIGHT*70,true)
 		g.hostile(cast,0.01)
-		p.position += Vector2.DOWN*20
+		p.position = cast.position+Vector2(15,20)
 		g.hostile(cast,0.33 if kind=="bell" else 0.18)
 		var mark: Vector2 = p.position
-		check(cast.aim==mark and cast.aim_locked(),kind+" tracks until release or final warning")
+		check(cast.facing_left and cast.aim==mark and cast.aim_locked(),kind+" tracks until release or final warning")
 		p.position += Vector2.UP*60
 		g.hostile(cast,0.5)
 		check(cast.aim==mark and s.health==100 and cast.cooldown>0,kind+" misses after dodge")

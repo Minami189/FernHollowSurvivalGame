@@ -15,6 +15,7 @@ var recoil := Vector2.ZERO
 var aim := Vector2.RIGHT
 var cooldown_left := 0.0
 var dash_left := 0.0
+var has_dashed := false
 var _dash_direction := Vector2.ZERO
 
 # Called once per physics tick by the active controller.
@@ -46,6 +47,7 @@ func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> vo
 	cooldown_left = maxf(0.0, cooldown_left - delta)
 	if dash and cooldown_left <= 0.00001 and dash_left <= 0.0:
 		_dash_direction = aim if movement.is_zero_approx() else movement.normalized()
+		has_dashed = true
 		dash_left = settings.dash_duration
 		cooldown_left = settings.cooldown
 	var burst := minf(delta, dash_left)

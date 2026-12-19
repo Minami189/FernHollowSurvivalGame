@@ -74,4 +74,3 @@ func finish() -> void:
 	overlay.process_mode = Node.PROCESS_MODE_ALWAYS
 	overlay.show()
 	get_tree().paused = false
-	$"../Foraging".tell("C   Craft a workbench")

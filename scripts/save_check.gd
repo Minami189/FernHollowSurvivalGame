@@ -49,6 +49,9 @@ static func cast_valid(record: Variant,depth := 0) -> bool:
 func valid(data: Variant) -> bool:
 	var required := initial.duplicate()
 	required.erase("map_cover")
+	required.erase("has_dashed")
+	if not data is Dictionary or not data.get("has_dashed",false) is bool:
+		return false
 	if not like(data,required) or data.area!="forest":
 		return false
 	if data.has("map_cover") and (not data.map_cover is PackedByteArray or data.map_cover.size()!=preload("res://scripts/exploration.gd").COUNT):
@@ -79,7 +82,10 @@ func valid(data: Variant) -> bool:
 		if not like(site,initial.field.sites[key]) or site.id!=initial.field.sites[key].id:
 			return false
 	for row in field.garden:
-		if not matches_row(row,[TYPE_STRING,TYPE_VECTOR2,TYPE_BOOL,TYPE_FLOAT,TYPE_FLOAT,TYPE_FLOAT,TYPE_FLOAT,TYPE_VECTOR2,TYPE_FLOAT,TYPE_DICTIONARY]) or not like(row[9],initial.field.garden[0][9]) or row[0] not in preload("res://scripts/plant.gd").HP or not Atlas.BOUNDS.has_point(row[1]):
+		var types := [TYPE_STRING,TYPE_VECTOR2,TYPE_BOOL,TYPE_FLOAT,TYPE_FLOAT,TYPE_FLOAT,TYPE_FLOAT,TYPE_VECTOR2,TYPE_FLOAT,TYPE_DICTIONARY]
+		if row is Array and row.size()==11:
+			types.append(TYPE_BOOL)
+		if not matches_row(row,types) or not like(row[9],initial.field.garden[0][9]) or row[0] not in preload("res://scripts/plant.gd").HP or not Atlas.BOUNDS.has_point(row[1]):
 			return false
 	var party: Dictionary = field.party
 	# Older saves did not have a shared Hart cooldown.
@@ -127,6 +133,8 @@ func valid(data: Variant) -> bool:
 		if not actor is Dictionary or actor.get("species") not in Atlas.FAUNA or not actor.has_all(["route","repath","velocity","boss","origin","den","retreat","reach","warning","recovery","position","home","hp","alerted","windup","target","rest","idle","waypoint","returning","random"]):
 			return false
 		if not like(actor,initial.combat.actors.values()[0]) or not actor.get("launch_point",actor.position) is Vector2:
+			return false
+		if actor.get("attack_facing",1.0) not in [-1.0,1.0]:
 			return false
 		if actor.origin=="resident_den" and (actor.den<0 or actor.den>=combat.wild.dens.size() or actor.slot<0 or actor.slot>=5):
 			return false

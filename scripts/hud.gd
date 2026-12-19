@@ -134,7 +134,7 @@ func _draw() -> void:
 	var t := s.tuning
 	var mid := size.x / 2
 	status_dials()
-	if not get_tree().paused and not garden.field.opened and session.speed==1:
+	if not get_tree().paused and not garden.field.opened and session.speed==1 and session.player.get_node("Avatar").wake<0:
 		guide.paint(self,garden)
 	var warning: String = $"../../Waves".banner()
 	if not warning.is_empty() and not garden.field.opened:

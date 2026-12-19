@@ -71,6 +71,8 @@ func snapshot() -> Dictionary:
 			"hp":creature.life.current,"alerted":creature.alerted,"windup":creature.windup,
 			"barrier":creature.barrier,"target":creature.target,"rest":creature.rest,"idle":creature.idle,
 			"waypoint":creature.waypoint,"returning":creature.returning,"random":creature.wander_rng.state}
+		if creature.windup>0:
+			actors[str(creature.name)].attack_facing = creature.attack_facing
 		if creature.species=="quiller" and creature.windup>0 and creature.aim_locked():
 			actors[str(creature.name)].launch_point = creature.launch_point
 	var shots := []
@@ -119,6 +121,7 @@ func restore(data: Dictionary) -> void:
 		actor.windup = record.windup
 		actor.barrier = record.get("barrier",false)
 		actor.target = record.target
+		actor.attack_facing = record.get("attack_facing",-1.0 if actor.target.x<actor.position.x else 1.0)
 		actor.launch_point = record.get("launch_point",actor.position)
 		actor.rest = record.rest
 		actor.idle = record.idle

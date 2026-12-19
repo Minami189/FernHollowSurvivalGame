@@ -17,6 +17,7 @@ var warning := 0.0
 var motion := 0.0
 var phase := 0.0
 var aim := Vector2.ZERO
+var facing_left := false
 var beam := 0.0
 var flash := 0.0
 const Art = preload("res://scripts/botanical_art.gd")
@@ -61,7 +62,7 @@ func draw_flower() -> void:
 			lean += 6*position.direction_to(aim).x
 	elif beam>0:
 		lean += signf(aim.x-position.x)*beam*18
-	if kind=="melon" and aim!=Vector2.ZERO and aim.x<position.x:
+	if kind=="melon" and (facing_left if wild else aim!=Vector2.ZERO and aim.x<position.x):
 		draw_set_transform(Vector2.ZERO,0,Vector2(-1,1))
 		lean = -lean
 	# Anchor the roots while the upper stem bends in pixel steps.

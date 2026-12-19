@@ -48,7 +48,7 @@ func snapshot() -> Dictionary:
 	for key in HERO:
 		motion[key] = hero.get(key)
 	exploration.visit(hero.position)
-	return {"map_cover":exploration.cover.duplicate(),"area":"forest","life":session.state.snapshot(),"hero":motion,
+	return {"has_dashed":hero.has_dashed,"map_cover":exploration.cover.duplicate(),"area":"forest","life":session.state.snapshot(),"hero":motion,
 		"field":field.snapshot(),"combat":$"../Combat".snapshot()}.duplicate(true)
 
 func restore(record: Dictionary) -> void:
@@ -58,6 +58,7 @@ func restore(record: Dictionary) -> void:
 	session.speed = 1.0
 	for key in HERO:
 		hero.set(key,data.hero[key])
+	hero.has_dashed = data.get("has_dashed",false)
 	hero.reset_physics_interpolation()
 	hero.get_node("Camera").reset_smoothing()
 	field._menu("")

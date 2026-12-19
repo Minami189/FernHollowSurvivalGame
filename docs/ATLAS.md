@@ -42,7 +42,7 @@ F5 opens the three slots during play. S saves and Q saves and quits from this me
 
 Press F to interact with the nearest available station, chest, fire, lab core, vault or bridge. Only one interaction fires per press. E toggles inventory and C toggles hand crafting. The health and hunger dials display current points out of 100.
 
-Wake up with an empty pack. Space skips the opening. Click nearby sticks and loose flint, then harvest vines by hand. Press C and use 2 sticks, 1 vine and 1 flint to craft the first workbench. Equip the kit and place it on a green tile. The first pickup of a material shows any recipes it unlocks. Cross Alder Ford for the green marshes and mossy trees of Mirewood.
+Wake up with an empty pack. Space skips the opening. Release it, then press Space while moving to dash out of an attack. Follow the arrow and use F or left-click to pick up sticks and loose flint. Left-click a vine twice, then pick up the drop. When F is assigned to a nearby building, click the item directly. Press C and use 2 sticks, 1 vine and 1 flint to craft the first workbench. Equip the kit and place it on a green tile. The first pickup of a material shows any recipes it unlocks. Cross Alder Ford for the green marshes and mossy trees of Mirewood.
 
 Select an item in hotbar slots 1–8 to equip it. Drag between visible pack, hotbar and chest slots to move, swap or merge items. Release outside the slots to cancel. In the inventory, click an item and then a hotbar slot to move it. A construction item or an intact plant automatically shows a grid. Left click an open green tile within 200 units to use one item. Switch slots to leave. The original campfire remains fixed.
 

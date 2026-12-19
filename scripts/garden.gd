@@ -63,7 +63,7 @@ func restore_party(data: Dictionary) -> void:
 func snapshot() -> Array:
 	var result := []
 	for plant in plants:
-		result.append([plant.kind,plant.position,plant.wild,plant.hp,plant.fuel,plant.cooldown,plant.warning,plant.aim,plant.angle,plant.heat.duplicate()])
+		result.append([plant.kind,plant.position,plant.wild,plant.hp,plant.fuel,plant.cooldown,plant.warning,plant.aim,plant.angle,plant.heat.duplicate(),plant.facing_left])
 	return result
 
 func restore(records: Array) -> void:
@@ -77,6 +77,7 @@ func restore(records: Array) -> void:
 		plant.cooldown = row[5]
 		plant.warning = row[6]
 		plant.aim = row[7]
+		plant.facing_left = row[10] if row.size()>10 else (plant.aim!=Vector2.ZERO and plant.aim.x<plant.position.x)
 		plant.angle = row[8] if row.size()>8 else 0.0
 		if row.size()>9:
 			plant.heat = row[9].duplicate()
@@ -367,6 +368,7 @@ func touches_burr(plant: Plant,point: Vector2) -> bool:
 
 func begin_cast(plant: Plant, point: Vector2) -> void:
 	plant.aim = plant.position if plant.kind=="pumpkin" else point
+	plant.facing_left = point.x<plant.position.x
 	plant.warning = plant.windup()
 	plant_effect.emit("bud_charge",plant.position,Color.WHITE)
 

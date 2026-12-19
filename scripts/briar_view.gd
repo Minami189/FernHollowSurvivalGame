@@ -124,13 +124,11 @@ func _draw() -> void:
 			return
 	elif c.species in Art.SHAPES:
 		var bob := roundf(sin(clock*(17 if c.velocity.length()>0 else 4))*(2 if c.species=="frost_maw" else 1))
-		var face: float = -1 if (direction.x if c.windup>0 or c.swing>0 else c.velocity.x)<0 else 1
+		var face: float = c.attack_facing if c.windup>0 or c.swing>0 else (-1.0 if c.velocity.x<0 else 1.0)
 		draw_rect(Rect2(-14,3,28,6),Color("51342b66"))
 		draw_set_transform(motion,0,Vector2(face,1))
 		Art.draw(self,c.species,Vector2(0,8+bob))
 	else:
-		if c.windup>0:
-			draw_set_transform(motion,direction.angle()+PI/2)
 		for side in [-1,1]:
 			if c.species =="skipper":
 				var y := -13+roundf(sin(clock*14)*3)
