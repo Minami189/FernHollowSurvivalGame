@@ -1,0 +1,343 @@
+extends CharacterBody2D
+
+const Plant = preload("res://scripts/plant.gd")
+const Vitality = preload("res://scripts/vitality.gd")
+const Stats = preload("res://scripts/creature_stats.gd")
+@export var stats: Stats
+@onready var life := Vitality.new(Vitality.Team.WILD,stats.health)
+@onready var home := position
+const Guardian = preload("res://scripts/guardian.gd")
+var boss: Guardian
+var origin := "resident"
+var den_id := -1
+var hit_stop := 0.0
+var push := Vector2.ZERO
+var charge := Vector2.ZERO
+var chase := 0.0
+var going_home := false
+var calm := 0.0
+var slot_id := -1
+var attached := false
+var angry := false
+var giant := false
+var drain := 0.0
+var swing := 0.0
+var retreat := 0.0
+var stunned := 0.0
+var grass_time := 0.0
+var species := "briar"
+var wander_rng := RandomNumberGenerator.new()
+var waypoint := Vector2.ZERO
+var idle := 0.0
+var returning := false
+var alerted := false
+
+func _ready() -> void:
+	if species in Plant.Atlas.BOSSES:
+		boss = Guardian.new()
+		$Shape.scale = Vector2.ONE*Guardian.BODY_SCALE
+	waypoint = position
+	idle = wander_rng.randf_range(stats.idle_min,stats.idle_max)
+
+func neutral() -> bool:
+	return species=="chicken" or (species=="boar" and not angry)
+
+func enlarge() -> void:
+	giant = true
+	stats.damage *= 2
+	stats.health *= 2
+	life.maximum = stats.health
+	life.current = stats.health
+	stats.roam_radius = 460
+	$Shape.scale = Vector2.ONE*1.55
+	$View.scale = $Shape.scale
+
+func wander(delta: float) -> void:
+	if idle > 0:
+		idle -= delta
+		if idle <= 0:
+			if origin=="founder":
+				home = position
+			for attempt in 8:
+				var point := home + Vector2.RIGHT.rotated(wander_rng.randf()*TAU)*wander_rng.randf_range(0.35,0.95)*stats.roam_radius
+				if point.distance_to(position)>14 and not test_move(transform,point-position):
+					waypoint = point
+					return
+			idle = stats.idle_min
+		return
+	if position.distance_to(waypoint)<2 or test_move(transform,waypoint-position):
+		idle = wander_rng.randf_range(stats.idle_min,stats.idle_max)
+		return
+	velocity = (waypoint-position).limit_length(stats.roam_speed*delta)/delta
+	move_and_slide()
+var barrier := false
+var windup := 0.0
+var rest := 0.0
+var flash := 0.0
+var target := Vector2.ZERO
+var route := PackedVector2Array()
+var repath := 0.0
+
+func disengage(delta: float,arena: Node2D) -> bool:
+	calm = maxf(0,calm-delta)
+	var resident := origin=="resident_den"
+	if resident and (not arena.wild.dens[den_id].awake or position.distance_to(home)>460):
+		going_home = true
+	if chase>=4:
+		going_home = true
+	if not going_home:
+		return false
+	alerted = false
+	angry = false
+	chase = 0
+	windup = 0
+	barrier = false
+	returning = false
+	if origin=="wave":
+		calm = 1.5
+		going_home = false
+		velocity = Vector2.ZERO
+		return true
+	if position.distance_to(home)<(46 if resident else 14):
+		if resident and not arena.wild.dens[den_id].awake:
+			arena.wild.hide_actor(self)
+			return true
+		going_home = false
+		calm = 2.5
+		route.clear()
+		waypoint = position
+		idle = 1.0
+		velocity = Vector2.ZERO
+		return true
+	repath -= delta
+	if repath<=0 or route.is_empty():
+		route = arena.path(position,home)
+		repath = 0.65
+	while not route.is_empty() and position.distance_to(route[0])<10:
+		route.remove_at(0)
+	var goal := home if route.is_empty() else route[0]
+	velocity = position.direction_to(goal)*stats.speed
+	move_and_slide()
+	return true
+
+func advance(delta: float, arena: Node2D) -> void:
+	swing = maxf(0,swing-delta)
+	flash = maxf(0,flash-delta)
+	if hit_stop>0:
+		hit_stop = maxf(0,hit_stop-delta)
+		if not attached:
+			velocity = push
+			move_and_slide()
+			push = push.move_toward(Vector2.ZERO,1600*delta)
+		return
+	if charge!=Vector2.ZERO:
+		rush(arena,delta)
+		return
+	if attached:
+		position = arena.player.position+Vector2(10,5)
+		drain -= delta
+		if drain<=0:
+			drain += 1
+			swing = 0.22
+			arena.hurt_player(stats.damage,position,species,false)
+		return
+	if not boss and origin!="retreat" and disengage(delta,arena):
+		return
+	if calm>0:
+		velocity = Vector2.ZERO
+		return
+	if neutral():
+		velocity = Vector2.ZERO
+		wander(delta)
+		return
+	if boss:
+		boss.tick_cooldowns(delta)
+	if stunned>0:
+		stunned = maxf(0,stunned-delta)
+		velocity = Vector2.ZERO
+		windup = 0
+		return
+	if grass_time>0:
+		grass_time = maxf(0,grass_time-delta)
+		velocity = Vector2.ZERO
+		windup = 0
+		return
+	if life.current <= 0:
+		return
+	var player_pos: Vector2 = arena.player.position
+	var taunt: Node2D = null if boss or species=="leech" or origin=="retreat" else arena.garden.taunting_pet(self)
+	if taunt:
+		player_pos = taunt.position
+		alerted = true
+	var distance := position.distance_to(player_pos)
+	var attack_delta := delta*Guardian.attack_rate(species) if boss else delta
+	rest = maxf(0,rest-(delta if species=="queen" else attack_delta))
+	if rest<0.000001:
+		rest = 0.0
+	repath -= delta
+	velocity = Vector2.ZERO
+	if boss:
+		boss.advance_volleys(self,arena,delta)
+		boss.advance_extras(self,arena,delta)
+		if boss.move.is_empty() and not boss.extras.is_empty():
+			return
+	if boss and not boss.move.is_empty():
+		boss.advance(self,arena,delta)
+		return
+	if windup > 0:
+		if not barrier:
+			var bait: Node2D = null if species=="leech" else arena.garden.taunting_pet(self)
+			var focus: Vector2 = bait.position if bait else arena.player.position
+			target = position+(focus-position).limit_length(stats.reach)
+		windup = maxf(0,windup-attack_delta)
+		if windup <= 0:
+			rest = Guardian.ICE_RECOVERY if species=="queen" else stats.recovery
+			swing = 0.24
+			if position.distance_to(arena.player.position)<520:
+				arena.attacked.emit("ice_hit" if species=="frost_maw" else "quill" if species=="quiller" else "claw")
+			if barrier:
+				barrier = false
+				for plant in arena.garden.plants:
+					if not plant.wild and plant.position==target and position.distance_to(target)<=stats.reach+4 and arena.garden.visible_target(self,plant):
+						arena.garden.damage(plant,stats.damage)
+						break
+			else:
+				resolve_attack(arena)
+		return
+	if origin=="retreat":
+		retreat -= delta
+		if retreat<=0 or position.distance_to(home)<12:
+			arena.enemies.erase(self)
+			queue_free()
+			return
+		velocity = position.direction_to(home)*stats.speed*1.5
+		move_and_slide()
+		return
+	var guardian := species in Plant.Atlas.BOSSES or origin in ["guard","keeper"]
+	var pursuit: float = stats.detection
+	if origin=="wild":
+		# Outside camp, roaming packs hear a traveller from farther away.
+		pursuit *= 1.0+0.65*smoothstep(850.0,2300.0,player_pos.distance_to(arena.field.session.fire.position))
+	var room := Plant.Atlas.arena_scale(species)
+	if guardian and (position.distance_to(home)>240*room or player_pos.distance_to(home)>335*room):
+		alerted = false
+		returning = true
+		route.clear()
+	elif origin in ["wave","resident_den"]:
+		alerted = true
+	elif distance > stats.forget:
+		if alerted:
+			returning = true
+		alerted = false
+	elif distance <= pursuit:
+		alerted = true
+	if alerted:
+		returning = true
+	elif returning and position.distance_to(home)<5:
+		returning = false
+		waypoint = home
+		idle = stats.idle_min
+	if not alerted and not returning:
+		wander(delta)
+		return
+	var destination := player_pos if alerted else home
+	if alerted and species=="axolotl" and distance>stats.reach:
+		var flank := Vector2.RIGHT.rotated(slot_id*TAU/3)
+		var side := player_pos+flank*minf(105,distance*0.72)
+		if Plant.Atlas.BOUNDS.grow(-30).has_point(side) and arena.clear_path(player_pos,side):
+			destination = side
+	if boss:
+		boss.facing = -1 if player_pos.x<position.x else 1
+	if alerted and distance <= (boss.reach(self) if boss else stats.reach) and arena.clear_path(position,player_pos):
+		if rest <= 0:
+			chase = 0
+			if boss:
+				boss.start(self,player_pos)
+				return
+			target = player_pos
+			windup = stats.windup
+		return
+	if position.distance_to(destination) < 3:
+		return
+	if alerted and rest<=0:
+		var obstruction := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(position,destination,1))
+		if not obstruction.is_empty() and obstruction.collider is Plant:
+			var wall = obstruction.collider
+			if arena.garden.breakable(wall) and position.distance_to(wall.position)<=stats.reach:
+				target = wall.position
+				barrier = true
+				windup = stats.windup
+				return
+	var point := destination
+	if not arena.clear_path(position,destination) or test_move(transform,position.direction_to(destination)*18):
+		if repath <= 0:
+			route = arena.raid_route(position,destination) if origin=="wave" else arena.path(position,destination)
+			repath = 0.35
+		while not route.is_empty() and position.distance_to(route[0]) < 9:
+			route.remove_at(0)
+		if not route.is_empty():
+			point = route[0]
+	if alerted and not boss:
+		chase += delta
+		if chase>=4:
+			disengage(delta,arena)
+			return
+	else:
+		chase = 0
+	velocity = position.direction_to(point)*stats.speed
+	if alerted and species=="queen":
+		velocity = position.direction_to(point)*maxf(stats.speed,Plant.Atlas.FAUNA[species][4]*Guardian.PURSUIT_RATE)
+	move_and_slide()
+
+
+func rush(arena: Node2D,delta: float) -> void:
+	var start := position
+	var step := charge.limit_length(535*delta)
+	var wall := move_and_collide(step)
+	charge -= step
+	var victim: Node2D = null
+	for unit in [arena.player]+arena.garden.allies:
+		var near := Geometry2D.get_closest_point_to_segment(unit.position,start,position)
+		if near.distance_to(unit.position)<=20 and arena.clear_path(start,unit.position):
+			victim = unit
+			break
+	if victim==arena.player:
+		arena.hurt_player(stats.damage,start,species)
+	elif victim:
+		arena.garden.hit_ally(victim,stats.damage)
+	if victim or wall or charge.length()<0.01:
+		charge = Vector2.ZERO
+		rest = stats.recovery
+
+func in_slash(point: Vector2) -> bool:
+	var offset := point-position
+	if species=="mottle":
+		var heading := position.direction_to(target)
+		return offset.dot(heading)>=-4 and offset.dot(heading)<=stats.reach+8 and absf(offset.dot(heading.orthogonal()))<=17
+	return offset.length()<=stats.reach+12 and (offset.length()<13 or absf((target-position).angle_to(offset))<=1.1)
+
+func resolve_attack(arena: Node2D) -> void:
+	var hero: Vector2 = arena.player.position
+	if species=="skipper":
+		charge = position.direction_to(target)*stats.reach
+		if charge==Vector2.ZERO:
+			charge = Vector2.RIGHT*stats.reach
+		return
+	if stats.reach>100:
+		arena.garden.hit_allies(target,stats.impact_radius,stats.damage,self)
+		if hero.distance_to(target)<=stats.impact_radius and arena.clear_path(position,hero):
+			arena.hurt_player(stats.damage,position,species)
+			if species=="frost_maw" and arena.player.shield_time<=0:
+				arena.player.slow_time = 3.0
+		return
+	for pet in arena.garden.allies.duplicate():
+		if in_slash(pet.position) and arena.garden.visible_target(self,pet):
+			arena.garden.hit_ally(pet,stats.damage)
+	if in_slash(hero) and arena.clear_path(position,hero):
+		if species=="leech":
+			attached = true
+			drain = 1.0
+			velocity = Vector2.ZERO
+			arena.hurt_player(stats.damage,position,species,false)
+		else:
+			arena.hurt_player(stats.damage,position,species)

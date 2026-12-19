@@ -1,0 +1,220 @@
+extends Node2D
+
+const Player = preload("res://scripts/player.gd")
+const COAT := [
+	"....bbbbb....",
+	"...bwwhhhb...",
+	"...bhhhhhb...",
+	"...brrpppb...",
+	".bhhhhhhhahb.",
+	"..baaaaabb...",
+	"...babhbab...",
+	"...bahhhhb...",
+	"..bpppppppb..",
+	".brppwwwprrb.",
+	"bbrrrwwrrrbbb",
+	"babttggttbab.",
+	"babtggggtbab.",
+	".bbttggttbb..",
+	"..btgttgtb...",
+	".bbttbbttbb..",
+]
+const PALETTE := {
+	"a": Color("e99e70"), "h": Color("ffdc91"), "w": Color("fffade"),
+	"b": Color("402432"), "g": Color("70dbbb"), "t": Color("245050"),
+	"p": Color("e76036"), "r": Color("96382a")
+}
+@onready var player: Player = get_parent()
+const Icons = preload("res://scripts/icons.gd")
+@onready var field := $"../../Foraging"
+var wake := -1.0
+var ripple := 0.0
+var stride := 0.0
+
+func _process(delta: float) -> void:
+	ripple = fmod(ripple+delta*4,TAU)
+	stride += delta * player.get_real_velocity().length() / 6.0
+	queue_redraw()
+
+func grass_shield(front: bool) -> void:
+	var left := player.shield_time
+	var age := Player.SHIELD_SECONDS-left
+	var growth := smoothstep(0.0,0.16,age)*smoothstep(0.0,0.23,left)
+	var base := Vector2(0,5)
+	for i in 17:
+		var angle := TAU*i/17+age*2.7
+		if (sin(angle)>0)!=front:
+			continue
+		var root := base+Vector2(16*cos(angle),5*sin(angle))
+		var height := (24+9*cos(i*7.4)+4*sin(age*9+i))*growth
+		if front:
+			height *= 0.53+0.43*absf(cos(angle))
+		var bend := (cos(angle)*6+4*sin(angle+age*6))*growth
+		var shade := Color("3b8745") if front else Color("2c683e")
+		for outline in [true,false]:
+			for j in 12:
+				var u := j/11.0
+				var point := (root+Vector2(bend*u*u,-height*u)).snapped(Vector2(2,2))
+				var width := 2 if j>8 else 4
+				var rect := Rect2(point-Vector2(width/2.0,0),Vector2(width,4))
+				if outline:
+					draw_rect(rect.grow(1),Color("244832"))
+				else:
+					draw_rect(rect,shade if j<6 else Color("92d74c") if j<10 else Color("e0ff89"))
+	if front:
+		for i in 7:
+			var phase := fposmod(age*1.15+i/7.0,1.0)
+			var leaf := Vector2(22*sin(i*2.4+age*4),3-42*phase).round()
+			draw_rect(Rect2(leaf,Vector2(3,3)),Color("f1ffa7",sin(PI*phase)*growth))
+
+func _draw() -> void:
+	if player.shield_time>0:
+		grass_shield(false)
+	if player.grass_time>0:
+		preload("res://scripts/botanical_art.gd").draw(self,"grass",Vector2(0,6))
+		if player.shield_time>0:
+			grass_shield(true)
+		return
+	if player.slow_time>0:
+		draw_arc(Vector2.ZERO,15,0,TAU,12,Color("baff73"),2)
+	if wake>=0 and wake<2.03:
+		sleeping()
+		return
+	var step := roundf(sin(stride) * 2) if player.get_real_velocity().length() > 1 else 0.0
+	draw_set_transform(Vector2.ZERO, 0, Vector2(2,2))
+	var wet := Player.Atlas.wading(player.position)
+	if wet:
+		for side in [-1,1]:
+			var dx: float = roundf(sin(ripple+stride*0.3))*side
+			draw_rect(Rect2(side*8+dx-3,0,6,1),Color("c6e694"))
+			draw_rect(Rect2(side*10+dx-2,1,4,1),Color("9dd7a3"))
+			draw_rect(Rect2(side*7+dx-3,3,5,1),Color("9dd7a3"))
+			if step!=0:
+				draw_rect(Rect2(side*12+dx,step*side-3,1,2),Color("e4ffcd"))
+	else:
+		draw_rect(Rect2(-8,1,16,5), Color("54452f77"))
+	if wake>=0:
+		var rise := smoothstep(2.03,2.82,wake)
+		draw_set_transform(Vector2(0,7*(1-rise)),0,Vector2(2,1.3+rise*0.7))
+	for side in [-1, 1]:
+		if wet:
+			draw_rect(Rect2(side*3-2,1,4,3),Color("224d5180"))
+			continue
+		draw_rect(Rect2(side * 3 - 2, 1 + step * side, 4,5), PALETTE.b)
+		draw_rect(Rect2(side * 3 - 1, 4 + step * side, 3,1), PALETTE.a)
+	var trail := -1 if player.aim.x > 0 else 1
+	for i in 8:
+		var y := roundf(sin(i * 0.4 + stride * 0.3) * 1.5) - 6 + floorf(i / 5.0)
+		draw_rect(Rect2((4 + i) * trail,y,1,3), PALETTE.r)
+		draw_rect(Rect2((4 + i) * trail,y,1,1), PALETTE.p)
+	for y in COAT.size():
+		for x in COAT[y].length():
+			if COAT[y][x] != ".":
+				draw_rect(Rect2(x-6,y-14,1,1).grow(0.5),PALETTE.b)
+	for y in COAT.size():
+		for x in COAT[y].length():
+			var key: String = COAT[y][x]
+			if key != ".":
+				draw_rect(Rect2(x - 6,y - 14,1,1), PALETTE[key])
+	if wake>=0:
+		return
+	if wet:
+		draw_rect(Rect2(-5,1,10,1),Color("bde3a5"))
+	if player.stun_time>0:
+		for i in 3:
+			var a := ripple*2+i*TAU/3
+			draw_rect(Rect2(roundf(8*cos(a)),-18+roundf(2*sin(a)),2,2),Color("ffdc61"))
+	if field.armor>0:
+		draw_set_transform(Vector2(0,-1))
+		preload("res://scripts/botanical_art.gd").draw(self,"pumpkin_armor",Vector2(0,6),Vector2(2.55,2))
+	var slot: Dictionary = field.bag.slots[field.selected]
+	if field.use_left>0 and not slot.is_empty():
+		var t: float = 1.0-field.use_left/field.USE_TIME
+		var bite := sin(PI*t)
+		draw_set_transform(Vector2(17-13*bite,-9-9*bite+sin(t*TAU*3)*2),-bite*0.5,Vector2.ONE*(0.8-0.35*t))
+		preload("res://scripts/icons.gd").paint(self,slot.id)
+		draw_set_transform(Vector2.ZERO)
+		draw_arc(Vector2(0,-45),6,-PI/2,TAU*t-PI/2,20,Color("ffe192"),2)
+		for i in 4:
+			draw_rect(Rect2(6+i*3,-17+fmod(t*24+4*i,14),2,2),Color("ffdf8a"))
+	elif not slot.is_empty():
+		hold(slot.id,step)
+	draw_set_transform(Vector2.ZERO,0,Vector2(2,2))
+	for i in 7:
+		var ready := 1.0 - player.cooldown_left / player.settings.cooldown
+		draw_rect(Rect2(i * 3 - 10,9,2,1), PALETTE.g if ready >= (i+1)/7.0 else PALETTE.b)
+	draw_set_transform(Vector2.ZERO)
+	if player.shield_time>0:
+		grass_shield(true)
+	var tip := player.aim * 43
+	for side in [-1, 1]:
+		var end: Vector2 = tip - player.aim * 8 + player.aim.orthogonal() * side * 6
+		draw_line(tip, end, PALETTE.b, 5)
+		draw_line(tip, end, PALETTE.w, 2)
+
+
+func sleeping() -> void:
+	var breath := roundf(sin(wake*4))
+	var lift := roundf(smoothstep(1.55,2.03,wake)*6)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*2)
+	draw_rect(Rect2(-15,1,30,5),Color("54452f77"))
+	# Boots, folded cloak and scarf.
+	draw_rect(Rect2(-3,-6+breath,14,10),PALETTE.b)
+	draw_rect(Rect2(5,-8+breath,6,2),PALETTE.b)
+	draw_rect(Rect2(6,-7+breath,4,2),PALETTE.g)
+	draw_rect(Rect2(10,-3,6,7),PALETTE.b)
+	draw_rect(Rect2(13,-5,3,4),PALETTE.b)
+	draw_rect(Rect2(13,-3,2,4),PALETTE.a)
+	draw_rect(Rect2(-1,-5+breath,11,8),PALETTE.t)
+	draw_rect(Rect2(7,0,2,3),PALETTE.b)
+	draw_rect(Rect2(9,-2,3,2),PALETTE.g)
+	draw_rect(Rect2(0,-5+breath,9,2),PALETTE.g)
+	draw_rect(Rect2(-6,-6,6,10),PALETTE.r)
+	draw_rect(Rect2(-6,-5,7,3),PALETTE.p)
+	draw_rect(Rect2(-2,0,5,3),PALETTE.a)
+	draw_rect(Rect2(-15,1,12,3),PALETTE.r)
+	draw_set_transform(Vector2(-18,-lift*2),0,Vector2.ONE*2)
+	draw_rect(Rect2(-6,-7,12,8),PALETTE.b)
+	draw_rect(Rect2(-4,-8,8,11),PALETTE.b)
+	draw_rect(Rect2(-4,-10,8,3),PALETTE.b)
+	draw_rect(Rect2(-5,-7,10,7),PALETTE.h)
+	draw_rect(Rect2(-4,0,8,2),PALETTE.a)
+	draw_rect(Rect2(-4,-9,8,4),PALETTE.w)
+	draw_rect(Rect2(-5,-5,10,2),PALETTE.p)
+	for x in [-3,2]:
+		var shut := wake<1.36 or (wake>1.54 and wake<1.67)
+		draw_rect(Rect2(x,-2,2,1 if shut else 2),PALETTE.b)
+	if wake<1.36:
+		draw_string(ThemeDB.fallback_font,Vector2(-7,-13-roundf(wake*4)),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("fff3c9"))
+
+func hold(id: String,step: float) -> void:
+	var side := 1.0 if player.aim.x>=0 else -1.0
+	var hand := Vector2(side*12,-6+step*0.5)
+	var angle := clampf(player.aim.y*0.5,-0.5,0.5)*side
+	var item: Resource = field.Pack.CATALOG[id]
+	var weapon: bool = item.damage>0 or id=="pick"
+	if id in ["sword","ice_sabre","pike","thorn"]:
+		var combat := $"../../Combat"
+		var heading := player.aim.angle()-0.6*side
+		var length := 36.0 if id=="sword" else 42.0
+		if combat.slash>0:
+			var t: float = 1-combat.slash/0.24
+			heading = combat.angle+lerpf(-combat.spread,combat.spread,minf(1,t*1.45))
+			hand = Vector2.RIGHT.rotated(heading)*13
+		var along := Vector2.RIGHT.rotated(heading)
+		draw_set_transform(hand+along*length*0.46,heading+PI/4,Vector2.ONE*length/(30 if id=="thorn" else 20))
+		Icons.paint(self,id)
+		draw_set_transform(Vector2.ZERO)
+		draw_rect(Rect2(hand-Vector2(4,3),Vector2(8,7)),PALETTE.b)
+		draw_rect(Rect2(hand-Vector2(2,1),Vector2(5,4)),PALETTE.h)
+		return
+	if weapon:
+		var combat := $"../../Combat"
+		if combat.slash>0:
+			angle += side*(1.1-combat.slash*11)
+	var grip := Vector2(6*side,-6) if weapon else Vector2(3*side,-3)
+	draw_set_transform(hand+grip.rotated(angle),angle,Vector2(side,1)*(0.94 if weapon else 0.69))
+	Icons.paint(self,id)
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(hand-Vector2(4,3),Vector2(8,7)),PALETTE.b)
+	draw_rect(Rect2(hand-Vector2(2,1),Vector2(5,4)),PALETTE.h)

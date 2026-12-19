@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player.gd" id="1"]
+[ext_resource type="Resource" path="res://data/motion.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/desktop.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/avatar.gd" id="4"]
+
+[sub_resource type="CircleShape2D" id="body"]
+radius = 10.0
+
+[node name="Player" type="CharacterBody2D"]
+motion_mode = 1
+collision_layer = 2
+script = ExtResource("1")
+settings = ExtResource("2")
+
+[node name="Body" type="CollisionShape2D" parent="."]
+shape = SubResource("body")
+
+[node name="Desktop" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="Avatar" type="Node2D" parent="."]
+script = ExtResource("4")
+
+[node name="Camera" type="Camera2D" parent="."]
+limit_left = -3200
+limit_top = -1440
+limit_right = 4800
+limit_bottom = 2400

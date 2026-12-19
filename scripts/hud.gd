@@ -1,0 +1,255 @@
+extends Control
+
+const Session = preload("res://scripts/session.gd")
+@onready var session: Session = $"../../Session"
+@onready var shade: ShaderMaterial = $Shade.material
+@onready var garden := $"../../Garden"
+var font := ThemeDB.fallback_font
+const Art = preload("res://scripts/hud_art.gd")
+const INK := Art.INK
+const GOLD := Color("ffcc84")
+const MINT := Art.SAGE
+const RED := Color("ff7462")
+
+var finds: Array[Dictionary] = []
+var toast_time := 0.0
+
+func _ready() -> void:
+	garden.field.collected.connect(_collected)
+	garden.field.recipe_found.connect(func(id: String,title: String) -> void:
+		_collected(id,0,true,PackedStringArray([title])))
+
+func _collected(id: String,count: int,fresh: bool,recipes: PackedStringArray) -> void:
+	finds.append({"id":id,"count":count,"fresh":fresh or not recipes.is_empty(),"recipes":recipes})
+
+func _process(_delta: float) -> void:
+	if not finds.is_empty() and not get_tree().paused and not garden.field.opened:
+		toast_time += _delta
+		if toast_time> (2.4 if finds[0].fresh else 0.8):
+			finds.pop_front()
+			toast_time = 0.0
+	var s := session.state
+	var fade := minf(s.tuning.fade_seconds,s.duration())
+	var dusk := smoothstep(0.0,fade,s.elapsed - s.duration() + fade)
+	var dawn := 1.0 - smoothstep(0.0,fade,s.elapsed)
+	var twilight := maxf(dusk,dawn) if s.night or s.day > 1 else dusk
+	var transform := session.fire.get_global_transform_with_canvas()
+	var morning := 0.0 if s.night else 1.0 - smoothstep(0.0,s.duration() * 0.45,s.elapsed)
+	var lights := PackedVector3Array()
+	var radius: float = garden.LIGHT*transform.x.length()
+	for pet in garden.allies:
+		if pet.kind in ["flare","light_plant"]:
+			for point in pet.lights():
+				var center: Vector2 = garden.get_global_transform_with_canvas()*point
+				lights.append(Vector3(center.x,center.y,radius))
+	for plant in garden.plants:
+		if garden.shines(plant) and lights.size()<128:
+			var center: Vector2 = plant.get_global_transform_with_canvas().origin
+			if Rect2(Vector2.ZERO,size).grow(radius*1.4).has_point(center):
+				lights.append(Vector3(center.x,center.y,garden.light_radius(plant)*transform.x.length()))
+	shade.set_shader_parameter("count",lights.size())
+	if not lights.is_empty():
+		lights.resize(128)
+		shade.set_shader_parameter("lights",lights)
+	shade.set_shader_parameter("morning",morning)
+	shade.set_shader_parameter("viewport_size",size)
+	shade.set_shader_parameter("hearth",transform.origin)
+	shade.set_shader_parameter("radius",s.tuning.light_radius * transform.x.length())
+	shade.set_shader_parameter("lit",1.0 if s.fuel > 0 else 0.0)
+	shade.set_shader_parameter("darkness",1.0 - twilight * 0.15 if s.night else twilight * 0.85)
+	queue_redraw()
+
+func stamp(x: float, y: float, value: String, color := Color.WHITE, width := -1) -> void:
+	draw_string_outline(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_CENTER if width > 0 else HORIZONTAL_ALIGNMENT_LEFT,width,14,5,Color(INK,color.a))
+	draw_string(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_CENTER if width > 0 else HORIZONTAL_ALIGNMENT_LEFT,width,14,color)
+
+func clock(seconds: float) -> String:
+	var n := ceili(seconds)
+	return "%02d:%02d" % [floori(n / 60.0),n % 60]
+
+func daylight_dial(p: Vector2) -> void:
+	var state := session.state
+	var elapsed := clampf(state.elapsed/state.duration(),0,1)
+	var half_night: float = PI*state.night_share()
+	var dusk := PI/2-half_night
+	var dawn := PI/2+half_night
+	var angle := lerpf(dusk,dawn,elapsed) if state.night else lerpf(dawn,dusk+TAU,elapsed)
+	Art.rim(self,p,50)
+	draw_arc(p,35.5,dawn,dusk+TAU,64,Color("f6ba50"),17,true)
+	draw_arc(p,35.5,dusk,dawn,64,Color("69506a"),17,true)
+	for i in 24:
+		var ray := Vector2.RIGHT.rotated(TAU*i/24)
+		draw_line(p+ray*(29 if i%6==0 else 39),p+ray*44,INK,2)
+	draw_circle(p,27,INK)
+	draw_circle(p,25,Color("4a3326"))
+	draw_circle(p+Vector2(0,-35),9,Color("924425"))
+	Art.glyph(self,"sun",p+Vector2(0,-35),2)
+	draw_circle(p+Vector2(0,35),9,Color("382738"))
+	Art.glyph(self,"moon",p+Vector2(0,35),2)
+	Art.label(self,p+Vector2(0,-9),"DAY",GOLD,10)
+	Art.label(self,p+Vector2(0,7),str(state.day),Art.CREAM,19)
+	var arm := Vector2.RIGHT.rotated(angle)
+	var side := arm.orthogonal()
+	for layer in [0,1]:
+		var half: int = 8-layer*3
+		draw_colored_polygon(PackedVector2Array([p+arm*(39+layer*3),p+arm*48+side*half,p+arm*(56-layer*2),p+arm*48-side*half]),INK if layer==0 else Art.CREAM)
+	if get_local_mouse_position().distance_to(p)<=51:
+		Art.label(self,p+Vector2(-21,67),("Dawn in " if state.night else "Dusk in ")+clock(state.duration()-state.elapsed))
+
+func status_dials() -> void:
+	var state := session.state
+	var tuning := state.tuning
+	var heart := Vector2(46,46)
+	var food := Vector2(112,46)
+	Art.gauge(self,heart,30,"heart",state.health/tuning.health_max,RED)
+	Art.gauge(self,food,30,"food",state.hunger/tuning.hunger_max,Color("efb64c"))
+	Art.label(self,heart+Vector2(0,10),str(ceili(state.health)),Art.CREAM,14)
+	Art.label(self,food+Vector2(0,10),str(ceili(state.hunger)),Art.CREAM,14)
+	var mouse := get_local_mouse_position()
+	if mouse.distance_to(heart)<=30:
+		Art.label(self,Vector2(71,92),"Health  %d / %d" % [ceili(state.health),tuning.health_max])
+	elif mouse.distance_to(food)<=30:
+		Art.label(self,Vector2(103,92),"Hunger  %d / %d" % [ceili(state.hunger),tuning.hunger_max])
+	daylight_dial(Vector2(size.x-67,67))
+	if garden.field.armor>0:
+		Art.label(self,Vector2(80,112),"Armor %d / 120"%ceili(garden.field.armor),GOLD,13)
+	if garden.field.opened:
+		return
+	var fire := session.fire.get_global_transform_with_canvas()
+	var point := (fire.origin-Vector2(0,34*fire.x.length()+17)).round()
+	if not Rect2(Vector2.ZERO,size).grow(-17).has_point(point):
+		return
+	if point.distance_to(heart)<=48 or point.distance_to(food)<=48 or point.distance_to(Vector2(size.x-67,67))<=66:
+		return
+	var icon := "flame" if state.fuel>0 else "embers"
+	Art.gauge(self,point,16,icon,state.fuel/tuning.capacity,GOLD if state.fuel>tuning.wood_seconds else RED)
+
+func _draw() -> void:
+	var s := session.state
+	var t := s.tuning
+	var mid := size.x / 2
+	status_dials()
+	var warning: String = $"../../Waves".banner()
+	if not warning.is_empty() and not garden.field.opened:
+		stamp(mid-165,size.y-135,warning,GOLD,330)
+	var message := ""
+	var color := Art.CREAM
+	if s.wood==0 and s.fuel<=0 and session.distance()<=t.reach:
+		message = "Bring wood to relight the fire"
+	if s.exposure > 0:
+		var danger: float = s.exposure/t.warning_seconds
+		for i in 7:
+			var angle := i*TAU/7+0.23
+			var eye := (size*0.5+Vector2(cos(angle),sin(angle))*size*(0.44-danger*0.19)).round()
+			var glow := Color(1,0.8-danger*0.55,0.3,clampf(danger*2,0,1))
+			if sin(s.exposure*5+i*2)<-0.85:
+				continue
+			for side in [-1,1]:
+				var iris := eye+Vector2(7*side,0)
+				draw_rect(Rect2(iris-Vector2(5,2),Vector2(10,4)),glow)
+				draw_rect(Rect2(iris+Vector2(side*3,-4),Vector2(3,2)),glow)
+				draw_rect(Rect2(iris-Vector2(1,2),Vector2(2,4)),Color("391827"))
+		message = "DARKNESS    −50 HP in    %.1f s" % (t.warning_seconds-s.exposure)
+		color = RED
+		var direction := session.player.global_position.direction_to(session.fire.global_position)
+		var origin := session.player.get_global_transform_with_canvas().origin
+		draw_arc(origin,19,0,TAU,32,RED,2)
+		var tip := origin + direction*49
+		for side in [-1,1]:
+			draw_line(tip,tip-direction*12+direction.orthogonal()*side*7,GOLD,4)
+	if session.speed != 1:
+		stamp(mid-60,23,"TIME  ×%s" % session.speed,RED,120)
+	if not message.is_empty() and not garden.field.opened:
+		stamp(mid-168,size.y-92,message,color,336)
+	if not garden.allies.is_empty() and not garden.active:
+		stamp(mid-144,44,"J   %s     •     Allies %d / %d" % [garden.ORDERS[garden.order],garden.allies.size(),garden.ally_limit],MINT,288)
+		if session.player.hart_cooldown>0 and not garden.field.opened:
+			Art.label(self,Vector2(mid+163,39),"Hart  %ds"%ceili(session.player.hart_cooldown),GOLD,13)
+		if Rect2(mid-144,25,288,26).has_point(get_local_mouse_position()) or (get_tree().paused and not $"../../Journal".panel.visible):
+			for i in garden.allies.size():
+				var ally = garden.allies[i]
+				var nameplate := "%s    •    %s    %d / %d" % [garden.Atlas.FLORA[ally.kind][4],ally.role,ceili(ally.hp),ally.maximum]
+				stamp(mid-170,66+i*20,nameplate,Art.CREAM,340)
+	if garden.active or (not garden.field.opened and garden.hovered()):
+		var id: String = garden.TYPES[garden.choice]
+		var title := "%s  ×%d     Click to place    /    Switch slot to exit" % [garden.Pack.CATALOG[id].title,garden.field.bag.total(id)]
+		var target = garden.hovered()
+		if target:
+			title = "%s    %d HP" % [garden.Pack.CATALOG[target.kind].title,ceili(target.hp)]
+			if target.kind=="post":
+				title += "    %ds fuel" % ceili(target.fuel)
+		elif garden.moving:
+			title = "Moving "+garden.Pack.CATALOG[id].title
+		stamp(mid-255,73,title,MINT,510)
+		stamp(mid-255,95,"M Move     H Repair     U Fuel     Del Salvage     Esc Cancel",GOLD,510)
+	var rivers := $"../../Waters"
+	var dock: int = rivers.nearby()
+	var target_name: String = "" if garden.field.opened or get_tree().paused else garden.field.closest_building(true)
+	if target_name!="":
+		interaction_marker(target_name)
+	if dock>=0 and target_name=="Bridge":
+		stamp(mid-150,121,"Return bridge" if dock%2 else rivers.NAMES[dock>>1],MINT,300)
+		stamp(mid-150,143,rivers.hint(dock),GOLD,300)
+	if not finds.is_empty() and not garden.field.opened:
+		pickup_banner(mid)
+	if get_tree().paused:
+		draw_rect(Rect2(Vector2.ZERO,size),Color("211713bc"))
+		var text := "PAUSED     /     P to resume     /     F5 to save or restart"
+		if s.health <= 0:
+			text = s.cause.to_upper() + "     /     R to return to dawn     /     F5 for journeys"
+		stamp(0,size.y/2,text,Color.WHITE,int(size.x))
+
+
+func interaction_marker(target: String) -> void:
+	var point: Vector2 = garden.field.interaction_point(target)
+	if not point.is_finite():
+		return
+	var world: Transform2D = garden.get_global_transform_with_canvas()
+	var height: float = {"Recover core":83,"Deconstructor":60,"Workbench":49,"Chest":30,"Bridge":19}.get(target,53)
+	var pin := (world*point-Vector2(0,height*world.x.length()+17+sin(Time.get_ticks_msec()*0.005)*2)).round()
+	var width := font.get_string_size(target,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+40
+	var box := Rect2(pin-Vector2(width/2,13).round(),Vector2(width,26))
+	Art.panel(self,box,8)
+	draw_circle(box.position+Vector2(14,13),9,GOLD)
+	draw_string(font,box.position+Vector2(10,18),"F",HORIZONTAL_ALIGNMENT_LEFT,-1,14,INK)
+	Art.label(self,pin+Vector2(11,0),target,Art.CREAM,13)
+	draw_colored_polygon(PackedVector2Array([pin+Vector2(-5,12),pin+Vector2(5,12),pin+Vector2(0,18)]),Art.BRASS)
+
+func pickup_banner(mid: float) -> void:
+	var entry := finds[0]
+	var t := toast_time
+	var remaining := (2.4 if entry.fresh else 0.8)-t
+	var alpha := clampf(remaining*4.0,0,1)
+	var y := size.y-214+roundf(12*(1-smoothstep(0.0,0.23,t)))
+	if not entry.fresh:
+		var point := Vector2(mid-14,y+14-12*t)
+		draw_set_transform(point,0,Vector2.ONE*(1+0.15*sin(minf(t*11,PI))))
+		preload("res://scripts/icons.gd").paint(self,entry.id)
+		draw_set_transform(Vector2.ZERO)
+		stamp(point.x+17,point.y+5,"+%d"%entry.count,Color(Art.CREAM,alpha))
+		return
+	var item = garden.Pack.CATALOG[entry.id]
+	var recipes: PackedStringArray = entry.recipes
+	var label := "Discovered  "+str(item.title)
+	if entry.count==0:
+		label = "New recipe"
+	var lines := PackedStringArray()
+	if entry.id=="lab_core":
+		lines.append("Deconstructor blueprint  •  Workbench")
+		lines.append("Core + 4 stone + 2 sticks + 2 flint")
+	for title in recipes:
+		if entry.id!="lab_core" or title!="Deconstructor kit":
+			lines.append("Unlocked  •  "+title)
+	y -= maxf(0,lines.size()-1)*20
+	Art.panel(self,Rect2(mid-188,y,376,34+20*lines.size()),16,Color(INK,0.9*alpha))
+	stamp(mid-150,y+22,label,Color(MINT,alpha),314)
+	for i in lines.size():
+		stamp(mid-188,y+44+20*i,lines[i],Color(GOLD,alpha),376)
+	draw_set_transform(Vector2(mid-162,y+17),0,Vector2.ONE*(1.0+0.24*sin(minf(t*9,PI))))
+	preload("res://scripts/icons.gd").paint(self,entry.id)
+	draw_set_transform(Vector2.ZERO)
+	if t<0.52:
+		var center := session.player.get_global_transform_with_canvas().origin
+		for i in 7:
+			var ray := Vector2.RIGHT.rotated(TAU*i/7)
+			draw_rect(Rect2(center+ray*(17+35*t)-Vector2(2,14),Vector2(4,4)),Color(GOLD,1-t/0.52))

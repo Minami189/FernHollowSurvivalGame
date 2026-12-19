@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/recipe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cord"
+title = "Braided Cord"
+station = "Pack"
+costs = {"vine":2}
+output = "cord"
+amount = 1
+refill = false

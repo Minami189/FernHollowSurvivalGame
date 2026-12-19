@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/recipe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "caster"
+title = "Grow spore caster"
+station = "Deconstructor"
+costs = {"pulp":4,"core":1,"cord":1}
+output = "caster"
+amount = 1
+refill = false

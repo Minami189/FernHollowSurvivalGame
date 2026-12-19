@@ -1,0 +1,56 @@
+extends CharacterBody2D
+
+const MotionSettings = preload("res://scripts/motion_settings.gd")
+
+@export var settings: MotionSettings
+const Atlas = preload("res://scripts/atlas.gd")
+var stun_time := 0.0
+const SHIELD_SECONDS := 2.0
+const HART_COOLDOWN := 20.0
+var hart_cooldown := 0.0
+var shield_time := 0.0
+var grass_time := 0.0
+var slow_time := 0.0
+var recoil := Vector2.ZERO
+var aim := Vector2.RIGHT
+var cooldown_left := 0.0
+var dash_left := 0.0
+var _dash_direction := Vector2.ZERO
+
+# Called once per physics tick by the active controller.
+func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> void:
+	hart_cooldown = maxf(0,hart_cooldown-delta)
+	if hart_cooldown<0.000001:
+		hart_cooldown = 0.0
+	shield_time = maxf(0,shield_time-delta)
+	if shield_time<0.000001:
+		shield_time = 0.0
+	grass_time = maxf(0,grass_time-delta)
+	slow_time = maxf(0,slow_time-delta)
+	stun_time = maxf(0,stun_time-delta)
+	if stun_time>0:
+		movement = Vector2.ZERO
+		dash = false
+		dash_left = 0
+	if grass_time>0:
+		velocity = Vector2.ZERO
+		dash_left = 0
+		recoil = Vector2.ZERO
+		return
+	if slow_time>0:
+		movement *= 0.55
+	if not facing.is_zero_approx():
+		aim = facing.normalized()
+	cooldown_left = maxf(0.0, cooldown_left - delta)
+	if dash and cooldown_left <= 0.00001 and dash_left <= 0.0:
+		_dash_direction = aim if movement.is_zero_approx() else movement.normalized()
+		dash_left = settings.dash_duration
+		cooldown_left = settings.cooldown
+	var burst := minf(delta, dash_left)
+	dash_left = maxf(0.0, dash_left - burst)
+	velocity = movement.limit_length() * settings.walk_speed * (0.9 if Atlas.wading(position) else 1.0)
+	if burst > 0.0:
+		velocity = velocity.lerp(_dash_direction * settings.dash_speed, burst / delta)
+	velocity += recoil
+	recoil = recoil.move_toward(Vector2.ZERO,1600.0*delta)
+	move_and_slide()

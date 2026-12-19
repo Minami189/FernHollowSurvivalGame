@@ -1,0 +1,285 @@
+extends CharacterBody2D
+
+const Atlas = preload("res://scripts/atlas.gd")
+var kind: String
+var role: String
+var maximum := 48.0
+var route := PackedVector2Array()
+var repath := 0.0
+var guard := Vector2.ZERO
+var hp := 48.0
+var cooldown := 0.0
+var tracer := 0.0
+var goal := Vector2.ZERO
+var clock := 0.0
+var regroup := false
+var focus := ""
+var remaining := 0.0
+var pulse := 0.0
+var mark := Vector2.ZERO
+var flash := 0.0
+var facing := 1.0
+var offset_goal := Vector2.ZERO
+var decision := 0.0
+var step_index := 0
+var last_order := -1
+var evading := false
+var bolts := PackedVector2Array()
+
+@onready var garden := get_parent()
+
+func _ready() -> void:
+	role = Atlas.ROLES[kind]
+	if role=="Armored":
+		maximum = Atlas.TRAITS.light_plant.hp*3 if kind=="pumpkin" else 80
+	hp = maximum
+	collision_layer = 0
+	collision_mask = 1
+	var body := CollisionShape2D.new()
+	var shape := CircleShape2D.new()
+	shape.radius = 7
+	body.shape = shape
+	add_child(body)
+
+func travel(destination: Vector2,delta: float,speed := 205.0) -> void:
+	repath -= delta
+	var point := destination
+	if test_move(transform,destination-position):
+		if repath<=0:
+			route = garden.arena.path(position,destination)
+			repath = 0.4
+		while not route.is_empty() and position.distance_to(route[0])<4:
+			route.remove_at(0)
+		if not route.is_empty():
+			point = route[0]
+	else:
+		route.clear()
+		repath = 0.0
+	velocity = (point-position).limit_length(speed*delta)/delta
+	move_and_slide()
+
+func skill_snapshot() -> Dictionary:
+	return {"regroup":regroup,"focus":focus,"remaining":remaining,"pulse":pulse,"mark":mark,
+		"offset":offset_goal,"decision":decision,"step":step_index,"order":last_order,"evading":evading}
+
+func restore_skill(data: Dictionary) -> void:
+	regroup = data.get("regroup",false)
+	focus = data.focus
+	remaining = data.remaining
+	pulse = data.pulse
+	mark = data.mark
+	offset_goal = data.get("offset",Vector2.ZERO)
+	decision = data.get("decision",0.0)
+	step_index = data.get("step",0)
+	last_order = data.get("order",-1)
+	evading = data.get("evading",false)
+
+func lights() -> Array[Vector2]:
+	var result: Array[Vector2] = [position]
+	if remaining>0:
+		result.append(mark)
+	return result
+
+func slam() -> void:
+	flash = 0.36
+	garden.plant_effect.emit("thump",position,Color("ffb44f"))
+	for enemy in garden.targets(self,position,84):
+		garden.hurt_foe(enemy,5)
+
+func tag(enemy: Node2D) -> String:
+	return str(enemy.name) if enemy is CharacterBody2D else "plant"+str(enemy.position)
+
+func find_focus() -> Node2D:
+	for enemy in garden.arena.enemies+garden.plants:
+		if enemy is CharacterBody2D and enemy.neutral():
+			continue
+		if tag(enemy)==focus and (enemy is CharacterBody2D or enemy.wild):
+			return enemy
+	return null
+
+func chain(first: Node2D) -> void:
+	bolts = PackedVector2Array([position])
+	var hit := []
+	var target := first
+	for i in 3:
+		hit.append(target)
+		bolts.append(target.position)
+		garden.hurt_foe(target,5)
+		var next: Node2D
+		for enemy in garden.targets(target,target.position,110):
+			if enemy not in hit:
+				next = enemy
+				break
+		if not next:
+			break
+		target = next
+	tracer = 0.26
+	garden.plant_effect.emit("thunder",first.position,Color("92e9ff"))
+
+func burst() -> void:
+	garden.heal_circle(mark,148,18)
+	garden.plant_effect.emit("thump",mark,Color("fff597"))
+	flash = 0.42
+
+func channel(delta: float) -> bool:
+	var foe := find_focus()
+	if kind=="flare":
+		if foe:
+			mark = foe.position
+		remaining = maxf(0,remaining-delta)
+		if remaining<=0 or not foe:
+			remaining = 0
+			burst()
+		return false
+	if not foe or position.distance_to(foe.position)>240 or not garden.visible_target(self,foe):
+		remaining = 0
+		return false
+	mark = foe.position
+	var offset := mark-position
+	if kind=="burr":
+		if offset.length()<32:
+			garden.hurt_foe(foe,9)
+			if foe is CharacterBody2D and not foe.boss:
+				foe.stunned = 1.6
+				foe.windup = 0
+			garden.plant_effect.emit("burr_snap",mark,Color("edb670"))
+			remaining = 0
+			flash = 0.24
+		else:
+			velocity = offset.limit_length(390*delta)/delta
+			move_and_slide()
+	elif kind=="coal":
+		travel(mark+mark.direction_to(position)*16,delta)
+		pulse -= delta
+		if pulse<=0 and offset.length()<=42:
+			pulse = 0.5
+			garden.hurt_foe(foe,3)
+			garden.plant_effect.emit("fire",mark,Color("ff7839"))
+	remaining = maxf(0,remaining-delta)
+	return true
+
+# Pick short, reachable moves within the player's support radius. Keep a goal
+# between decisions so changes in enemy position don't flip the route each tick.
+func follow_point(hero: Vector2,delta: float,index: int,reach: float) -> Vector2:
+	var guard_mode: bool = garden.order==1
+	var melee := role=="Armored"
+	var leash := 74.0 if guard_mode else (68.0 if melee else 118.0)
+	var gap := position.distance_to(hero)
+	var foes: Array[Node2D] = []
+	if not melee and garden.order!=2 and gap<200:
+		foes = garden.targets(self,position,reach+65)
+	var kite := not foes.is_empty()
+	decision -= delta
+	if kite!=evading or last_order!=garden.order:
+		decision = 0
+		repath = 0
+	evading = kite
+	last_order = garden.order
+	if gap>leash+25:
+		decision = 0
+		return hero
+	if decision>0 and garden.arena.clear_path(hero,hero+offset_goal):
+		return hero+offset_goal
+	step_index += 1
+	var phase := index*2.4+step_index*1.21+sin(step_index*2.05+index)*0.52
+	var radius := leash*(0.52+0.35*(0.5+0.5*sin(step_index*1.78+index)))
+	var preferred := hero+Vector2.RIGHT.rotated(phase)*radius
+	decision = 0.28 if kite else 1.65+0.58*sin(phase)
+	var best := -INF
+	offset_goal = Vector2.ZERO
+	for i in 16:
+		var distance := radius if i%2==0 else leash*0.96
+		var candidate := hero+Vector2.RIGHT.rotated(phase+i*TAU/16)*distance
+		if not Atlas.BOUNDS.grow(-16).has_point(candidate) or not garden.arena.clear_path(hero,candidate):
+			continue
+		var motion := candidate-position
+		var score := -candidate.distance_to(preferred)*(0.18 if kite else 0.65)-motion.length()*0.15
+		if test_move(transform,motion):
+			score -= 150
+		for other in garden.allies:
+			if other!=self:
+				score -= maxf(0,46-candidate.distance_to(other.position))*3
+		if kite:
+			var nearest := INF
+			for enemy in foes:
+				nearest = minf(nearest,candidate.distance_to(enemy.position))
+				var path_gap := Geometry2D.get_closest_point_to_segment(enemy.position,position,candidate).distance_to(enemy.position)
+				score -= maxf(0,42-path_gap)*2
+				if enemy is CharacterBody2D and enemy.windup>0 and candidate.distance_to(enemy.target)<enemy.stats.impact_radius+12:
+					score -= 200
+			var desired := reach*0.76
+			score -= absf(nearest-desired)*(1.6 if nearest<desired else 0.8)
+			if nearest>reach-8:
+				score -= 46
+			if foes[0] is CharacterBody2D and not garden.arena.clear_path(candidate,foes[0].position):
+				score -= 62
+		if score>best:
+			best = score
+			offset_goal = candidate-hero
+	return hero+offset_goal
+
+func _physics_process(delta: float) -> void:
+	clock += delta
+	cooldown -= delta
+	tracer -= delta
+	flash -= delta
+	if absf(velocity.x)>2:
+		facing = signf(velocity.x)
+	queue_redraw()
+	var hero: Vector2 = guard if garden.order==1 else garden.player.position
+	var index: int = garden.allies.find(self)
+	var reach := float({"melon":235,"bell":235,"flare":235,"coal":148,"burr":180}.get(kind,135))
+	var anchor := follow_point(hero,delta,index,reach)
+	if position.distance_to(hero)>245:
+		regroup = true
+	if regroup and position.distance_to(hero)<86:
+		regroup = false
+	if regroup or garden.order==2 or role in ["Healer","Lantern"] or kind=="pumpkin":
+		remaining = 0
+		focus = ""
+		travel(hero if regroup else anchor,delta)
+		return
+	if remaining>0 and channel(delta):
+		return
+	var locked := find_focus() if focus!="" else null
+	if not locked:
+		focus = ""
+		for candidate in garden.targets(self,hero,260):
+			if kind=="burr" and candidate is StaticBody2D:
+				continue
+			locked = candidate
+			focus = tag(candidate)
+			break
+	if locked and (position.distance_to(locked.position)>reach or not garden.visible_target(self,locked)):
+		anchor = locked.position
+	elif locked and cooldown<=0:
+		var foe := locked
+		goal = foe.position
+		if goal.x!=position.x:
+			facing = signf(goal.x-position.x)
+		if kind=="coal" and position.distance_to(goal)>36:
+			travel(goal,delta)
+			return
+		cooldown = 1.1
+		match kind:
+			"bell":
+				chain(foe)
+			"coal","burr","flare":
+				focus = tag(foe)
+				mark = goal
+				remaining = {"coal":3.0,"burr":0.7,"flare":2.0}[kind]
+				cooldown = {"coal":4.0,"burr":10.0,"flare":5.0}[kind]
+				pulse = 0.5
+				if kind=="coal":
+					garden.hurt_foe(foe,7)
+				garden.plant_effect.emit("bud_charge",position,Color.WHITE)
+			_:
+				tracer = 0.16
+				if kind=="melon":
+					cooldown = 0.9
+				garden.hurt_foe(foe,14 if Atlas.FLORA[kind][3] in Atlas.BOSSES else 8)
+	var strolling: bool = focus=="" and not evading and role!="Armored" and garden.player.velocity.length()<5 and position.distance_to(hero)<120
+	travel(anchor,delta,78.0 if strolling else 205.0)
+
+func _draw() -> void:
+	preload("res://scripts/companion_view.gd").paint(self)

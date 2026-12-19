@@ -1,0 +1,132 @@
+extends RefCounted
+
+const Pack = preload("res://scripts/pack.gd")
+const Atlas = preload("res://scripts/atlas.gd")
+const Guardian = preload("res://scripts/guardian.gd")
+var initial: Dictionary
+var capacity: int
+
+static func like(value: Variant,model: Dictionary) -> bool:
+	if not value is Dictionary or not value.has_all(model.keys()):
+		return false
+	for key in model:
+		if typeof(value[key])!=typeof(model[key]) and not (typeof(value[key]) in [TYPE_INT,TYPE_FLOAT] and typeof(model[key]) in [TYPE_INT,TYPE_FLOAT]):
+			return false
+	return true
+
+static func matches_row(row: Variant,types: Array) -> bool:
+	if not row is Array or row.size()!=types.size():
+		return false
+	for i in types.size():
+		if typeof(row[i])!=types[i]:
+			return false
+	return true
+
+static func item(stack: Variant) -> bool:
+	return like(stack,Pack.make("stick")) and stack.id in Pack.CATALOG and stack.count>0 and stack.count<=Pack.CATALOG[stack.id].stack_limit and stack.ammo>=0 and stack.durability>=0
+
+static func cast_valid(record: Variant,depth := 0) -> bool:
+	if depth>2 or not record is Dictionary or not record.has_all(Guardian.STATE) or not record.has_all(["rng","extras"]):
+		return false
+	var model := Guardian.new().snapshot()
+	model.erase("quiet_seconds")
+	if typeof(record.get("quiet_seconds",0.0)) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(record.get("quiet_seconds",0.0)) or not like(record,model):
+		return false
+	if record.pending!="" and not Guardian.MOVES.has(record.pending):
+		return false
+	if record.move!="" and not Guardian.MOVES.has(record.move):
+		return false
+	if not record.extras is Array or not record.volleys is Array:
+		return false
+	for wave in record.volleys:
+		if not wave is Dictionary or not wave.has_all(["kind","origin","distance","rays","hit"]) or not Guardian.SHOTS.has(wave.kind):
+			return false
+	for extra in record.extras:
+		if not cast_valid(extra,depth+1):
+			return false
+	return true
+
+func valid(data: Variant) -> bool:
+	var required := initial.duplicate()
+	required.erase("map_cover")
+	if not like(data,required) or data.area!="forest":
+		return false
+	if data.has("map_cover") and (not data.map_cover is PackedByteArray or data.map_cover.size()!=preload("res://scripts/exploration.gd").COUNT):
+		return false
+	for key in ["life","hero","field","combat"]:
+		if not like(data[key],initial[key]):
+			return false
+	var life: Dictionary = data.life
+	var field: Dictionary = data.field
+	var combat: Dictionary = data.combat
+	if not life.health>0 or life.day<1 or not is_finite(life.elapsed) or life.elapsed<0 or not Atlas.BOUNDS.has_point(data.hero.position):
+		return false
+	if life.items.size()!=initial.life.items.size() or field.chest.size()!=initial.field.chest.size() or field.selected<0 or field.selected>=Pack.BAR:
+		return false
+	for stack in life.items+field.chest:
+		if stack!={} and not item(stack):
+			return false
+	for key in field.drops:
+		var drop: Variant = field.drops[key]
+		if not key is String or not key.is_valid_int() or not drop is Dictionary or not drop.has_all(["pos","item","wait_life"]) or not item(drop.item) or int(key)>=field.next:
+			return false
+	if field.bridges.size()!=initial.field.bridges.size() or field.bosses.size()!=initial.field.bosses.size():
+		return false
+	if field.sites.size()!=initial.field.sites.size():
+		return false
+	for key in initial.field.sites:
+		var site: Variant = field.sites.get(key)
+		if not like(site,initial.field.sites[key]) or site.id!=initial.field.sites[key].id:
+			return false
+	for row in field.garden:
+		if not matches_row(row,[TYPE_STRING,TYPE_VECTOR2,TYPE_BOOL,TYPE_FLOAT,TYPE_FLOAT,TYPE_FLOAT,TYPE_FLOAT,TYPE_VECTOR2,TYPE_FLOAT,TYPE_DICTIONARY]) or not like(row[9],initial.field.garden[0][9]) or row[0] not in preload("res://scripts/plant.gd").HP or not Atlas.BOUNDS.has_point(row[1]):
+			return false
+	var party: Dictionary = field.party
+	# Older saves did not have a shared Hart cooldown.
+	var model: Dictionary = initial.field.party.duplicate()
+	model.erase("hart_cooldown")
+	if typeof(party.get("hart_cooldown",0.0)) not in [TYPE_FLOAT,TYPE_INT]:
+		return false
+	if not like(party,model) or party.pets.size()>capacity or party.order<0 or party.order>2:
+		return false
+	var ids := {}
+	for row in party.pets:
+		if not matches_row(row,[TYPE_STRING,TYPE_VECTOR2,TYPE_VECTOR2,TYPE_FLOAT,TYPE_FLOAT,TYPE_STRING,TYPE_PACKED_VECTOR2_ARRAY,TYPE_FLOAT,TYPE_DICTIONARY]) or not like(row[8],{"focus":"","remaining":0.0,"pulse":0.0,"mark":Vector2.ZERO}) or row[0] not in Atlas.ROLES or ids.has(row[5]) or not row[3]>0:
+			return false
+		if not row[5].begins_with("Companion") or row[5].substr(9).to_int()>party.serial:
+			return false
+		ids[row[5]] = true
+	var wild_model: Dictionary = initial.combat.wild.duplicate()
+	wild_model.erase("rose_seeded") # Optional for journeys created before the guaranteed rose.
+	if not like(combat.waves,initial.combat.waves) or not like(combat.wild,wild_model):
+		return false
+	if not combat.waves.pending.is_empty() and combat.waves.sectors.is_empty():
+		return false
+	for sector in combat.waves.sectors:
+		if not sector is int or sector<0 or sector>=8:
+			return false
+	for kind in combat.waves.pending:
+		if kind not in Atlas.FAUNA:
+			return false
+	for den in combat.wild.dens:
+		if not like(den,preload("res://scripts/den_cycle.gd").create(Vector2.ZERO,"",1)) or den.species not in Atlas.WILD+Atlas.REGIONAL or den.hp<0 or den.hp>200 or not Atlas.BOUNDS.has_point(den.pos) or not Atlas.BOUNDS.has_point(den.shore):
+			return false
+	for id in combat.wild.pit_days.values():
+		if not id is int or id<0 or id>=combat.wild.dens.size() or combat.wild.dens[id].species!="axolotl":
+			return false
+	for key in combat.actors:
+		if not key is String or key=="" or key.validate_node_name()!=key:
+			return false
+		var actor: Variant = combat.actors[key]
+		if not actor is Dictionary or actor.get("species") not in Atlas.FAUNA or not actor.has_all(["route","repath","velocity","boss","origin","den","retreat","reach","warning","recovery","position","home","hp","alerted","windup","target","rest","idle","waypoint","returning","random"]):
+			return false
+		if not like(actor,initial.combat.actors.values()[0]):
+			return false
+		if actor.origin=="resident_den" and (actor.den<0 or actor.den>=combat.wild.dens.size() or actor.slot<0 or actor.slot>=5):
+			return false
+		if actor.species in Atlas.BOSSES and not cast_valid(actor.boss):
+			return false
+	for shot in combat.shots:
+		if not shot is Dictionary or not shot.has_all(["point","direction","left","id"]) or shot.id not in Pack.CATALOG:
+			return false
+	return true

@@ -1,0 +1,255 @@
+extends Node2D
+
+const SOUNDS := {
+	"wave_call": preload("res://assets/music/wave_call.wav"),
+	"fire": preload("res://assets/sounds/fire.wav"),
+	"eat": preload("res://assets/sounds/eat.wav"),
+	"claw": preload("res://assets/sounds/claw.wav"),
+	"ice_hit": preload("res://assets/sounds/ice_hit.wav"),
+	"quill": preload("res://assets/sounds/quill.wav"),
+	"whisper": preload("res://assets/sounds/whisper.wav"),
+	"growl": preload("res://assets/sounds/growl.wav"),
+	"bud_charge": preload("res://assets/sounds/bud_charge.wav"),
+	"seed_pop": preload("res://assets/sounds/seed_pop.wav"),
+	"thunder": preload("res://assets/sounds/thunder.wav"),
+	"burr_snap": preload("res://assets/sounds/burr_snap.wav"),
+	"entangle": preload("res://assets/sounds/entangle.wav"),
+	"grass_spell": preload("res://assets/sounds/grass_spell.wav"),
+	"thump": preload("res://assets/sounds/thump.wav"),
+	"spore": preload("res://assets/sounds/spore.wav"),
+	"swing": preload("res://assets/sounds/swing.wav"),
+	"grass": preload("res://assets/sounds/grass.wav"),
+	"dirt": preload("res://assets/sounds/dirt.wav"),
+	"boil": preload("res://assets/sounds/boil.wav"),
+	"saw": preload("res://assets/sounds/saw.wav"),
+	"wood": preload("res://assets/sounds/wood.wav"),
+	"stone": preload("res://assets/sounds/stone.wav"),
+	"pickup": preload("res://assets/sounds/pickup.wav"),
+	"discover": preload("res://assets/sounds/discover.wav"),
+	"vine": preload("res://assets/sounds/vine.wav"),
+	"berries": preload("res://assets/sounds/berries.wav")
+}
+const GRASS_STEPS := [
+	SOUNDS.grass,
+	preload("res://assets/sounds/grass1.wav"),
+	preload("res://assets/sounds/grass2.wav"),
+	preload("res://assets/sounds/grass3.wav"),
+	preload("res://assets/sounds/grass4.wav"),
+	preload("res://assets/sounds/grass5.wav"),
+]
+var grass_index := 0
+const COLORS := {
+	"wood": ["8e4b29","e5a253","ffe4a0"],
+	"stone": ["645b63","bcb7a9","fff3c9"],
+	"vine": ["41662c","92c14e","cde475"],
+	"berries": ["628338","cc3948","ff9080"]
+}
+@export_range(-40,0) var volume_db := -5.0
+@export_range(0,8) var shake_pixels := 4.0
+const SHAKE_TIME := 0.17
+var voices: Dictionary = {}
+var healing := {}
+const HEAL_TIME := 0.92
+var particles: Array[Dictionary] = []
+var rng := RandomNumberGenerator.new()
+var shake_left := 0.0
+var shaking := ""
+var offset := Vector2.ZERO
+@onready var field := $"../Foraging"
+
+func _ready() -> void:
+	$"../Session".state.healed.connect(_heal.bind($"../Player"))
+	$"../Session".state.darkness_hit.connect(func() -> void:
+		_sound("growl",-4)
+		_sound("claw",3))
+	$"../Garden".healed.connect(_heal)
+	$"../Combat".attacked.connect(_sound)
+	$"../Garden".plant_effect.connect(_plant_effect)
+	process_physics_priority = 2
+	field.collected.connect(func(_id: String,_count: int,fresh: bool,_recipes: PackedStringArray) -> void:
+		_sound("discover" if fresh else "pickup"))
+	field.struck.connect(_on_struck)
+	field.processed.connect(_on_processed)
+	for kind in SOUNDS:
+		var voice := AudioStreamPlayer.new()
+		voice.stream = SOUNDS[kind]
+		if kind in ["growl","claw"]:
+			voice.process_mode = Node.PROCESS_MODE_ALWAYS
+		voice.max_polyphony = 2
+		voice.name = kind
+		add_child(voice)
+		voices[kind] = voice
+	set_process(false)
+
+func _exit_tree() -> void:
+	for voice in voices.values():
+		voice.stop()
+
+func _plant_effect(cue: String, point: Vector2, tint: Color) -> void:
+	var distance := point.distance_to(field.player.position)
+	if distance>=620 or DisplayServer.get_name()=="headless":
+		return
+	var voice: AudioStreamPlayer = voices[cue]
+	# Group simultaneous area hits into a single sound.
+	if not voice.playing or voice.get_playback_position()>0.08:
+		_sound(cue,linear_to_db(1.0-smoothstep(80.0,620.0,distance)))
+	if cue=="bud_charge":
+		return
+	var leaves := cue in ["grass_spell","entangle"]
+	var count := 16 if leaves else 9
+	for i in count:
+		var direction := Vector2.RIGHT.rotated(TAU*i/count)
+		var velocity := direction*rng.randf_range(35,90)+Vector2(0,-100 if leaves else -68)
+		var color := tint.lightened(0.42) if i%2==0 else tint
+		if leaves:
+			color = Color("c9f663") if i%2==0 else Color("62b849")
+		particles.append({"bubble":false,"time":0.0,"life":rng.randf_range(0.26,0.46),
+			"start":point+Vector2(0,-8),"velocity":velocity,"color":color,"size":5 if leaves else 3})
+	set_process(true)
+	queue_redraw()
+
+func _sound(kind: String, attenuation := 0.0) -> void:
+	if DisplayServer.get_name()=="headless":
+		return
+	var voice: AudioStreamPlayer = voices[kind]
+	if kind == "grass":
+		voice.stream = GRASS_STEPS[grass_index]
+		grass_index = (grass_index + 1) % GRASS_STEPS.size()
+	voice.pitch_scale = rng.randf_range(0.95,1.05)
+	voice.volume_db = volume_db + attenuation - (8.0 if kind in ["grass","dirt"] else 0.0)
+	if kind in ["wave_call","claw","quill","ice_hit","fire","eat"]:
+		voice.volume_db -= 5
+	if kind == "thump":
+		voice.volume_db -= 10
+	voice.play()
+
+@export var stride_length := 48.0
+var walked := 0.0
+
+var last_exposure := 0.0
+
+func _physics_process(delta: float) -> void:
+	var exposure: float = field.session.state.exposure
+	if exposure>0 and (last_exposure<=0 or exposure<last_exposure):
+		_sound("whisper",-6)
+	elif exposure<=0 and last_exposure>0:
+		voices.whisper.stop()
+	last_exposure = exposure
+	var speed: float = field.player.get_real_velocity().length()
+	if speed < 1 or speed > field.player.settings.walk_speed + 1:
+		walked = 0
+		return
+	walked += speed * delta
+	if walked >= stride_length:
+		walked -= stride_length
+		_sound(get_parent().surface_at(field.player.position))
+
+func _on_processed(kind: String) -> void:
+	_sound(kind)
+	if kind == "boil":
+		for i in 15:
+			particles.append({"bubble":true,"time":-i*0.048,"life":rng.randf_range(0.38,0.61),
+				"start":Vector2(rng.randf_range(-13,13),0),"size":rng.randf_range(2,5)})
+		set_process(true)
+
+func _on_struck(key: String) -> void:
+	var site: Dictionary = field.sites[key]
+	var kind: String = site.id
+	_sound(kind)
+	shaking = key
+	shake_left = SHAKE_TIME
+	var center: Vector2 = site.pos + Vector2(0,-14)
+	if kind == "wood":
+		center += Vector2(0,-9)
+	for i in 12:
+		var speed := Vector2(rng.randf_range(-110,110),rng.randf_range(-165,-55))
+		particles.append({"bubble":false,"time":0.0,"life":rng.randf_range(0.27,0.48),
+			"start":center,"velocity":speed,"color":Color(COLORS[kind][i%3]),"size":rng.randi_range(2,5)})
+	set_process(true)
+	queue_redraw()
+
+func _heal(target: Node2D) -> void:
+	# Limit continuous regeneration to a single rising cluster per recipient.
+	if not healing.has(target):
+		healing[target] = 0.0
+		set_process(true)
+		queue_redraw()
+
+func draw_heals() -> void:
+	for target in healing:
+		if not is_instance_valid(target) or not target.is_inside_tree():
+			continue
+		var center: Vector2 = to_local(target.global_position)
+		var age: float = healing[target]/HEAL_TIME
+		for i in 3:
+			var t := (age-i*0.13)/0.74
+			if t<=0 or t>=1:
+				continue
+			var alpha := smoothstep(0,0.14,t)*(1-smoothstep(0.58,1,t))
+			var dx := float([-15,13,0][i])+sin(t*5+i*2)*4
+			var point := (center+Vector2(dx,-9-43*t-i*3)).round()
+			var r := 5 if i==0 else 4
+			for border in [1,0]:
+				var hue := Color("24503e") if border else Color("8affae")
+				hue.a = alpha
+				draw_rect(Rect2(point-Vector2(r,1.5),Vector2(2*r,3)).grow(border),hue)
+				draw_rect(Rect2(point-Vector2(1.5,r),Vector2(3,2*r)).grow(border),hue)
+			draw_rect(Rect2(point-Vector2.ONE,Vector2(2,2)),Color("f6ffcf",alpha))
+			draw_rect(Rect2(point+Vector2(5,-6),Vector2(2,2)),Color("c1ffad",alpha))
+
+func _process(delta: float) -> void:
+	for target in healing.keys():
+		healing[target] += delta
+		if not is_instance_valid(target) or healing[target]>=HEAL_TIME:
+			healing.erase(target)
+	if shake_left > 0:
+		shake_left = maxf(0,shake_left-delta)
+		var weight := shake_left / SHAKE_TIME
+		offset = (Vector2(sin(weight*TAU*2.5),cos(weight*TAU*2)*0.4) * shake_pixels * weight).round()
+		var scene := get_parent()
+		if scene.scenery.has(shaking):
+			scene.scenery[shaking].position = scene.obstacles[shaking].position + offset
+		if shake_left == 0:
+			shaking = ""
+		field.queue_redraw()
+		get_parent().get_node("Terrain").queue_redraw()
+	for i in range(particles.size()-1,-1,-1):
+		particles[i].time += delta
+		if particles[i].time >= particles[i].life:
+			particles.remove_at(i)
+	queue_redraw()
+	if particles.is_empty() and healing.is_empty() and shake_left == 0:
+		set_process(false)
+
+func shift(key: String) -> Vector2:
+	return offset if key == shaking else Vector2.ZERO
+
+func bubbles(canvas: CanvasItem, base: Vector2) -> void:
+	for particle in particles:
+		if not particle.bubble or particle.time < 0:
+			continue
+		var age: float = particle.time / particle.life
+		var p: Vector2 = base + particle.start + Vector2(4*sin(age*6+particle.size),-age*44)
+		var radius: float = particle.size*(0.5+age)
+		if age < 0.86:
+			canvas.draw_circle(p.round(),radius,Color("4bd4a976"))
+			canvas.draw_arc(p.round(),radius,0,TAU,10,Color("a7ffce"),1.5)
+			canvas.draw_rect(Rect2(p.round()-Vector2(1,2),Vector2(2,2)),Color.WHITE)
+		else:
+			for side in 4:
+				var dir := Vector2.RIGHT.rotated(side*PI/2)
+				canvas.draw_rect(Rect2((p+dir*radius*1.4).round(),Vector2(2,2)),Color("94ffdc"))
+
+func _draw() -> void:
+	draw_heals()
+	if field.lab_position.is_finite():
+		bubbles(self,field.lab_position+Vector2(0,-36))
+	for particle in particles:
+		if particle.bubble:
+			continue
+		var t: float = particle.time
+		var point: Vector2 = particle.start + particle.velocity*t + Vector2(0,370*t*t)
+		var color: Color = particle.color
+		color.a = 1.0-smoothstep(0.6,1.0,t/particle.life)
+		draw_set_transform(point.round(),t*particle.velocity.x*0.15)
+		draw_rect(Rect2(0,0,particle.size,2),color)

@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/briar.gd" id="1"]
+[ext_resource type="Resource" path="res://data/briar.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/briar_view.gd" id="3"]
+
+[sub_resource type="CircleShape2D" id="body"]
+radius = 17.0
+
+[node name="Briar" type="CharacterBody2D" groups=["briars"]]
+collision_layer = 4
+collision_mask = 5
+motion_mode = 1
+script = ExtResource("1")
+stats = ExtResource("2")
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+shape = SubResource("body")
+
+[node name="View" type="Node2D" parent="."]
+script = ExtResource("3")

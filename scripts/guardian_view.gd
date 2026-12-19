@@ -1,0 +1,270 @@
+extends RefCounted
+
+const Guardian = preload("res://scripts/guardian.gd")
+const Art = preload("res://scripts/botanical_art.gd")
+const Atlas = preload("res://scripts/atlas.gd")
+const WARN := Color("f5423455")
+const EDGE := Color("ffe1a1")
+const SNOW := Color("d5faff")
+const FIRE := Color("ff7c35")
+
+static func projectiles(v: Node2D,actor: CharacterBody2D) -> void:
+	for wave in actor.boss.volleys:
+		var origin: Vector2 = wave.origin-actor.position
+		for ray in wave.rays:
+			var p: Vector2 = (origin+ray*wave.distance).round()
+			match wave.kind:
+				"bubble":
+					var angle: float = ray.angle()
+					v.draw_arc(origin,maxf(1,wave.distance-9),angle-0.16,angle+0.16,8,Color("b1ffdf99"),2)
+					v.draw_circle(p,9,Color("144954"))
+					v.draw_circle(p,8,Color("77e8e8"))
+					v.draw_circle(p,6,Color("339daa"))
+					v.draw_rect(Rect2(p-Vector2(5,5),Vector2(5,3)),Color.WHITE)
+					v.draw_rect(Rect2(p+Vector2(2,2),Vector2(2,2)),SNOW)
+				"snow":
+					v.draw_line(p-ray*22,p,Color("61bbe7ad"),5)
+					v.draw_line(p-ray*13,p,Color.WHITE,3)
+					v.draw_circle(p,11,Color("365892"))
+					v.draw_circle(p,9,Color("77d9fe"))
+					v.draw_circle(p-Vector2(1,1),7,Color.WHITE)
+					v.draw_rect(Rect2(p-ray*17+ray.orthogonal()*5,Vector2(3,3)),SNOW)
+				"sand":
+					v.draw_rect(Rect2(p-ray*15,Vector2(3,3)),Color("ffd087"))
+					v.draw_rect(Rect2(p-ray*9-Vector2(2,2),Vector2(5,5)),Color("e18a37"))
+					v.draw_circle(p,7,Color("652f27"))
+					v.draw_circle(p,5,Color("ffb33d"))
+					v.draw_rect(Rect2(p-Vector2(3,4),Vector2(5,4)),Color("fff4a1"))
+
+static func label_shift(actor: CharacterBody2D) -> float:
+	if actor.species=="stag":
+		return 14.0 if Atlas.wading(actor.position) else 25.0
+	if actor.boss.move=="appetite" and actor.boss.elapsed>=0:
+		return 50+52*sin(PI*actor.boss.elapsed/0.62)
+	return 50.0
+
+static func wading_puppy(v: Node2D,scale_y: float,clock: float,tint: Color) -> void:
+	var texture := Art.sprite("stag")
+	var size := texture.get_size()
+	var width := size.x*2
+	var above := size.y-7
+	var surface := roundf(2*sin(clock*3))
+	var body := Rect2(-width/2,surface-roundf(above*scale_y),width,roundf(above*scale_y))
+	v.draw_texture_rect_region(texture,body,Rect2(0,0,size.x,above),tint)
+	# Refract the submerged rows and fade them into the pool.
+	for i in 7:
+		var shift := roundf(2*sin(clock*4+i*1.8))
+		var strip := Rect2(-width/2+shift,surface+i*1.5,width,1.5)
+		v.draw_texture_rect_region(texture,strip,Rect2(0,above+i,size.x,1),Color(0.38,0.81,0.79,0.54-i*0.07))
+	for i in 7:
+		var x := -width/2+12*i+roundf(2*sin(clock*2+i))
+		var y := surface+roundf(sin(clock*3+i*2))
+		v.draw_rect(Rect2(x,y,10,1.5),Color("c4e6a5"))
+		v.draw_rect(Rect2(x+4,y+4+i%2,6,1),Color("87c9a1"))
+	for side in [-1,1]:
+		var drift := fposmod(clock*7,12)
+		v.draw_rect(Rect2(side*(width/2+drift)-4,2,9,1.5),Color(0.77,0.9,0.68,1-drift/12))
+
+static func red_eye(v: Node2D,point: Vector2) -> void:
+	v.draw_circle(point,7,Color("ff162946"))
+	v.draw_rect(Rect2(point-Vector2(4,3),Vector2(8,6)),Color("69102c"))
+	v.draw_rect(Rect2(point-Vector2(3,2),Vector2(6,4)),Color("ff1026"))
+	v.draw_rect(Rect2(point-Vector2(1,1),Vector2(2,2)),Color("ffdaa2"))
+
+static func aura(v: Node2D,id: String,clock: float,burst: float) -> void:
+	for i in (33 if burst>0 else 13):
+		var age := fposmod(clock*0.83+i*0.38197,1.0)
+		var p := Vector2(61*sin(i*27.4)+8*sin(clock*3+i),-age*103)
+		if i>=13:
+			age = 1.0-burst
+			p = Vector2(0,-34)+Vector2.RIGHT.rotated(i*2.4)*(28+age*(68+i%5*10))
+		p = p.round()
+		var alpha := 0.94*sin(PI*age)
+		match id:
+			"stag":
+				v.draw_arc(p,3+i%4,0,TAU,10,Color(0.5,1,0.65,alpha),2)
+				v.draw_rect(Rect2(p-Vector2(2,2),Vector2(2,2)),Color(1,1,0.82,alpha))
+			"queen":
+				for d in [Vector2.RIGHT,Vector2.DOWN]:
+					v.draw_line(p-d*4,p+d*4,Color(0.55,0.94,1,alpha),2)
+				v.draw_rect(Rect2(p-Vector2(1,1),Vector2(3,3)),Color(1,1,1,alpha))
+			"maw":
+				v.draw_rect(Rect2(p,Vector2(4,8)),Color(1,0.22,0.04,alpha))
+				v.draw_rect(Rect2(p,Vector2(3,4)),Color(1,0.9,0.2,alpha))
+
+static func paint(v: Node2D,actor: CharacterBody2D,clock: float) -> void:
+	if actor.species=="stag" and actor.boss.double_ready:
+		var glow := 0.6+0.35*sin(clock*15)
+		for ring in 2:
+			v.draw_arc(Vector2(0,-30),66+ring*7,0,TAU,48,Color("ffdc64",glow),3)
+			var x := -14+ring*17
+			v.draw_polyline(PackedVector2Array([Vector2(x,-109),Vector2(x+7,-117),Vector2(x+14,-109)]),Color("ffdb6a"),4)
+	for cast in actor.boss.extras:
+		paint_cast(v,actor,cast,clock)
+	paint_cast(v,actor,actor.boss,clock)
+
+static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float) -> void:
+	var move := b.move
+	var t := b.elapsed
+	var active := t>=0 and move!=""
+	var target := b.aim-actor.position
+	var radius := b.radius()
+	var frost: bool = actor.species=="queen"
+	var tone := SNOW if frost else FIRE if actor.species=="maw" else Color("bdffbf")
+	var fill := Color(tone,0.31) if active else WARN
+	var edge := tone if active else Color("ff9961") if b.secondary else EDGE
+	var progress := 0.0 if move=="" else clampf(1+t/b.windup(),0,1)
+	var spin := b.direction.angle()
+	if move in ["claw","ravage","screech","gurgle"]:
+		var half := b.half_angle()
+		var fan := PackedVector2Array([Vector2.ZERO])
+		for i in 31:
+			fan.append(Vector2.RIGHT.rotated(spin-half+2*half*i/30.0)*radius)
+		fan.append(Vector2.ZERO)
+		v.draw_colored_polygon(fan,fill)
+		v.draw_polyline(fan,edge,2)
+		for i in 3:
+			var wave := fposmod(t*2+i/3.0,1) if active else progress
+			var r := radius*wave
+			if move in ["screech","gurgle"] or not active:
+				v.draw_arc(Vector2.ZERO,maxf(1,r),spin-half,spin+half,28,Color(tone,0.8),3)
+			else:
+				v.draw_arc(Vector2.ZERO,radius-i*11,spin-half,spin+half,28,SNOW,4)
+	elif move=="bite":
+		var length := 196
+		var width := 32
+		v.draw_set_transform(Vector2.ZERO,spin)
+		v.draw_rect(Rect2(0,-width,length,2*width),fill)
+		v.draw_rect(Rect2(0,-width,length,2*width),edge,false,2)
+		v.draw_line(Vector2.ZERO,Vector2(length*progress,0),edge,2)
+		v.draw_set_transform(Vector2.ZERO)
+	elif move=="breach":
+		if not active:
+			v.draw_dashed_line(Vector2.ZERO,b.direction*252,EDGE,4,9)
+		for i in range(b.trail.size()-1,-1,-2):
+			var p := b.trail[i]-actor.position
+			v.draw_circle(p,25*Guardian.BODY_SCALE,Color("432331"))
+			v.draw_circle(p,22*Guardian.BODY_SCALE,Color("ab4430"))
+			v.draw_arc(p,19*Guardian.BODY_SCALE,spin,spin+PI,18,FIRE,4)
+	elif move!="":
+		var p := Vector2.ZERO if move in ["tail","furball"] else target
+		v.draw_circle(p,radius,fill)
+		v.draw_arc(p,radius,0,TAU,48,edge,2)
+		v.draw_arc(p,radius,-PI/2,TAU*progress-PI/2,48,FIRE,4)
+		if move in ["rift","appetite","meteor"]:
+			for i in (0 if move=="meteor" and not active else 8):
+				var d := Vector2.RIGHT.rotated(TAU*i/8)
+				var crack := PackedVector2Array([p+d*radius,p+d*radius*(1-0.48*progress)+d.orthogonal()*8*progress,p+d*radius*(1-0.78*progress)])
+				v.draw_polyline(crack,Color("532234"),6)
+				v.draw_polyline(crack,FIRE,2)
+			if move=="meteor" and not active:
+				var core := p+Vector2(0,-285*(1-progress*progress))
+				for j in range(6,-1,-1):
+					v.draw_circle(core+Vector2(3*sin(j+t*19),-j*9),16-j*2,FIRE)
+				v.draw_circle(core,11,EDGE)
+		if active:
+			v.draw_arc(p,radius*minf(1,t*4),0,TAU,40,edge,5)
+			if move=="tail":
+				var swipe := spin+TAU*t/0.32
+				for j in 5:
+					v.draw_arc(p,radius-13-j*6,swipe-1.6,swipe,20,SNOW,5)
+			if move=="smack":
+				var paw := target.lerp(Vector2.ZERO,pow(t/0.28,3))
+				v.draw_line(Vector2.ZERO,paw,Color("293938"),24)
+				v.draw_line(Vector2.ZERO,paw,Color("748456"),18)
+				for j in [-1,0,1]:
+					v.draw_circle(paw+Vector2(j*10,4),7,Color("3e5546"))
+					v.draw_circle(paw+Vector2(j*10,9),3,EDGE)
+			for i in 17:
+				var spark := p+Vector2.RIGHT.rotated(i*2.4)*radius*minf(1,t*4)
+				spark.y -= sin(t*6)*float(7+i%5*5)
+				v.draw_rect(Rect2(spark,Vector2(6,6)),tone)
+	if b.secondary:
+		if active and move=="bite":
+			mouth(v,move,spin,t,b)
+		return
+	projectiles(v,actor)
+	if b.hidden():
+		return
+	if b.enraged:
+		aura(v,actor.species,clock,b.burst)
+	var wet: bool = actor.species=="stag" and Atlas.wading(actor.position)
+	v.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*Guardian.BODY_SCALE)
+	if not wet:
+		v.draw_rect(Rect2(-32,2,64,9),Color("301d2f55"))
+	var tint := Color(3,3,3) if actor.flash>0 else Color.WHITE
+	if move=="furball" and active:
+		v.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*radius/42.0)
+		v.draw_circle(Vector2.ZERO,36,Color("373853"))
+		v.draw_circle(Vector2.ZERO,33,Color("afc7e0"))
+		for i in 7:
+			var angle := clock*8*Guardian.attack_rate(actor.species)+i*TAU/7
+			var tip := Vector2.RIGHT.rotated(angle)*27
+			v.draw_circle(tip,9,Color("f6faff"))
+			v.draw_arc(tip*0.48,16,angle,angle+2.1,10,Color("64708f"),4)
+		if b.enraged:
+			red_eye(v,Vector2(0,-9).rotated(clock*8*Guardian.attack_rate(actor.species)))
+	elif move=="breach" and active and Guardian.diving(t):
+		v.draw_circle(Vector2.ZERO,33,Color("48232b"))
+		v.draw_arc(Vector2.ZERO,28,0,TAU,26,FIRE,4)
+	else:
+		var bob := sin(clock*(12 if actor.velocity.length()>1 else 3))
+		var scale_y := 2.0+0.06*bob
+		if move=="breach" and active:
+			scale_y *= 0.76+0.35*sin(t*TAU*1.6)
+		if move=="appetite" and active:
+			scale_y += 1.1*sin(PI*t/0.62)
+		var lunge := b.direction*16*sin(progress*PI) if not active else Vector2.ZERO
+		v.draw_set_transform(-lunge,0,Vector2(-b.facing,1)*Guardian.BODY_SCALE)
+		if wet:
+			wading_puppy(v,scale_y,clock,tint)
+		else:
+			Art.draw(v,actor.species,Vector2(0,7),Vector2(2,scale_y),tint)
+		if b.enraged:
+			var size := Art.sprite(actor.species).get_size()
+			var foot := roundf(2*sin(clock*3)) if wet else 7.0
+			var top := foot-roundf((size.y-(7 if wet else 0))*scale_y)
+			match actor.species:
+				"stag": red_eye(v,Vector2(24-size.x,top+16*scale_y))
+				"queen": red_eye(v,Vector2(29-size.x,top+8.5*scale_y))
+				"maw":
+					for x in [20,51]:
+						red_eye(v,Vector2(x-size.x,top+6*scale_y))
+	v.draw_set_transform(Vector2.ZERO)
+	if active and move in ["gurgle","bite"]:
+		mouth(v,move,spin,t,b)
+	var label: String = Atlas.FAUNA[actor.species][0]
+	if move!="":
+		label = move.capitalize()
+		if b.extras.size()==2:
+			label = "Triple "+label
+		elif not b.extras.is_empty() and b.extras[0].move==move:
+			label = "Twin "+label
+		if b.double_ready or b.follow_up:
+			label += " ×2"
+	elif not b.extras.is_empty():
+		label = ""
+	for cast in b.extras:
+		if cast.move!=move:
+			label += (" + " if label!="" else "")+cast.move.capitalize()
+	v.draw_set_transform(Vector2(0,-label_shift(actor)))
+	v.draw_string_outline(ThemeDB.fallback_font,Vector2(-90,-96),label,HORIZONTAL_ALIGNMENT_CENTER,180,15,4,Color("382336"))
+	v.draw_string(ThemeDB.fallback_font,Vector2(-90,-96),label,HORIZONTAL_ALIGNMENT_CENTER,180,15,Color("fff0bb"))
+
+static func mouth(v: Node2D,move: String,spin: float,t: float,b: Guardian) -> void:
+	v.draw_set_transform(Vector2.ZERO,spin)
+	if move=="gurgle":
+		for i in 68:
+			var distance := 52+fposmod(t*465+i*113.1,296)
+			var angle := b.half_angle()*0.91*sin(i*i*0.719+i*1.37+t*0.8)
+			var p := Vector2.RIGHT.rotated(angle)*distance
+			var size := 4+i%4+floori(distance/95)
+			v.draw_circle(p,size,Color("55bfbac0"))
+			v.draw_arc(p,size,0,TAU,12,Color("c3ffeb"),2)
+			v.draw_rect(Rect2(p-Vector2(4,4),Vector2(3,3)),Color.WHITE)
+	else:
+		for side in [-1,1]:
+			for i in 10:
+				var root := Vector2(38+i*15,side*30)
+				v.draw_colored_polygon(PackedVector2Array([root,root+Vector2(14,0),root+Vector2(7,-side*27)]),EDGE)
+	v.draw_set_transform(Vector2.ZERO)

@@ -1,0 +1,143 @@
+extends SceneTree
+
+const Pack = preload("res://scripts/pack.gd")
+const Book = preload("res://scripts/crafting.gd")
+var failed := false
+
+func check(ok: bool, label: String) -> void:
+	print("PASS " if ok else "FAIL ",label)
+	failed = failed or not ok
+
+func press(code: Key) -> void:
+	for down in [true,false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		root.push_input(event,true)
+
+func click(point: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = point
+	event.pressed = true
+	event.button_index = MOUSE_BUTTON_LEFT
+	root.push_input(event,true)
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func run() -> void:
+	var world := preload("res://tests/fixture.gd").world(true)
+	root.add_child(world)
+	await physics_frame
+	await physics_frame
+	var field := world.get_node("Foraging")
+	var ui := world.get_node("Overlay/Recipes")
+	var pack: Pack = field.bag
+	var chest: Pack = field.chest
+	chest.slots[5] = Pack.make("light_plant")
+	chest.slots[6] = Pack.make("pumpkin")
+	chest.slots[7] = Pack.make("melon",3)
+	field.discover()
+	var player := world.get_node("Player")
+	var ids := {}
+	for i in Book.RECIPES.size():
+		ids[Book.RECIPES[i].id] = i
+	check(ids.size()==Book.RECIPES.size(),"unique recipe IDs")
+	check(field.craft(ids.melon)!="" and chest.total("melon")==3,"station required")
+	check(field.craft(ids.husk)!="","no undiscovered processing")
+	world.get_node("Garden").spawn("lab_kit",Vector2(873,540),false)
+	player.position = field.lab_position
+	press(KEY_F)
+	await physics_frame
+	check(field.crafting_open and field.opened and not paused,"craft UI live")
+	click(ui.origin()+Vector2(70,60+26*ui.rows.find(ids.melon)))
+	check(ui.choice==ids.melon,"mouse recipe selection")
+	if DisplayServer.get_name()!="headless":
+		await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://.godot/craft.png")
+	check(chest.total("melon")==3 and pack.total("pulp")==0,"preview does not spend")
+	click(ui.origin()+Vector2(400,341))
+	check(chest.total("melon")==2 and pack.total("pulp")==3,"mouse craft from nearby chest")
+	press(KEY_ENTER)
+	check(chest.total("melon")==1 and pack.total("pulp")==6,"keyboard repeat exact costs")
+	press(KEY_ESCAPE)
+	check(not field.crafting_open and not field.opened,"close crafting")
+	for id in ["pumpkin","light"]:
+		var r: Book.Recipe = Book.RECIPES[ids[id]]
+		check(field.craft(ids[id])=="" and pack.total(r.output)==3,id+" processing")
+	var save: Dictionary = field.snapshot()
+	var before := pack.snapshot()
+	check(field.craft(ids.caster)!="" and pack.snapshot()==before,"missing ingredient atomic")
+	pack.insert(Pack.make("husk"))
+	check(field.craft(ids.husk)=="" and pack.total("core")==2 and pack.total("husk")==0,"enemy component conversion")
+	check(field.craft(ids.husk)!="" and pack.total("core")==2,"cannot repeat free conversion")
+	field.restore(save)
+	check(not field.crafting.discovered.has("husk") and field.crafting.discovered.has("pulp"),"discovery snapshot rollback")
+	field.crafting.discovered.clear()
+	field.restore(save)
+	check(field.crafting.unlocked(Book.RECIPES[ids.refill]) and not field.crafting.unlocked(Book.RECIPES[ids.caster]),"restore needs every material")
+	pack.insert(Pack.make("vine",1))
+	chest.insert(Pack.make("vine",1))
+	player.position = Vector2(400,500)
+	check(field.craft(ids.cord)!="" and pack.total("vine")==1 and chest.total("vine")==1,"far chest excluded")
+	player.position = field.lab_position
+	check(field.craft(ids.cord)=="" and chest.total("vine")==0 and pack.total("vine")==0,"split cost across containers")
+	check(field.craft(ids.caster)=="" and pack.total("caster")==2 and pack.total("pulp")==2,"biological caster")
+	check(field.craft(ids.thorn)=="" and pack.total("thorn")==2 and pack.total("core")==0,"biological blade")
+	player.position = Vector2(400,500)
+	field.selected = 4
+	check(field.craft(ids.refill)!="" and pack.total("pulp")==2,"full weapon protected")
+	pack.slots[4].ammo = 0
+	pack.slots[4].mutation = "fixture"
+	field.selected = 0
+	check(field.craft(ids.refill)!="" and pack.total("pulp")==2,"wrong slot protected")
+	field.selected = 4
+	check(field.craft(ids.refill)=="" and pack.slots[4].ammo==15 and pack.total("pulp")==1,"portable replenishment")
+	pack.slots[4].ammo = 29
+	check(field.craft(ids.refill)=="" and pack.slots[4].ammo==30 and pack.slots[4].mutation=="fixture","cap and preserve instance")
+	pack.insert(Pack.make("cord"))
+	check(field.craft(ids.ration)!="","workbench range")
+	world.get_node("Garden").spawn("bench_kit",Vector2(787,416),false)
+	player.position = field.bench_position
+	check(field.craft(ids.ration)=="" and pack.total("ration")==1,"workbench output")
+	var tight := Pack.new(1)
+	tight.insert(Pack.make("vine",3))
+	var stored := chest.snapshot()
+	check(field.crafting.transact(Book.RECIPES[ids.cord],tight,chest,[],0,true)!="" and tight.total("vine")==3 and chest.snapshot()==stored,"overflow rolls back both containers")
+	tight.spend("vine",1)
+	check(field.crafting.transact(Book.RECIPES[ids.cord],tight,null,[],0,true)=="" and tight.total("cord")==1,"reuse consumed slot")
+	for id in ["axe","pick"]:
+		var r: Book.Recipe = Book.RECIPES[ids[id]]
+		for material in r.costs:
+			pack.insert(Pack.make(material,r.costs[material]))
+		check(field.craft(ids[id])=="" and pack.total(id)==2,"replacement "+id)
+	pack.insert(Pack.make("vine"))
+	player.position = Vector2(826,442)
+	press(KEY_F)
+	check(field.active_station=="Workbench" and ui.rows.has(ids.cord) and ui.rows.has(ids.post) and not ui.rows.has(ids.lab_kit),"nearer bench wins over chest")
+	ui.choice = ids.post
+	press(KEY_DOWN)
+	check(ui.choice==ui.rows[(ui.rows.find(ids.post)+1)%ui.rows.size()],"bench keyboard selection stays filtered")
+	player.position = Vector2(852,445)
+	press(KEY_F)
+	check(field.storing and not field.crafting_open,"nearer chest replaces bench")
+	player.position = Vector2(877,503)
+	press(KEY_F)
+	check(field.active_station=="Deconstructor" and not field.storing,"nearer deconstructor replaces chest")
+	check(ui.rows.has(ids.melon) and ui.rows.all(func(i: int) -> bool: return Book.RECIPES[i].station=="Deconstructor"),"lab recipes only")
+	press(KEY_F)
+	check(not field.opened,"same F target toggles closed")
+	press(KEY_F)
+	player.position = Vector2(400,500)
+	await physics_frame
+	await physics_frame
+	check(not field.opened and field.active_station=="","leave range closes station")
+	press(KEY_F)
+	check(not field.opened,"out of range F ignored")
+	press(KEY_C)
+	check(ui.rows.has(ids.cord) and ui.rows.has(ids.refill) and ui.rows.all(func(i: int) -> bool: return Book.RECIPES[i].station=="Pack") and field.crafting_open,"C limits recipes to portable materials")
+	world.queue_free()
+	await create_timer(0.2).timeout
+	quit(1 if failed else 0)

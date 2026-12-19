@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pick"
+title = "Pickaxe"
+stack_limit = 1
+durability = 36
+nutrition = 0
+tool = ""
+strikes = 1
+yield_count = 1
+
+repair = {"stick":1,"vine":1,"flint":2}

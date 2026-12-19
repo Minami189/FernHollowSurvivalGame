@@ -1,0 +1,404 @@
+extends RefCounted
+
+const DAMAGE_SCALE := 1.5
+const HEAL_DELAY := 10.0
+const HEAL_FRACTION := 0.02
+var quiet_seconds := 0.0
+
+func recover(actor: CharacterBody2D,delta: float) -> void:
+	if actor.alerted or not move.is_empty() or not extras.is_empty() or not volleys.is_empty() or actor.windup>0 or actor.swing>0:
+		quiet_seconds = 0.0
+		return
+	if actor.life.current<=0 or actor.life.current>=actor.life.maximum:
+		return
+	var elapsed := quiet_seconds+delta
+	quiet_seconds = minf(elapsed,HEAL_DELAY)
+	var healing_time := elapsed-quiet_seconds
+	if healing_time>0:
+		actor.life.current = minf(actor.life.maximum,actor.life.current+actor.life.maximum*HEAL_FRACTION*healing_time)
+
+const ICE_RATE := 0.5
+const ICE_TEMPO := 1.2
+const ICE_RECOVERY := 2.0
+const RAVAGE_STEP := 0.3*ICE_RATE
+const ATTACK_RATE := 1.25
+const BODY_SCALE := 1.5
+const PURSUIT_RATE := 1.3
+const Atlas = preload("res://scripts/atlas.gd")
+# Relative weights per independent attack choice. Only normal moves can double.
+const WEIGHTS := {
+	"stag":{"smack":28,"bite":48,"gurgle":24},
+	"queen":{"claw":55,"ravage":15,"screech":12,"tail":12,"furball":6},
+	"maw":{"breach":58,"rift":18,"meteor":18,"appetite":6}
+}
+const NORMAL := ["smack","bite","claw","breach"]
+const DOUBLE_CHANCE := {"stag":0.10,"queen":0.33,"maw":0.33}
+const SLASH_SCALE := 1.08
+
+static func attack_rate(species: String) -> float:
+	return ICE_RATE if species=="queen" else ATTACK_RATE
+
+# Seconds between cast starts, independent of the attack animation rate.
+const COOLDOWNS := {
+	"gurgle":15.0,
+	"furball":40.0,"ravage":20.0,"screech":25.0,"tail":10.0,
+	"appetite":30.0,"rift":10.0,"meteor":15.0
+}
+var cooldowns := {}
+const QUICK_WINDUP := 0.15
+# Windup, active time, recovery and damage.
+const MOVES := {
+	"smack":[1.25,0.28,1.1,18],"bite":[1.05,0.25,1.0,19],"gurgle":[1.45,1.25,1.2,6],
+	"claw":[0.45,0.18,0.45,12],"ravage":[0.65,2*RAVAGE_STEP+0.11,0.7,9],"screech":[1.15,3.0,1.1,5],
+	"tail":[0.36,0.14,0.25,14],"furball":[1.15,10.0,1.7,12],
+	"breach":[0.86,1.48,0.95,18],"rift":[1.55,0.42,0.8,17],"meteor":[1.12,0.48,0.88,24],
+	"appetite":[2.65,0.62,1.65,110]
+}
+const STATE := ["cooldowns","enraged","burst","secondary","pending","double_ready","follow_up","move","elapsed","direction","aim","next_hit","pulses","facing","trail","volleys"]
+var enraged := false
+var burst := 0.0
+var secondary := false
+var extras: Array = []
+var rng := RandomNumberGenerator.new()
+var pending := ""
+var double_ready := false
+var follow_up := false
+var move := ""
+var elapsed := 0.0
+var direction := Vector2.RIGHT
+var aim := Vector2.ZERO
+var next_hit := 0.0
+var pulses := 0
+var facing := -1.0
+var trail: Array[Vector2] = []
+
+const SHOTS := {
+	"bubble":{"count":16,"speed":156.0,"reach":270.0,"size":8.0,"damage":8},
+	"snow":{"count":5,"speed":248.0,"reach":380.0,"size":9.0,"damage":6},
+	"sand":{"count":10,"speed":196.0,"reach":204.0,"size":6.0,"damage":5}
+}
+var volleys: Array[Dictionary] = []
+
+func launch(kind: String,origin: Vector2,phase := 0.0) -> void:
+	var count: int = SHOTS[kind].count
+	var rays := PackedVector2Array()
+	for i in count:
+		var angle := direction.angle()+(i-2)*0.34 if kind=="snow" else TAU*i/count
+		rays.append(Vector2.RIGHT.rotated(angle+phase))
+	volleys.append({"kind":kind,"origin":origin,"distance":0.0,"rays":rays,"hit":[]})
+
+func advance_volleys(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
+	if volleys.is_empty():
+		return
+	if arena.player.position.distance_to(actor.home)>345*Atlas.arena_scale(actor.species):
+		volleys.clear()
+		return
+	var targets: Array = [arena.player]+arena.garden.allies
+	for j in range(volleys.size()-1,-1,-1):
+		var wave := volleys[j]
+		var info: Dictionary = SHOTS[wave.kind]
+		var origin: Vector2 = wave.origin
+		var previous: float = wave.distance
+		# Snow travels at its own world speed, independent of cast tempo.
+		var speed: float = info.speed if wave.kind=="snow" else info.speed*attack_rate(actor.species)
+		wave.distance = minf(info.reach,previous+speed*delta)
+		for i in range(wave.rays.size()-1,-1,-1):
+			var ray: Vector2 = wave.rays[i]
+			var a := origin+ray*previous
+			var b: Vector2 = origin+ray*wave.distance
+			if not arena.clear_path(a,b):
+				wave.rays.remove_at(i)
+				continue
+			# A cluster at the impact point counts once per target per volley.
+			for target in targets:
+				if target.is_queued_for_deletion() or target.name in wave.hit:
+					continue
+				var closest := Geometry2D.get_closest_point_to_segment(target.position,a,b)
+				if closest.distance_to(target.position)>info.size+10 or not arena.clear_path(closest,target.position):
+					continue
+				wave.hit.append(target.name)
+				if target==arena.player:
+					arena.hurt_player(info.damage*DAMAGE_SCALE,origin,Atlas.FAUNA[actor.species][0])
+				else:
+					arena.garden.hit_allies(target.position,0.1,info.damage*DAMAGE_SCALE,actor)
+				wave.rays.remove_at(i)
+				break
+		if wave.distance>=info.reach or wave.rays.is_empty():
+			volleys.remove_at(j)
+
+static func diving(t: float) -> bool:
+	return t>=0 and sin(t*TAU*1.6)< -0.35
+
+func snapshot() -> Dictionary:
+	var data := {"quiet_seconds":quiet_seconds,"rng":rng.state,"extras":[]}
+	for cast in extras:
+		data.extras.append(cast.snapshot())
+	for key in STATE:
+		data[key] = get(key)
+	return data.duplicate(true)
+
+func restore(data: Dictionary,actor: CharacterBody2D) -> void:
+	quiet_seconds = clampf(data.get("quiet_seconds",0.0),0.0,HEAL_DELAY)
+	rng.state = data.rng
+	for key in STATE:
+		set(key,data[key].duplicate() if key=="cooldowns" else data[key])
+	extras.clear()
+	for record in data.extras:
+		var cast = get_script().new()
+		cast.restore(record,actor)
+		extras.append(cast)
+	if not secondary:
+		actor.collision_layer = 0 if hidden() else 4
+
+func hidden() -> bool:
+	return move=="appetite" and elapsed<0
+
+func tick_cooldowns(delta: float) -> void:
+	for kind in cooldowns.keys():
+		cooldowns[kind] -= delta
+		if cooldowns[kind]<=0.000001:
+			cooldowns.erase(kind)
+
+func choose(species: String) -> String:
+	var pool: Dictionary = WEIGHTS[species].duplicate()
+	for kind in cooldowns:
+		pool.erase(kind)
+	return pool.keys()[rng.rand_weighted(PackedFloat32Array(pool.values()))]
+
+func plan(actor: CharacterBody2D) -> String:
+	if pending.is_empty() or cooldowns.has(pending):
+		pending = choose(actor.species)
+	return pending
+
+func reach(actor: CharacterBody2D) -> float:
+	return {"smack":146,"bite":176,"claw":150*SLASH_SCALE,"ravage":205*SLASH_SCALE,"tail":162}.get(plan(actor),310)
+
+func windup() -> float:
+	if follow_up and move in ["smack","bite"]:
+		return 0.3*ATTACK_RATE
+	return QUICK_WINDUP if follow_up else MOVES[move][0]
+
+func start(actor: CharacterBody2D,point: Vector2,repeat := false) -> void:
+	quiet_seconds = 0.0
+	follow_up = repeat or (actor.species=="queen" and follow_up and pending=="claw")
+	if not repeat:
+		move = plan(actor)
+		pending = ""
+	double_ready = not follow_up and move in NORMAL and rng.randf()<DOUBLE_CHANCE[actor.species]
+	aim = point
+	direction = actor.position.direction_to(point)
+	if direction.is_zero_approx():
+		direction = Vector2.RIGHT
+	facing = -1.0 if direction.x<0 else 1.0
+	elapsed = -windup()
+	next_hit = 0
+	pulses = 0
+	trail.clear()
+	if hidden():
+		launch("sand",actor.position)
+		actor.collision_layer = 0
+
+	if enraged:
+		add_phase_attacks(actor)
+	# Twin Meteor is one cast with two impact points.
+	if move in COOLDOWNS:
+		cooldowns[move] = COOLDOWNS[move]
+
+# Parallel casts share the owner, but each keeps its own aim and damage clock.
+func add_cast(kind: String,point: Vector2,heading: Vector2) -> void:
+	var cast = get_script().new()
+	cast.secondary = true
+	cast.move = kind
+	cast.aim = point
+	cast.direction = heading
+	cast.follow_up = follow_up
+	cast.elapsed = -cast.windup()
+	extras.append(cast)
+	if kind in COOLDOWNS:
+		cooldowns[kind] = COOLDOWNS[kind]
+
+func add_phase_attacks(actor: CharacterBody2D) -> void:
+	match actor.species:
+		"stag":
+			if move=="smack":
+				var angle := rng.randf_range(0,TAU)
+				for i in 2:
+					var offset := Vector2.RIGHT.rotated(angle)*rng.randf_range(92,132)
+					add_cast(move,aim+offset,direction)
+					angle += PI+rng.randf_range(-0.85,0.85)
+			elif move=="bite":
+				for side in [-1,1]:
+					var heading := direction.rotated(side*rng.randf_range(0.51,0.92))
+					add_cast(move,actor.position+heading*actor.position.distance_to(aim),heading)
+		"queen":
+			if move not in NORMAL:
+				# Only the primary can steer the body through a roll.
+				var options := ["ravage","screech","tail"]
+				options.erase(move)
+				for kind in cooldowns:
+					options.erase(kind)
+				if options.is_empty():
+					return
+				add_cast(options[rng.randi_range(0,options.size()-1)],aim,direction)
+		"maw":
+			if move not in NORMAL and not cooldowns.has("meteor"):
+				var impact := aim
+				if move=="meteor":
+					var inward := aim.direction_to(actor.home)
+					if inward.is_zero_approx():
+						inward = direction
+					impact += inward.rotated(rng.randf_range(-1.1,1.1))*154
+				add_cast("meteor",impact,direction)
+
+func advance_extras(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
+	burst = maxf(0.0,burst-delta)
+	for i in range(extras.size()-1,-1,-1):
+		var cast = extras[i]
+		cast.advance(actor,arena,delta)
+		volleys.append_array(cast.volleys)
+		cast.volleys.clear()
+		if cast.move.is_empty():
+			extras.remove_at(i)
+			if actor.species=="queen" and move.is_empty() and extras.is_empty():
+				actor.rest = ICE_RECOVERY
+
+func finish(actor: CharacterBody2D) -> void:
+	if not secondary:
+		actor.rest = ICE_RECOVERY if actor.species=="queen" else MOVES[move][2]/tempo()
+		actor.collision_layer = 4
+	move = ""
+	double_ready = false
+	follow_up = false
+	trail.clear()
+
+func radius() -> float:
+	match move:
+		"smack": return 62
+		"tail": return 166
+		"claw": return 156*SLASH_SCALE
+		"ravage": return (144+62*clampi(floori((elapsed+0.000001)/RAVAGE_STEP),0,2))*SLASH_SCALE
+		"screech": return 400
+		"furball": return 52*BODY_SCALE
+		"gurgle": return 360
+		"rift": return 66*1.35
+		"meteor": return 112
+		"appetite": return 102
+	return 34
+
+func half_angle() -> float:
+	if move=="gurgle":
+		return 0.38
+	return 0.61 if move=="screech" else 1.26
+
+func contains(origin: Vector2,point: Vector2) -> bool:
+	var offset := point-origin
+	match move:
+		"claw","ravage","screech","gurgle":
+			return offset.length()<=radius() and absf(direction.angle_to(offset))<=half_angle()
+		"bite":
+			var along := offset.dot(direction)
+			return along>=0 and along<=196 and absf(offset.dot(direction.orthogonal()))<=32
+		"tail","furball": return offset.length()<=radius()
+		"breach":
+			for i in trail.size():
+				if i%2==0 and trail[i].distance_to(point)<26*BODY_SCALE:
+					return true
+			return offset.length()<34*BODY_SCALE
+	return point.distance_to(aim)<=radius()
+
+func steer(actor: CharacterBody2D,player: Node2D,delta: float) -> void:
+	var rolling := move=="furball"
+	if rolling:
+		direction = Vector2.RIGHT.rotated(rotate_toward(direction.angle(),actor.position.direction_to(player.position).angle(),delta*1.48))
+	elif trail.is_empty() or trail[0].distance_to(actor.position)>=9:
+		trail.push_front(actor.position)
+		if trail.size()>12:
+			trail.pop_back()
+	var normal: Vector2 = actor.home.direction_to(actor.position)
+	if actor.position.distance_to(actor.home)>218*Atlas.arena_scale(actor.species) and normal.dot(direction)>0:
+		direction = direction.bounce(normal)
+	actor.velocity = direction*attack_rate(actor.species)*(player.settings.walk_speed*2.56 if rolling else 172.0)
+	actor.move_and_slide()
+	if actor.get_slide_collision_count()>0:
+		direction = direction.bounce(actor.get_slide_collision(0).get_normal()).normalized()
+
+func tempo() -> float:
+	return 1.2*1.3 if move=="claw" else 2.0 if move=="screech" else 1.0
+
+func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
+	var hero: CharacterBody2D = arena.player
+	if hero.position.distance_to(actor.home)>345*Atlas.arena_scale(actor.species):
+		finish(actor)
+		return
+	if elapsed<0 and not secondary:
+		var heading := actor.position.direction_to(hero.position)
+		if not heading.is_zero_approx():
+			var turn := direction.angle_to(heading)
+			for extra in extras:
+				if extra.elapsed<0:
+					extra.direction = extra.direction.rotated(turn)
+					extra.aim = hero.position+(extra.aim-aim).rotated(turn)
+			direction = heading
+			facing = -1 if direction.x<0 else 1
+		aim = hero.position
+		if move=="appetite":
+			aim = actor.home+(aim-actor.home).limit_length(214)
+	var timing: Array = MOVES[move]
+	delta *= attack_rate(actor.species)*tempo()
+	if actor.species=="queen":
+		delta *= ICE_TEMPO
+	var previous := elapsed
+	elapsed += delta
+	if elapsed<0:
+		return
+	if previous<0 and not secondary:
+		arena.attacked.emit("claw" if move in NORMAL else "ice_hit" if actor.species=="queen" else "thump")
+	if pulses==0 and move=="appetite":
+		actor.position = aim
+		launch("sand",aim,PI/10)
+		actor.collision_layer = 4
+	if elapsed>=timing[1]:
+		if double_ready and actor.species=="queen":
+			# Queue the follow-up through the normal range and recovery checks.
+			pending = move
+			finish(actor)
+			follow_up = true
+		elif double_ready:
+			actor.rest = 0
+			start(actor,hero.position,true)
+		else:
+			finish(actor)
+		return
+	if move in ["furball","breach"]:
+		steer(actor,hero,delta)
+		if move=="breach" and diving(previous)!=diving(elapsed):
+			launch("sand",actor.position,0.0 if diving(elapsed) else PI/10)
+	if elapsed+0.000001<next_hit:
+		return
+	var contact := move in ["furball","breach"]
+	var interval: float = {"gurgle":0.32,"ravage":RAVAGE_STEP,"screech":0.5}.get(move,99.0)
+	if not contact:
+		next_hit += interval
+		pulses += 1
+		if move=="smack":
+			launch("bubble",aim)
+		elif move in ["claw","ravage"]:
+			launch("snow",actor.position,0.12 if pulses==2 else 0.0)
+		arena.attacked.emit({"gurgle":"boil","rift":"stone","meteor":"thunder","screech":"bud_charge","appetite":"stone"}.get(move,"swing"))
+	var amount: float = timing[3]*DAMAGE_SCALE
+	var struck := false
+	if contains(actor.position,hero.position) and arena.clear_path(actor.position,hero.position):
+		arena.hurt_player(amount,actor.position,Atlas.FAUNA[actor.species][0])
+		struck = true
+		if hero.shield_time<=0:
+			match move:
+				"tail": hero.recoil *= sqrt(5.0)
+				"furball": hero.stun_time = 0.42
+				"rift": hero.slow_time = maxf(2.4,hero.slow_time)
+	for ally in arena.garden.allies.duplicate():
+		if contains(actor.position,ally.position) and arena.garden.visible_target(actor,ally):
+			arena.garden.hit_allies(ally.position,0.1,amount,actor)
+			struck = true
+	if contact and struck:
+		next_hit = elapsed+0.94
+		pulses += 1

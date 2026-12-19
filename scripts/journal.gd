@@ -1,0 +1,286 @@
+extends CanvasLayer
+
+const Art = preload("res://scripts/hud_art.gd")
+const HERO := ["position","velocity","recoil","aim","cooldown_left","dash_left","_dash_direction","stun_time"]
+var store := preload("res://scripts/save_slots.gd").new()
+var check := preload("res://scripts/save_check.gd").new()
+var dawn: Dictionary
+var slot := 0
+var dead := false
+var startup := false
+var previous_pause := false
+var confirm := ""
+var exploration := preload("res://scripts/exploration.gd").new()
+var message := ""
+var labels: Array[String] = []
+var buttons := {}
+var panel := Control.new()
+@onready var world := get_parent()
+@onready var session := $"../Session"
+@onready var field := $"../Foraging"
+@onready var hero := $"../Player"
+
+func _ready() -> void:
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.draw.connect(paint)
+	panel.hide()
+
+func begin() -> void:
+	dawn = snapshot()
+	check.initial = dawn
+	check.capacity = $"../Garden".ally_limit
+	store.validate = check.valid
+	if not world.play_intro:
+		return
+	get_tree().auto_accept_quit = false
+	for index in range(1,4):
+		if not store.files(index).is_empty():
+			startup = true
+			$"../Awakening".process_mode = Node.PROCESS_MODE_DISABLED
+			open_menu()
+			return
+	slot = 1
+	persist(dawn)
+
+func snapshot() -> Dictionary:
+	var motion := {}
+	for key in HERO:
+		motion[key] = hero.get(key)
+	exploration.visit(hero.position)
+	return {"map_cover":exploration.cover.duplicate(),"area":"forest","life":session.state.snapshot(),"hero":motion,
+		"field":field.snapshot(),"combat":$"../Combat".snapshot()}.duplicate(true)
+
+func restore(record: Dictionary) -> void:
+	var data := record.duplicate(true)
+	exploration.restore(data.get("map_cover",PackedByteArray()),data.hero.position)
+	session.state.restore(data.life)
+	session.speed = 1.0
+	for key in HERO:
+		hero.set(key,data.hero[key])
+	hero.reset_physics_interpolation()
+	hero.get_node("Camera").reset_smoothing()
+	field._menu("")
+	field.notice_left = 0
+	$"../Overlay/PackUI".cancel_drag()
+	$"../Overlay/PackUI".index = -1
+	$"../Overlay/PackUI".source = null
+	$"../Overlay/HUD".finds.clear()
+	$"../Overlay/HUD".toast_time = 0
+	var effects := $"../Effects"
+	effects.shake_left = 0
+	effects.shaking = ""
+	effects.particles.clear()
+	effects.healing.clear()
+	effects.queue_redraw()
+	field.restore(data.field)
+	$"../Combat".restore(data.combat)
+	$"../Garden".equip()
+	dead = false
+	get_tree().paused = false
+
+func persist(record: Dictionary) -> bool:
+	if slot==0:
+		return true
+	if store.commit(slot,dawn,record):
+		return true
+	message = store.error+"  •  Check disk space or choose an empty slot"
+	field.tell(message)
+	return false
+
+func resume(index: int) -> bool:
+	var data := store.load_slot(index)
+	if data.is_empty():
+		message = store.error
+		return false
+	slot = index
+	dawn = data.dawn
+	restore(data.resume)
+	return true
+
+func restart() -> void:
+	restore(dawn)
+	if persist(dawn):
+		field.tell("Day %d   •   Back at dawn"%session.state.day)
+
+func _physics_process(_delta: float) -> void:
+	if dawn.is_empty() or startup or dead:
+		return
+	if not get_tree().paused:
+		exploration.visit(hero.position)
+	if session.state.health<=0:
+		dead = true
+		persist(dawn)
+	elif session.state.day>dawn.life.day and not session.state.night:
+		dawn = snapshot()
+		if persist(dawn) and slot>0:
+			field.tell("Day %d   •   Dawn saved"%session.state.day)
+
+func save_now() -> bool:
+	return persist(dawn if session.state.health<=0 else snapshot())
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and world.play_intro:
+		if startup or save_now():
+			get_tree().quit()
+		else:
+			open_menu()
+
+func open_menu() -> void:
+	previous_pause = get_tree().paused
+	get_tree().paused = true
+	confirm = ""
+	labels.clear()
+	for index in range(1,4):
+		var data := store.load_slot(index)
+		var label := "Empty" if store.error.is_empty() else store.error
+		if not data.is_empty():
+			var life: Dictionary = data.resume.life
+			label = "%s %d    •    %d:%02d"%["Night" if life.night else "Day",life.day,int(life.elapsed/60),int(life.elapsed)%60]
+		labels.append(label)
+	panel.show()
+	panel.queue_redraw()
+
+func close_menu() -> void:
+	panel.hide()
+	get_tree().paused = previous_pause
+	message = ""
+
+func choose(action: String) -> void:
+	if startup and confirm.begins_with("clear") and action not in ["erase","back"]:
+		return
+	if action=="menu" and not startup:
+		if save_now():
+			startup = true
+			slot = 0
+			message = "Journey saved"
+			$"../Awakening".begin()
+			$"../Awakening".process_mode = Node.PROCESS_MODE_DISABLED
+			open_menu()
+	elif action.begins_with("clear") and startup:
+		confirm = action
+		message = "Erase slot %d and its backups? This is permanent."%action.trim_prefix("clear").to_int()
+	elif action=="erase" and startup and confirm.begins_with("clear"):
+		var index := confirm.trim_prefix("clear").to_int()
+		var cleared := store.clear_slot(index)
+		message = "Slot %d cleared"%index if cleared else store.error
+		open_menu()
+	elif action=="back":
+		if not confirm.is_empty():
+			confirm = ""
+			message = ""
+		elif not startup:
+			close_menu()
+	elif action=="quit":
+		if startup or save_now():
+			get_tree().quit()
+	elif action=="save":
+		if save_now():
+			close_menu()
+			field.tell("Saved   •   Slot %d"%slot)
+	elif action=="restart":
+		if confirm=="restart":
+			close_menu()
+			restart()
+		else:
+			confirm = action
+			message = "Discard today’s progress? Press R again."
+	else:
+		var index := action.to_int()
+		var empty := labels[index-1]=="Empty"
+		if startup and empty:
+			dawn = check.initial.duplicate(true)
+			slot = index
+			if not persist(dawn):
+				slot = 0
+				panel.queue_redraw()
+				return
+			close_menu()
+			restore(dawn)
+			startup = false
+			$"../Awakening".begin()
+		elif empty:
+			var old := slot
+			slot = index
+			if save_now():
+				close_menu()
+				field.tell("Saved   •   Now using slot %d"%slot)
+			else:
+				slot = old
+		elif not startup and confirm!=action:
+			confirm = action
+			message = "Replace unsaved progress? Select slot %d again."%index
+		elif resume(index):
+			if startup:
+				$"../Awakening".finish()
+			startup = false
+			previous_pause = false
+			close_menu()
+			field.tell("Resumed   •   Slot %d"%slot)
+	panel.queue_redraw()
+
+func _input(event: InputEvent) -> void:
+	if not panel.visible:
+		if event is InputEventKey and event.pressed and event.keycode==KEY_F5 and session.state.health<=0 and not startup:
+			choose("menu")
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F5 and session.state.health>0 and not field.opened and $"../Overlay/Guide".page==0 and $"../Overlay".visible:
+			open_menu()
+			get_viewport().set_input_as_handled()
+		return
+	get_viewport().set_input_as_handled()
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		for action in buttons:
+			if buttons[action].has_point(event.position):
+				choose(action)
+				return
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var action: String = {KEY_1:"1",KEY_2:"2",KEY_3:"3",KEY_M:"menu",KEY_S:"save",KEY_R:"restart",KEY_Q:"quit",KEY_ESCAPE:"back",KEY_F5:"back"}.get(event.keycode,"")
+		if buttons.has(action):
+			choose(action)
+
+func label_at(box: Rect2,value: String,color: Color,px: int) -> void:
+	panel.draw_string(ThemeDB.fallback_font,box.position+Vector2(0,box.size.y/2+px*0.35),value,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,px,color)
+
+func button(action: String,box: Rect2,value: String) -> void:
+	buttons[action] = box
+	var active := box.has_point(panel.get_local_mouse_position()) or confirm==action
+	Art.panel(panel,box,10,Color("755039") if active else Art.INK)
+	label_at(box,value,Art.SAGE if action==str(slot) else Art.CREAM,15)
+
+func _process(_delta: float) -> void:
+	if panel.visible:
+		panel.queue_redraw()
+
+func paint() -> void:
+	buttons.clear()
+	var height := 354 if startup else 400
+	var origin := (panel.size/2-Vector2(235,height*0.5)).floor()
+	panel.draw_rect(Rect2(Vector2.ZERO,panel.size),Color("1d1412db"))
+	Art.panel(panel,Rect2(origin,Vector2(470,height)),22)
+	label_at(Rect2(origin,Vector2(470,64)),"Choose a journey" if startup else "Journey   •   Slot %d"%slot,Art.CREAM,23)
+	for i in 3:
+		var empty := labels[i]=="Empty"
+		var verb := ("New journey" if startup else "Save a copy") if empty else "Resume"
+		if empty and slot==i+1:
+			verb = "Save here"
+		var erasable := startup and not empty
+		if erasable:
+			var key := "clear%d"%(i+1)
+			button(key,Rect2(origin+Vector2(355,65+i*51),Vector2(90,43)),"Selected" if confirm==key else "Clear")
+		button(str(i+1),Rect2(origin+Vector2(25,65+i*51),Vector2(321 if erasable else 420,43)),"%d      %s      /      %s"%[i+1,labels[i],verb])
+	label_at(Rect2(origin+Vector2(0,214),Vector2(470,40)),message if message else ("Each morning creates a checkpoint." if startup else "Restarting returns you to the start of this day."),Art.BRASS,14)
+	if startup and confirm.begins_with("clear"):
+		button("back",Rect2(origin+Vector2(25,272),Vector2(202,42)),"Esc    Cancel")
+		button("erase",Rect2(origin+Vector2(243,272),Vector2(202,42)),"Erase permanently")
+	elif startup:
+		button("quit",Rect2(origin+Vector2(135,272),Vector2(200,42)),"Q    Quit")
+	else:
+		button("save",Rect2(origin+Vector2(25,258),Vector2(202,37)),"S    Save")
+		button("restart",Rect2(origin+Vector2(243,258),Vector2(202,37)),"R    Restart day")
+		button("back",Rect2(origin+Vector2(25,302),Vector2(202,37)),"Esc    Back")
+		button("quit",Rect2(origin+Vector2(243,302),Vector2(202,37)),"Q    Save & quit")
+
+
+		button("menu",Rect2(origin+Vector2(25,346),Vector2(420,37)),"M    Save & return to journeys")

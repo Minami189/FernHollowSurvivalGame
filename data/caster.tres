@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "caster"
+title = "Spore caster"
+stack_limit = 1
+ammo_capacity = 30
+damage = 16.0
+interval = 0.32
+reach = 360.0
+travel_speed = 460.0

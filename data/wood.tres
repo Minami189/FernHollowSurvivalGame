@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wood"
+title = "Wood"
+stack_limit = 20
+durability = 0
+nutrition = 0
+tool = "axe"
+strikes = 3
+yield_count = 4
+regrow_days = 3
+repair = {}

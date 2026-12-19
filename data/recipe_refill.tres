@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/recipe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "refill"
+title = "Refill caster"
+station = "Pack"
+costs = {"pulp":1}
+output = "caster"
+amount = 15
+refill = true

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "thorn"
+title = "Thorn blade"
+stack_limit = 1
+damage = 12.0
+interval = 0.75
+reach = 93.0
+arc_degrees = 110.0

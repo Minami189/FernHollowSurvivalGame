@@ -1,0 +1,644 @@
+extends Node2D
+
+signal healed(target: Node2D)
+signal plant_effect(cue: String, point: Vector2, tint: Color)
+
+const Plant = preload("res://scripts/plant.gd")
+const Pack = preload("res://scripts/pack.gd")
+const Atlas = preload("res://scripts/atlas.gd")
+static var TYPES := ["light_plant","pumpkin","melon","post"]+Atlas.EXTRA+Atlas.KITS.keys()
+var allies: Array[Node2D] = []
+@export var ally_limit := 2
+var serial := 0
+@export var support_radius := 148.0
+@export var healing_rate := 2.0
+@export var protection := 0.25
+var order := 0
+const ORDERS := ["Follow","Guard","Passive"]
+const LIGHT := 144.0
+const RANGE := 220.0
+const GRID := 40
+@onready var field := $"../Foraging"
+@onready var arena := $"../Combat"
+@onready var player := $"../Player"
+@onready var session := $"../Session"
+var fallen_burrs: Array[Vector2] = []
+var plants: Array[Plant] = []
+var active := false
+var pointer := Vector2.ZERO
+var choice := 0
+var moving: Plant
+var preview: Plant
+
+func party_snapshot() -> Dictionary:
+	var records := []
+	for pet in allies:
+		records.append([pet.kind,pet.position,pet.guard,pet.hp,pet.cooldown,str(pet.name),pet.route,pet.repath,pet.skill_snapshot()])
+	return {"hart_cooldown":player.hart_cooldown,"bush":player.shield_time,"serial":serial,"order":order,"pets":records,"burrs":fallen_burrs.duplicate(),
+		"grass":player.grass_time,"slow":player.slow_time}
+
+func restore_party(data: Dictionary) -> void:
+	for pet in allies:
+		remove_child(pet)
+		pet.queue_free()
+	allies.clear()
+	fallen_burrs.assign(data.get("burrs",[]))
+	player.shield_time = clampf(data.get("bush",0.0),0,player.SHIELD_SECONDS)
+	player.hart_cooldown = clampf(data.get("hart_cooldown",player.shield_time+18.0 if player.shield_time>0 else 0.0),0,player.HART_COOLDOWN)
+	player.grass_time = data.get("grass",0.0)
+	player.slow_time = data.get("slow",0.0)
+	queue_redraw()
+	serial = data.get("serial",0)
+	order = data.get("order",0)
+	for row in data.get("pets",[]):
+		var pet := add_pet(row[0],row[1],row[5])
+		pet.guard = row[2]
+		pet.hp = row[3]
+		pet.cooldown = row[4]
+		pet.route = row[6]
+		pet.repath = row[7]
+		if row.size()>8:
+			pet.restore_skill(row[8])
+
+func snapshot() -> Array:
+	var result := []
+	for plant in plants:
+		result.append([plant.kind,plant.position,plant.wild,plant.hp,plant.fuel,plant.cooldown,plant.warning,plant.aim,plant.angle,plant.heat.duplicate()])
+	return result
+
+func restore(records: Array) -> void:
+	cancel()
+	for plant in plants.duplicate():
+		remove(plant)
+	for row in records:
+		var plant := spawn(row[0],row[1],row[2])
+		plant.hp = row[3]
+		plant.fuel = row[4]
+		plant.cooldown = row[5]
+		plant.warning = row[6]
+		plant.aim = row[7]
+		plant.angle = row[8] if row.size()>8 else 0.0
+		if row.size()>9:
+			plant.heat = row[9].duplicate()
+
+func find_space(center: Vector2, radius: int, rng: RandomNumberGenerator, keep_lane := false) -> Vector2:
+	for attempt in 80:
+		var p := (center+Vector2(rng.randi_range(-radius,radius),rng.randi_range(-radius,radius))).snapped(Vector2.ONE*GRID)
+		if valid(p) and (not keep_lane or not Atlas.travel_lane(p)):
+			return p
+	return Vector2.INF
+
+func summon(id: String) -> bool:
+	if not Atlas.ROLES.has(id):
+		return false
+	if allies.size()>=ally_limit:
+		field.tell("Companion limit")
+		return false
+	var point := find_space(player.position,96,field.scatter.rng)
+	if not point.is_finite():
+		field.tell("Need open ground")
+		return false
+	add_pet(id,point)
+	field.tell(Atlas.FLORA[id][4]+" joined • "+Atlas.ROLES[id])
+	return true
+
+func add_pet(id: String,point: Vector2,key := "") -> Node2D:
+	var pet := preload("res://scripts/companion.gd").new()
+	if key.is_empty():
+		serial += 1
+		key = "Companion%d"%serial
+	pet.name = key
+	pet.position = point
+	pet.kind = id
+	pet.guard = player.position
+	add_child(pet)
+	allies.append(pet)
+	return pet
+
+func clear_of_plants(p: Vector2, gap: float) -> bool:
+	for plant in plants:
+		if p.distance_to(plant.position)<gap:
+			return false
+	return true
+
+func valid(p: Vector2) -> bool:
+	if $"../Waters".reserved(p) or get_parent().highlands.reserved(p):
+		return false
+	if p.snapped(Vector2.ONE*GRID)!=p or not Atlas.BOUNDS.grow(-35).has_point(p):
+		return false
+	for point in [session.fire.position,field.chest_position,field.ruin_position]:
+		if p.distance_to(point)<55:
+			return false
+	for site in field.sites.values():
+		if site.get("fixed",false) and absf(site.pos.x-p.x)<60 and site.pos.y>p.y and site.pos.y-p.y<135:
+			return false
+		if (site.wait<=0 or site.get("fixed",false)) and p.distance_to(site.pos)<site.get("radius",10)+28:
+			return false
+	for drop in field.drops.values():
+		if p.distance_to(drop.pos)<30:
+			return false
+	for actor in arena.enemies+allies+[player]:
+		if p.distance_to(actor.position)<38:
+			return false
+	if $"../Wilderness".near_den(p,54):
+		return false
+	return clear_of_plants(p,GRID)
+
+func spawn(kind: String, p: Vector2, wild: bool) -> Plant:
+	var plant := Plant.new()
+	plant.setup(kind,wild)
+	plant.position = p
+	plant.phase = fposmod(p.x*0.037+p.y*0.073,TAU)
+	add_child(plant)
+	plants.append(plant)
+	changed()
+	return plant
+
+func changed() -> void:
+	arena.dirty = true
+	for actor in arena.enemies:
+		actor.route.clear()
+		actor.repath = 0
+
+func remove(plant: Plant) -> void:
+	if plant==moving:
+		cancel()
+	plants.erase(plant)
+	remove_child(plant)
+	plant.queue_free()
+	changed()
+
+func breakable(plant: Plant) -> bool:
+	return not plant.wild and plant.kind not in Atlas.KITS and plant.kind!="post"
+
+func damage(plant: Plant, amount: float) -> void:
+	if plant.kind in Atlas.KITS or plant.kind=="post" or amount<=0:
+		return
+	if plant.kind=="pumpkin" and plant.boosted:
+		amount /= 1.05
+	if plant.kind=="flare":
+		plant.heat.left = 5.0
+		plant.heat.radius = maxf(36,plant.heat.radius)
+	plant.hp -= amount
+	plant.flash = 0.5
+	preload("res://scripts/hit_flash.gd").show(plant)
+	if plant.hp<=0:
+		if plant.kind=="burr":
+			for i in 4:
+				fallen_burrs.append(plant.position+plant.burr_offset(i))
+			queue_redraw()
+		if plant.wild:
+			field.spawn_drop(Pack.make(plant.kind),plant.position)
+		remove(plant)
+
+func visible_target(source: CollisionObject2D, target: CollisionObject2D) -> bool:
+	if target is CharacterBody2D and target.is_in_group("briars") and (target.collision_layer==0 or (source!=player and target.neutral())):
+		return false
+	var ray := PhysicsRayQueryParameters2D.create(source.position,target.position,1,[source.get_rid(),target.get_rid()])
+	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
+
+func shines(plant: Plant) -> bool:
+	return not plant.wild and (plant.traits.get("light",false) or (plant.kind=="post" and session.state.night and plant.fuel>0))
+
+func in_light(point: Vector2, include_lantern := true) -> bool:
+	for pet in allies:
+		if pet.kind=="flare" or (include_lantern and pet.kind=="light_plant"):
+			for center in pet.lights():
+				if point.distance_to(center)<=LIGHT:
+					return true
+	for plant in plants:
+		if shines(plant) and point.distance_to(plant.position)<=light_radius(plant):
+			return true
+	return false
+
+func light_radius(plant: Plant) -> float:
+	return LIGHT*1.05 if plant.boosted else LIGHT
+
+func illuminated(p: Vector2, include_lantern := true) -> bool:
+	var s = session.state
+	return not s.night or (s.fuel>0 and p.distance_to(session.fire.position)<=s.tuning.light_radius) or in_light(p,include_lantern)
+
+func taunting_pet(actor: Node2D) -> Node2D:
+	if order!=2:
+		for pet in allies:
+			if pet.kind=="pumpkin" and actor.position.distance_to(pet.position)<=160 and visible_target(actor,pet):
+				return pet
+	return null
+
+func targets(source: Node2D,center: Vector2,radius: float) -> Array[Node2D]:
+	var found: Array[Node2D] = []
+	for foe in arena.enemies+plants:
+		if foe is Plant and not foe.wild:
+			continue
+		if foe.position.distance_to(center)<=radius and visible_target(source,foe):
+			found.append(foe)
+	found.sort_custom(func(a: Node2D,b: Node2D) -> bool: return center.distance_squared_to(a.position)<center.distance_squared_to(b.position))
+	return found
+
+func hurt_foe(foe: Node2D,power: float) -> float:
+	if foe is Plant:
+		var before: float = foe.hp
+		damage(foe,power)
+		return before-maxf(0,foe.hp)
+	var before: float = foe.life.current
+	arena.strike(foe,power,false)
+	return before-maxf(0,foe.life.current)
+
+func protect_player() -> bool:
+	if player.shield_time>0:
+		return true
+	if player.hart_cooldown>0:
+		return false
+	for pet in allies:
+		if pet.kind=="hazel" and pet.hp>0:
+			player.shield_time = player.SHIELD_SECONDS
+			player.hart_cooldown = player.HART_COOLDOWN
+			plant_effect.emit("grass_spell",player.position,Color("baf877"))
+			return true
+	return false
+
+func heal_ally(target: Node2D,amount: float) -> void:
+	var maximum: float = Plant.HP[target.kind] if target is Plant else target.maximum
+	if amount>0 and target.hp>0 and target.hp<maximum:
+		target.hp = minf(maximum,target.hp+amount)
+		healed.emit(target)
+
+func heal_circle(center: Vector2,radius: float,amount: float) -> void:
+	if session.state.health>0 and player.position.distance_to(center)<=radius:
+		session.state.heal(amount)
+	for pet in allies:
+		if pet.position.distance_to(center)<=radius:
+			heal_ally(pet,amount)
+
+func supported(point: Vector2,role: String) -> bool:
+	for pet in allies:
+		if pet.role==role and pet.position.distance_to(point)<=support_radius:
+			return true
+	return false
+
+func damage_factor(point: Vector2) -> float:
+	return 1.0-protection if supported(point,"Protector") else 1.0
+
+func tend_party(delta: float) -> void:
+	var life = session.state
+	if life.health>0 and supported(player.position,"Healer"):
+		life.heal(delta*healing_rate)
+	for pet in allies:
+		var rate := 1.0 if illuminated(pet.position,false) else 0.0
+		if supported(pet.position,"Healer"):
+			rate += healing_rate
+		heal_ally(pet,rate*delta)
+
+func _physics_process(delta: float) -> void:
+	tend_party(delta)
+	var ferns: Array[Plant] = []
+	for source in plants:
+		if source.kind=="loom" and not source.wild:
+			ferns.append(source)
+	for plant in plants:
+		plant.boosted = false
+		if plant.wild or plant.kind=="loom" or plant.kind not in Atlas.FLORA:
+			continue
+		for fern in ferns:
+			if fern.position.distance_to(plant.position)<=fern.traits.aura:
+				plant.boosted = true
+				break
+	if field.opened and active:
+		cancel()
+	for plant in plants.duplicate():
+		if not plants.has(plant):
+			continue
+		if plant.wild and plant.position.distance_squared_to(player.position)>1100000:
+			continue
+		if plant.kind in Atlas.FLORA:
+			plant.animate(delta)
+		if plant.kind=="burr":
+			plant.angle = fmod(plant.angle+delta*1.7,TAU)
+		var rate := 1.05 if plant.boosted and plant.kind=="coal" else 1.0
+		plant.cooldown = maxf(0,plant.cooldown-delta*rate)
+		plant.flash = maxf(0,plant.flash-delta)
+		plant.beam = maxf(0,plant.beam-delta)
+		if plant.kind=="post" and session.state.night:
+			plant.fuel = maxf(0,plant.fuel-delta*session.speed)
+		plant.powered = shines(plant)
+		if plant.kind in ["coal","flare"]:
+			preload("res://scripts/fire_flora.gd").tick(self,plant,delta)
+		elif plant.wild:
+			hostile(plant,delta)
+		elif plant.kind=="hazel" or plant.traits.has("range"):
+			var lit := illuminated(plant.position)
+			if lit:
+				heal_ally(plant,delta)
+			if lit or plant.in_flight() or plant.kind=="hazel" or plant.traits.get("night_fire",false):
+				defend(plant,delta)
+			else:
+				plant.warning = 0
+		elif illuminated(plant.position):
+			heal_ally(plant,delta)
+			if plant.cooldown<=0:
+				if plant.traits.has("heal") and plant.position.distance_to(player.position)<=125 and session.state.health>0:
+					session.state.heal(plant.traits.heal*(1.05 if plant.boosted else 1.0))
+					plant.cooldown = 2.5
+		plant.queue_redraw()
+
+func touches_burr(plant: Plant,point: Vector2) -> bool:
+	var offset := point-plant.position
+	if offset.length()<=29:
+		return true
+	for i in 4:
+		if offset.distance_to(plant.burr_offset(i))<=22:
+			return true
+	return false
+
+func begin_cast(plant: Plant, point: Vector2) -> void:
+	plant.aim = plant.position if plant.kind=="pumpkin" else point
+	plant.warning = plant.windup()
+	plant_effect.emit("bud_charge",plant.position,Color.WHITE)
+
+func release(plant: Plant) -> void:
+	var cue: String = {"pumpkin":"thump","balm":"swing","bell":"thunder","burr":"burr_snap","hazel":"grass_spell","loom":"entangle"}.get(plant.kind,"seed_pop")
+	plant.beam = 0.32 if plant.kind=="pumpkin" else 0.24 if plant.kind=="bell" else 0.13
+	plant_effect.emit(cue,plant.aim,Color(Atlas.FLORA[plant.kind][5]))
+
+func hostile(plant: Plant, delta: float) -> void:
+	if plant.kind=="burr":
+		var touching := touches_burr(plant,player.position) and visible_target(plant,player)
+		if not touching:
+			plant.warning = 0
+		elif plant.warning>0:
+			plant.warning = maxf(0,plant.warning-delta)
+			if plant.warning<=0:
+				plant.aim = player.position
+				release(plant)
+				arena.hurt_player(9,plant.position,"Burr Crown")
+				plant.cooldown = 1.2-plant.windup()
+		elif plant.cooldown<=0:
+			begin_cast(plant,player.position)
+		return
+	if plant.traits.get("needs_light",false) and not plant.in_flight() and not illuminated(plant.position):
+		plant.warning = 0
+		return
+	if plant.warning>0:
+		if plant.kind in ["hazel","loom"] and plant.warning>0.26:
+			plant.aim = plant.aim.move_toward(player.position,minf(delta,plant.warning-0.26)*180)
+		plant.warning = maxf(0,plant.warning-delta)
+		if plant.warning<=0:
+			if plant.kind not in ["hazel","loom"]:
+				release(plant)
+			var radius := 86.0 if plant.kind=="pumpkin" else 24.0
+			hit_allies(plant.aim,radius,9,plant)
+			var caught: bool = player.position.distance_to(plant.aim)<radius and visible_target(plant,player)
+			plant.cooldown = 20.0 if plant.kind=="hazel" and caught else 1.65
+			if caught and player.shield_time<=0:
+				if plant.kind=="hazel":
+					release(plant)
+					player.grass_time = 2.0
+					field.tell("Turned to grass!")
+				elif plant.kind=="loom":
+					release(plant)
+					player.slow_time = 2.5
+					field.tell("Entangled")
+				else:
+					arena.hurt_player(9,plant.position,"mutated plants")
+		return
+	var reach := 180 if plant.traits.get("range",0)>100 else 86
+	if plant.kind=="hazel":
+		reach = plant.traits.hex
+	elif plant.kind=="loom":
+		reach = plant.traits.aura
+	if plant.cooldown<=0 and player.position.distance_to(plant.position)<=reach and visible_target(plant,player):
+		begin_cast(plant,player.position)
+
+func hit_allies(point: Vector2,radius: float,amount: float,source: CollisionObject2D) -> bool:
+	var hit := false
+	for ally in allies.duplicate():
+		if point.distance_to(ally.position)<=radius and visible_target(source,ally):
+			hit = true
+			hit_ally(ally,amount)
+	return hit
+
+func hit_ally(ally: Node2D,amount: float) -> void:
+	if ally not in allies:
+		return
+	preload("res://scripts/hit_flash.gd").show(ally)
+	ally.hp -= amount*damage_factor(ally.position)*(0.6 if ally.role=="Armored" else 1.0)
+	if ally.kind=="pumpkin" and order!=2:
+		ally.slam()
+	if ally.hp<=0:
+		allies.erase(ally)
+		field.tell(Atlas.FLORA[ally.kind][4]+" fell")
+		remove_child(ally)
+		ally.queue_free()
+
+func defend(plant: Plant, delta: float) -> void:
+	if plant.cooldown>0:
+		return
+	var charging := plant.warning>0
+	if charging and plant.kind=="hazel":
+		plant.warning = maxf(0,plant.warning-delta)
+		if plant.warning>0:
+			return
+	if plant.kind=="hazel":
+		for actor in arena.enemies:
+			if actor.species in Atlas.BOSSES or actor.grass_time>0:
+				continue
+			if actor.position.distance_to(plant.position)>plant.traits.hex or not visible_target(plant,actor):
+				continue
+			if not charging:
+				begin_cast(plant,plant.position)
+				return
+			actor.grass_time = 4.2 if plant.boosted else 4.0
+			actor.windup = 0
+			plant.aim = actor.position
+			release(plant)
+			plant.cooldown = 20.0-plant.windup()
+		return
+	var nearest: CollisionObject2D
+	# Once airborne, resolve at the locked point even if the target disappears.
+	var flying := plant.in_flight()
+	var center := plant.aim if flying else plant.position
+	var distance: float = 24.0 if flying else plant.traits.range
+	for actor in arena.enemies+plants:
+		if actor is Plant and not actor.wild:
+			continue
+		var d := center.distance_to(actor.position)
+		if plant.kind=="burr" and not touches_burr(plant,actor.position):
+			continue
+		if d<=distance and visible_target(plant,actor):
+			nearest = actor
+			distance = d
+	if not nearest and not flying:
+		plant.warning = 0
+		return
+	if not charging:
+		begin_cast(plant,nearest.position)
+		return
+	plant.warning = maxf(0,plant.warning-delta)
+	if plant.warning>0:
+		return
+	if plant.kind!="melon":
+		plant.aim = nearest.position
+	release(plant)
+	plant.cooldown = 1.15-plant.windup()
+	if not nearest or nearest.position.distance_to(plant.aim)>24:
+		return
+	var power := 10.5 if plant.boosted else 10.0
+	if nearest is Plant:
+		damage(nearest,power)
+	else:
+		arena.strike(nearest,power,false)
+
+func cursor() -> Vector2:
+	return (get_canvas_transform().affine_inverse()*pointer).snapped(Vector2.ONE*GRID)
+
+func hovered() -> Plant:
+	for plant in plants:
+		if plant.position==cursor() and not plant.wild:
+			return plant
+	return null
+
+func cancel() -> void:
+	active = false
+	moving = null
+	if preview:
+		preview.free()
+		preview = null
+	queue_redraw()
+
+func select(index: int) -> void:
+	choice = posmod(index,TYPES.size())
+	if preview:
+		preview.free()
+	preview = Plant.new()
+	preview.setup(TYPES[choice],false)
+	preview.collision_layer = 0
+	preview.collision_mask = 0
+	preview.z_index = 4
+	add_child(preview)
+
+func place(p: Vector2) -> bool:
+	if not valid(p) or p.distance_to(player.position)>200:
+		return false
+	if moving:
+		moving.position = p
+		moving = null
+		changed()
+	elif field.bag.slots[field.selected].get("id")==TYPES[choice]:
+		field.bag.take(field.selected,1)
+		spawn(TYPES[choice],p,false)
+	else:
+		return false
+	return true
+
+func manage(plant: Plant, key: int) -> void:
+	if not plant or player.position.distance_to(plant.position)>200:
+		field.tell("Move closer")
+		return
+	var cost: String = Atlas.FLORA[plant.kind][1] if plant.kind in Atlas.FLORA else ("stone" if plant.kind=="lab_kit" else "wood")
+	match key:
+		KEY_M:
+			active = true
+			moving = plant
+			select(TYPES.find(plant.kind))
+		KEY_H:
+			if plant.hp<Plant.HP[plant.kind] and field.bag.spend(cost,1):
+				heal_ally(plant,40)
+			else:
+				field.tell("Full or need "+cost)
+		KEY_U:
+			if plant.kind=="post" and plant.fuel<=60 and field.bag.spend("glow",1):
+				plant.fuel += 60
+			else:
+				field.tell("Check fuel / glow")
+		KEY_DELETE:
+			field.spawn_drop(Pack.make("lab_core" if plant.kind=="lab_kit" else cost),plant.position)
+			remove(plant)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		pointer = event.position
+
+func equip() -> void:
+	var id: String = field.bag.slots[field.selected].get("id","")
+	if field.opened or not is_inside_tree():
+		if active:
+			cancel()
+		return
+	if moving:
+		return
+	if id not in TYPES:
+		if active:
+			cancel()
+		return
+	if not active or TYPES[choice]!=id:
+		active = true
+		arena.held = false
+		arena.requested = false
+		select(TYPES.find(id))
+
+func _unhandled_input(event: InputEvent) -> void:
+	if field.opened or get_tree().paused:
+		return
+	equip()
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_J:
+				order = (order+1)%ORDERS.size()
+				for ally in allies:
+					ally.guard = player.position
+				field.tell("Allies • "+ORDERS[order])
+			KEY_ESCAPE:
+				if not active:
+					return
+				if not moving:
+					field.selected = 0 if field.selected!=0 else 1
+				cancel()
+			KEY_M,KEY_H,KEY_U,KEY_DELETE:
+				if not hovered():
+					return
+				manage(hovered(),event.keycode)
+			_: return
+	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		var id: String = field.bag.slots[field.selected].get("id","")
+		if id.begins_with("ally_"):
+			if summon(id.trim_prefix("ally_")):
+				field.bag.take(field.selected,1)
+		elif active:
+			if not place(cursor()):
+				field.tell("Blocked or too far")
+			equip()
+		else:
+			return
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+func _process(_delta: float) -> void:
+	equip()
+	if active:
+		preview.position = cursor()
+		preview.modulate = Color(1,1,1,0.6) if allowed() else Color(1,0.3,0.3,0.6)
+		queue_redraw()
+
+func allowed() -> bool:
+	return cursor().distance_to(player.position)<=200 and valid(cursor()) and (moving!=null or field.bag.total(TYPES[choice])>0)
+
+func _draw() -> void:
+	for point in fallen_burrs:
+		Plant.Art.draw(self,"burr",point+Vector2(0,3),Vector2(1.5,1.5),Color("ccbca9"))
+	if not active:
+		return
+	var p := cursor()
+	for i in range(-3,4):
+		for j in range(-3,4):
+			draw_rect(Rect2(p+Vector2(i,j)*GRID-Vector2(20,20),Vector2(40,40)),Color("ffffdd44"),false)
+	var tint := Color("aeff98") if allowed() else Color("ff685e")
+	draw_rect(Rect2(p-Vector2(20,20),Vector2(40,40)),tint,false,2)
+	var traits: Dictionary = Atlas.TRAITS.get(TYPES[choice],{})
+	var radius: float = traits.get("range",traits.get("aura",traits.get("hex",0)))
+	if traits.get("light",false) or TYPES[choice]=="post":
+		radius = LIGHT
+	elif traits.has("heal"):
+		radius = 125
+	if radius>0:
+		draw_arc(p,radius,0,TAU,80,tint,1.5)

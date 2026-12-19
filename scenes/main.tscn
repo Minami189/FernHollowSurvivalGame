@@ -1,0 +1,148 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field_score.gd" id="music"]
+[ext_resource type="Script" path="res://scripts/journal.gd" id="journal"]
+
+[ext_resource type="Script" path="res://scripts/forest.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2"]
+[ext_resource type="Script" path="res://scripts/debug.gd" id="3"]
+
+[ext_resource type="Script" path="res://scripts/session.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/fire.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="6"]
+[ext_resource type="Shader" path="res://scripts/night.gdshader" id="7"]
+
+[ext_resource type="Script" path="res://scripts/foraging.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/pack_ui.gd" id="9"]
+
+[ext_resource type="Script" path="res://scripts/combat.gd" id="10"]
+
+[ext_resource type="Script" path="res://scripts/craft_ui.gd" id="11"]
+
+[ext_resource type="Script" path="res://scripts/action_effects.gd" id="12"]
+
+[ext_resource type="Script" path="res://scripts/awakening.gd" id="13"]
+
+[ext_resource type="Script" path="res://scripts/garden.gd" id="14"]
+
+[ext_resource type="Script" path="res://scripts/guide.gd" id="15"]
+
+[ext_resource type="Script" path="res://scripts/terrain.gd" id="16"]
+
+[ext_resource type="Script" path="res://scripts/waters.gd" id="17"]
+
+[ext_resource type="Script" path="res://scripts/wilderness.gd" id="18"]
+[ext_resource type="Script" path="res://scripts/waves.gd" id="19"]
+
+[sub_resource type="ShaderMaterial" id="night"]
+shader = ExtResource("7")
+
+[node name="Forest" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1")
+
+[node name="Terrain" type="Node2D" parent="."]
+z_index = -2
+script = ExtResource("16")
+
+[node name="Waters" type="StaticBody2D" parent="."]
+z_index = -1
+script = ExtResource("17")
+
+[node name="Campfire" type="Node2D" parent="."]
+position = Vector2(738,480)
+script = ExtResource("5")
+
+[node name="Foraging" type="Node2D" parent="."]
+z_index = -1
+script = ExtResource("8")
+
+[node name="Player" parent="." instance=ExtResource("2")]
+position = Vector2(800, 480)
+
+[node name="Session" type="Node" parent="."]
+process_mode = 3
+process_physics_priority = 10
+script = ExtResource("4")
+
+[node name="Combat" type="Node2D" parent="."]
+y_sort_enabled = true
+process_physics_priority = 5
+script = ExtResource("10")
+
+[node name="Effects" type="Node2D" parent="."]
+z_index = 1
+script = ExtResource("12")
+
+[node name="Awakening" type="CanvasLayer" parent="."]
+layer = 5
+process_mode = 3
+script = ExtResource("13")
+
+[node name="Garden" type="Node2D" parent="."]
+y_sort_enabled = true
+script = ExtResource("14")
+
+[node name="Wilderness" type="Node2D" parent="."]
+z_index = -1
+script = ExtResource("18")
+
+[node name="Waves" type="Node" parent="."]
+script = ExtResource("19")
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+process_mode = 3
+
+[node name="HUD" type="Control" parent="Overlay"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("6")
+
+[node name="Shade" type="ColorRect" parent="Overlay/HUD"]
+show_behind_parent = true
+material = SubResource("night")
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="PackUI" type="Control" parent="Overlay"]
+process_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("9")
+
+[node name="Recipes" type="Control" parent="Overlay"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("11")
+
+[node name="Guide" type="Control" parent="Overlay"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("15")
+
+[node name="Debug" type="CanvasLayer" parent="."]
+layer = 2
+script = ExtResource("3")
+
+[node name="Readout" type="Label" parent="Debug"]
+offset_left = 16.0
+offset_top = 82.0
+theme_override_colors/font_color = Color(0.76, 1, 0.88, 1)
+theme_override_font_sizes/font_size = 14
+
+
+[node name="Journal" type="CanvasLayer" parent="."]
+process_mode = 3
+process_physics_priority = 50
+layer = 8
+script = ExtResource("journal")
+
+
+[node name="Score" type="Node" parent="."]
+process_mode = 3
+script = ExtResource("music")

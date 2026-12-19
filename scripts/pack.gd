@@ -1,0 +1,190 @@
+extends RefCounted
+
+const Item = preload("res://scripts/item.gd")
+const BAR := 8
+const CAPACITY := 20
+const STORAGE := 30
+const Atlas = preload("res://scripts/atlas.gd")
+static var CATALOG := {
+	"post": preload("res://data/post.tres"),
+	"cord": preload("res://data/cord.tres"),
+	"ration": preload("res://data/ration.tres"),
+	"melon": preload("res://data/melon.tres"),
+	"pumpkin": preload("res://data/pumpkin.tres"),
+	"light_plant": preload("res://data/light_plant.tres"),
+	"pulp": preload("res://data/pulp.tres"),
+	"shell": preload("res://data/shell.tres"),
+	"glow": preload("res://data/glow.tres"),
+	"core": preload("res://data/core.tres"),
+	"caster": preload("res://data/caster.tres"),
+	"thorn": preload("res://data/thorn.tres"),
+	"husk": preload("res://data/husk.tres"),
+	"axe": preload("res://data/axe.tres"),
+	"pick": preload("res://data/pick.tres"),
+	"wood": preload("res://data/wood.tres"),
+	"stone": preload("res://data/stone.tres"),
+	"stick": preload("res://data/stick.tres"),
+	"flint": preload("res://data/flint.tres"),
+	"vine": preload("res://data/vine.tres"),
+	"berries": preload("res://data/berries.tres"),
+}
+static func register(id: String,title: String) -> void:
+	if not CATALOG.has(id):
+		var item := Item.new()
+		item.id = id
+		item.title = title
+		item.stack_limit = 12
+		CATALOG[id] = item
+
+const ROAST := {"chicken_meat":"roast_chicken","boar_meat":"roast_boar"}
+const HEAL := {"roast_chicken":10,"roast_boar":10,"patch":25,"tonic":45}
+const WEARING_BLADES := ["sword","thorn"]
+const SWORDS := ["sword","thorn","ice_sabre"]
+const WEAPONS := {
+	"sword":[8,1.25,98,114,0],"seed_shot":[9,0.25,335,0,50],
+	"pike":[12,0.75,119,52,0],"ice_sabre":[16,0.75,112,125,0],"flare_gun":[24,0.58,410,0,18]
+}
+
+static func _static_init() -> void:
+	register("lab_core","Deconstructor Core")
+	for id in Atlas.FLORA:
+		var info: Array = Atlas.FLORA[id]
+		register(id,info[0])
+		register(info[1],info[1].capitalize())
+		register(Atlas.hybrid(id),info[4])
+	for info in Atlas.FAUNA.values():
+		register(info[1],info[1].capitalize())
+		if info[2]!="":
+			register(info[2],info[2].capitalize())
+	for id in ["patch","tonic","pumpkin_armor","roast_chicken","roast_boar"]+WEAPONS.keys():
+		register(id,id.capitalize())
+	CATALOG.patch.title = "Healing Patch"
+	CATALOG.tonic.title = "Bloodroot Tonic"
+	CATALOG.pumpkin_armor.stack_limit = 1
+	CATALOG.pumpkin_armor.durability = 120
+	for id in ROAST:
+		CATALOG[id].nutrition = CATALOG.berries.nutrition*(2 if id=="chicken_meat" else 4)
+		CATALOG[ROAST[id]].nutrition = CATALOG[id].nutrition*1.5
+	for id in WEAPONS:
+		var weapon: Item = CATALOG[id]
+		var stats: Array = WEAPONS[id]
+		weapon.stack_limit = 1
+		weapon.damage = stats[0]
+		weapon.interval = stats[1]
+		weapon.reach = stats[2]
+		weapon.arc_degrees = stats[3]
+		weapon.ammo_capacity = stats[4]
+		weapon.travel_speed = 530.0
+	for id in WEARING_BLADES:
+		CATALOG[id].durability = roundi(CATALOG.axe.durability*1.25)
+	for id in Atlas.KITS:
+		register(id,Atlas.KITS[id]+" kit")
+
+var slots: Array[Dictionary] = []
+
+func _init(capacity := CAPACITY) -> void:
+	for i in capacity:
+		slots.append({})
+
+static func make(id: String, count := 1) -> Dictionary:
+	return {"id": id, "count": count, "ammo": CATALOG[id].ammo_capacity, "durability": CATALOG[id].durability}
+
+func total(id: String) -> int:
+	var amount := 0
+	for slot in slots:
+		if slot.get("id") == id:
+			amount += slot.count
+	return amount
+
+func spend(id: String, count: int) -> bool:
+	if count <= 0 or total(id) < count:
+		return false
+	for i in slots.size():
+		if slots[i].get("id") == id:
+			count -= take(i, count).count
+			if count == 0:
+				break
+	return true
+
+func take(index: int, amount: int) -> Dictionary:
+	var slot := slots[index]
+	if slot.is_empty() or amount < 1:
+		return {}
+	var result := slot.duplicate(true)
+	result.count = mini(amount, slot.count)
+	slot.count -= result.count
+	if slot.count == 0:
+		slots[index] = {}
+	return result
+
+static func compatible(a: Dictionary, b: Dictionary) -> bool:
+	if a.is_empty() or b.is_empty() or a.id != b.id or CATALOG[a.id].stack_limit == 1:
+		return false
+	var copy := a.duplicate()
+	copy.count = b.count
+	return copy == b
+
+# All or nothing. No partial pickups when capacity is exhausted.
+func insert(item: Dictionary) -> bool:
+	if item.is_empty() or item.count <= 0:
+		return false
+	var cap: int = CATALOG[item.id].stack_limit
+	var room := 0
+	var targets: Array[int] = []
+	for empty in [false,true]:
+		for i in slots.size():
+			var slot := slots[i]
+			if (empty and slot.is_empty()) or (not empty and compatible(slot,item)):
+				targets.append(i)
+				room += cap - slot.get("count",0)
+	if room < item.count:
+		return false
+	var left: int = item.count
+	for i in targets:
+		if slots[i].is_empty():
+			slots[i] = item.duplicate(true)
+			slots[i].count = 0
+		var amount := mini(left,cap-slots[i].count)
+		slots[i].count += amount
+		left -= amount
+		if left == 0:
+			return true
+	return false
+
+func move(index: int, other: RefCounted, target: int, half := false) -> bool:
+	var src := slots[index]
+	var dst: Dictionary = other.slots[target]
+	if src.is_empty() or (self == other and index == target):
+		return false
+	var count: int = ceili(src.count * 0.5) if half else src.count
+	if dst.is_empty():
+		other.slots[target] = take(index,count)
+	elif compatible(src,dst):
+		count = mini(count,CATALOG[src.id].stack_limit-dst.count)
+		if count <= 0:
+			return false
+		dst.count += take(index,count).count
+	elif not half:
+		slots[index] = dst
+		other.slots[target] = src
+	else:
+		return false
+	return true
+
+func repair(index: int) -> bool:
+	var slot := slots[index]
+	if slot.is_empty():
+		return false
+	var item: Item = CATALOG[slot.id]
+	if slot.durability >= item.durability or item.repair.is_empty():
+		return false
+	for id in item.repair:
+		if total(id) < item.repair[id]:
+			return false
+	for id in item.repair:
+		spend(id,item.repair[id])
+	slot.durability = item.durability
+	return true
+
+func snapshot() -> Array[Dictionary]:
+	return slots.duplicate(true)

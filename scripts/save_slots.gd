@@ -1,0 +1,182 @@
+extends RefCounted
+
+const VERSION := 4
+const MAGIC := 0x46535231
+const LIMIT := 16777216
+var folder := "user://journeys"
+var validate: Callable
+var error := ""
+
+func digest(bytes: PackedByteArray) -> PackedByteArray:
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	hash.update(bytes)
+	return hash.finish()
+
+func files(slot: int) -> Array[String]:
+	var names: Array[String] = []
+	if DirAccess.dir_exists_absolute(folder):
+		for file in DirAccess.get_files_at(folder):
+			if file.begins_with("%d-"%slot) and file.ends_with(".sav") and file.length()==18 and file.substr(2,12).is_valid_int():
+				names.append(file)
+	names.sort()
+	names.reverse()
+	return names
+
+func clear_slot(slot: int) -> bool:
+	if slot<1 or slot>3:
+		return false
+	error = ""
+	var names := files(slot)
+	var temp := "%d.tmp"%slot
+	if FileAccess.file_exists(folder.path_join(temp)):
+		names.append(temp)
+	# Clear backups before the newest checkpoint.
+	names.reverse()
+	for name in names:
+		if DirAccess.remove_absolute(folder.path_join(name))!=OK:
+			error = "Could not clear slot %d"%slot
+			return false
+	return files(slot).is_empty()
+
+func read(path: String) -> Dictionary:
+	var file := FileAccess.open(path,FileAccess.READ)
+	if file == null or file.get_length()<44 or file.get_length()>LIMIT or file.get_32()!=MAGIC:
+		return {}
+	var version := file.get_32()
+	if version>VERSION:
+		error = "Newer save version"
+		return {}
+	var checksum := file.get_buffer(32)
+	var bytes := file.get_buffer(file.get_length()-40)
+	if version<1 or digest(bytes)!=checksum:
+		return {}
+	var data: Variant = bytes_to_var(bytes)
+	if not data is Dictionary or not data.has_all(["sequence","slot","dawn","resume"]):
+		return {}
+	if version==1:
+		for state in [data.dawn,data.resume]:
+			if not migrate_v1(state):
+				return {}
+	if version<3:
+		for state in [data.dawn,data.resume]:
+			if not migrate_v2(state):
+				return {}
+	if not validate.call(data.dawn) or not validate.call(data.resume):
+		return {}
+	if version<4:
+		for state in [data.dawn,data.resume]:
+			migrate_v3(state)
+	if data.dawn.life.night or data.dawn.life.day!=data.resume.life.day:
+		return {}
+	return data
+
+func migrate_v3(state: Dictionary) -> void:
+	# Validated legacy stacks used zero for indestructible swords.
+	const Pack = preload("res://scripts/pack.gd")
+	var stacks: Array = state.life.items+state.field.chest
+	for drop in state.field.drops.values():
+		stacks.append(drop.item)
+	for stack in stacks:
+		if stack.get("id") in Pack.WEARING_BLADES and stack.durability==0:
+			stack.durability = Pack.CATALOG[stack.id].durability
+	var chart := preload("res://scripts/exploration.gd").new()
+	chart.visit(state.hero.position)
+	state.map_cover = chart.cover
+
+func migrate_v1(state: Variant) -> bool:
+	if not state is Dictionary or not state.get("field") is Dictionary or not state.get("combat") is Dictionary:
+		return false
+	if not state.field.get("party") is Dictionary or not state.field.party.get("pets") is Array or not state.field.get("garden") is Array or not state.combat.get("actors") is Dictionary:
+		return false
+	state.field.party.bush = 0.0
+	for pet in state.field.party.pets:
+		if not pet is Array or pet.size()!=8:
+			return false
+		pet.append({"focus":"","remaining":0.0,"pulse":0.0,"mark":Vector2.ZERO})
+	for plant in state.field.garden:
+		if not plant is Array or plant.size()!=9:
+			return false
+		plant.append({"left":0.0,"pulse":0.0,"rest":0.0,"radius":0.0,"heading":0.0})
+	for actor in state.combat.actors.values():
+		if not actor is Dictionary:
+			return false
+		actor.stunned = 0.0
+	return true
+
+func migrate_v2(state: Variant) -> bool:
+	if not state is Dictionary or not state.get("field") is Dictionary or not state.get("combat") is Dictionary or not state.get("life") is Dictionary:
+		return false
+	if not state.combat.get("wild") is Dictionary or not state.combat.get("actors") is Dictionary or not state.life.get("day") is int:
+		return false
+	var wild: Dictionary = state.combat.wild
+	if not wild.get("dens") is Array:
+		return false
+	state.field.armor = 0.0
+	if not state.life.get("items") is Array or not state.field.get("chest") is Array or not state.field.get("drops") is Dictionary:
+		return false
+	for stack in state.life.items+state.field.chest:
+		if stack is Dictionary and stack.get("id") in ["axe","pick"] and stack.get("durability")==0:
+			stack.clear()
+	for key in state.field.drops.keys():
+		var drop: Variant = state.field.drops[key]
+		if drop is Dictionary and drop.get("item") is Dictionary and drop.item.get("id") in ["axe","pick"] and drop.item.get("durability")==0:
+			state.field.drops.erase(key)
+	wild.merge({"clock":0.0,"last_day":0,"last_night":false,"pit_days":{},"game_day":0})
+	for den in wild.dens:
+		if not den is Dictionary or not den.get("pos") is Vector2 or not den.get("species") is String:
+			return false
+		if not den.has("shore"):
+			den.legacy = true
+		den.merge(preload("res://scripts/den_cycle.gd").create(den.pos,den.species,state.life.day))
+	for actor in state.combat.actors.values():
+		if not actor is Dictionary or not actor.get("species") is String or typeof(actor.get("hp")) not in [TYPE_INT,TYPE_FLOAT]:
+			return false
+		if actor.species in preload("res://scripts/atlas.gd").BOSSES and not actor.has("giant"):
+			actor.hp *= 2 if actor.species=="stag" else 3
+		actor.merge({"chase":0.0,"calm":0.0,"going_home":false,"slot":-1,"giant":false,"attached":false,"angry":false,"drain":0.0})
+	return true
+
+func load_slot(slot: int) -> Dictionary:
+	error = ""
+	var names := files(slot)
+	for name in names:
+		var record := read(folder.path_join(name))
+		if not error.is_empty():
+			return {}
+		if not record.is_empty() and record.slot==slot and record.sequence==name.substr(2).to_int():
+			return record
+	if not names.is_empty():
+		error = "Unreadable save"
+	return {}
+
+func commit(slot: int,dawn: Dictionary,resume: Dictionary) -> bool:
+	var previous := load_slot(slot)
+	if not error.is_empty():
+		return false
+	var names := files(slot)
+	var sequence := 1 if names.is_empty() else names[0].substr(2).to_int()+1
+	var bytes := var_to_bytes({"slot":slot,"sequence":sequence,"dawn":dawn,"resume":resume})
+	error = "Save failed"
+	if DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		return false
+	var temp := folder.path_join("%d.tmp"%slot)
+	var file := FileAccess.open(temp,FileAccess.WRITE)
+	if file==null:
+		return false
+	file.store_32(MAGIC)
+	file.store_32(VERSION)
+	file.store_buffer(digest(bytes))
+	file.store_buffer(bytes)
+	file.flush()
+	file.close()
+	if read(temp).is_empty():
+		return false
+	var path := folder.path_join("%d-%012d.sav"%[slot,sequence])
+	if DirAccess.rename_absolute(temp,path)!=OK:
+		return false
+	for name in names:
+		if name.substr(2).to_int()!=previous.get("sequence",-1):
+			DirAccess.remove_absolute(folder.path_join(name))
+	error = ""
+	return true

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/creature_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+health = 48.0
+speed = 76.0
+detection = 180.0
+forget = 420.0
+alert_radius = 145.0
+reach = 42.0
+impact_radius = 32.0
+windup = 0.78
+recovery = 1.15
+damage = 16.0
+loot = "husk"

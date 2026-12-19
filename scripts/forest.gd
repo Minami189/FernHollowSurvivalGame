@@ -1,0 +1,188 @@
+extends Node2D
+
+# Each mark is the center of a 100 x 80 cell. T = tree, O = boulder.
+const LAYOUT := [
+	"TT.TT.TTT.TT.TTT",
+	".T...O....T...T.",
+	"T..O...TT...O..T",
+	".TT..T....O..T..",
+	"T...O.T..T..O..T",
+	"..T.........TT..",
+	"T...T.....O....T",
+	".O....T..T...O..",
+	"T..T...O...T..TT",
+	".T...T...O..T...",
+	"T..O...T...O..T.",
+	"TTT.TT...TT.TTTT"
+]
+const Atlas = preload("res://scripts/atlas.gd")
+const SIZE := Vector2(8000,3840)
+
+var highlands := preload("res://scripts/highlands.gd").new()
+@export var play_intro := true
+var enable_tools := OS.get_cmdline_user_args().has("--dev-tools")
+
+func testing_enabled() -> bool:
+	return OS.has_feature("editor") and OS.is_debug_build() and enable_tools
+
+var obstacles: Dictionary = {}
+var scenery: Dictionary = {}
+
+# Match the authored dirt ribbon in woodlands.png at half resolution.
+func surface_at(point: Vector2) -> String:
+	if point.x<0 or point.x>2160 or point.y<0:
+		return "dirt" if Atlas.trail_distance(point)<32 else "grass"
+	var x := point.x*0.5
+	var center := 240 + 7*sin(x/54) + 6*sin(x/110)
+	var edge := absf(point.y*0.5-center) + 2*cos(x/12) + sin(x/3)
+	return "dirt" if edge < 24.2 else "grass"
+
+var winter_crowns: Array[Texture2D] = []
+
+func frost_crowns() -> void:
+	for crown in TREES:
+		var img: Image = crown.get_image()
+		if img.is_compressed():
+			img.decompress()
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x,y)
+				if c.a<0.5 or c.g<c.b+0.055 or c.r>c.g*1.23:
+					continue
+				var snow := Color("465471") if c.g<0.36 else Color("839cbd") if c.g<0.53 else Color("c2d9ef") if c.g<0.67 else Color("fcffff")
+				img.set_pixel(x,y,snow)
+		winter_crowns.append(ImageTexture.create_from_image(img))
+
+func _ready() -> void:
+	frost_crowns()
+	var ruin := preload("res://scripts/ruined_lab.gd").new()
+	ruin.name = "RuinedLab"
+	ruin.position = $Foraging.ruin_position
+	add_child(ruin)
+	$Foraging.site_changed.connect(_sync_obstacle)
+	var solids := StaticBody2D.new()
+	var foundation := RectangleShape2D.new()
+	foundation.size = Vector2(110,38)
+	_add_shape(solids,foundation,ruin.position-Vector2(0,20))
+	var bounds := Atlas.BOUNDS
+	add_child(solids)
+	highlands.build(self,solids)
+	var side := Vector2(40,bounds.size.y)
+	var cap := Vector2(bounds.size.x,40)
+	for edge in [Rect2(bounds.position-Vector2(40,0),side),Rect2(bounds.end-Vector2(0,side.y),side),
+			Rect2(bounds.position-Vector2(0,40),cap),Rect2(bounds.end-Vector2(cap.x,0),cap)]:
+		var wall := RectangleShape2D.new()
+		wall.size = edge.size
+		_add_shape(solids, wall, edge.get_center())
+	for y in LAYOUT.size():
+		for x in LAYOUT[y].length():
+			var mark: String = LAYOUT[y][x]
+			if mark == ".":
+				continue
+			var point := Vector2(x * 100 + 50, y * 80 + 40)
+			if mark=="T" and absf(point.y-480)<64:
+				point.y = 415 if point.y<480 else 670
+			var shape := CircleShape2D.new()
+			shape.radius = 20 if mark == "T" else 25
+			var key := "cell_%d_%d" % [x,y]
+			obstacles[key] = _add_shape(solids, shape, point)
+			# Each sprite sorts at its ground contact, independent of its texture height.
+			var sprite := Sprite2D.new()
+			var variant: int = x * 7 + y * 11 + x * y * 2 + 1
+			sprite.texture = TREES[(variant + int(x / 3.0)) % 6] if mark == "T" else STONES[variant % 3]
+			sprite.centered = false
+			sprite.offset = Vector2(-44,-71) if mark == "T" else Vector2(-18,-22)
+			sprite.scale = Vector2(2,2)
+			sprite.position = point
+			scenery[key] = sprite
+			add_child(sprite)
+			$Foraging.sites[key] = {"id":"wood" if mark=="T" else "stone",
+				"pos":point,"hits":0,"wait":0.0,"radius":shape.radius,"fixed":mark=="T"}
+	$Foraging.scatter_resources()
+	expand(solids)
+	$Journal.begin()
+
+func expand(solids: StaticBody2D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 87231
+	for x in range(-3200,4800,200):
+		for y in range(-1440,2400,160):
+			if Rect2(0,0,1600,960).has_point(Vector2(x,y)) or rng.randf()<0.24:
+				continue
+			var p := Vector2(x+rng.randi_range(50,150),y+rng.randi_range(40,120))
+			if Atlas.travel_lane(p) or $Waters.reserved(p,65) or highlands.reserved_for_layout(p) or p.distance_to($Foraging.ruin_position)<200:
+				continue
+			var id: String = ["stone","flint","vine","berries","stick","wood","wood","wood"][rng.randi_range(0,7)]
+			if id=="wood" and p.y>480 and p.y<670:
+				continue
+			var key := "outer_%d_%d" % [x,y]
+			var site := {"pos":p,"id":id,"wait":0.0,"hits":0,"outer":true,"loose":id in ["stick","flint"],"fixed":id=="wood"}
+			$Foraging.sites[key] = site
+			if id not in ["stone","wood"]:
+				continue
+			var tree := id=="wood"
+			var circle := CircleShape2D.new()
+			circle.radius = 20 if tree else 25
+			site.radius = circle.radius
+			obstacles[key] = _add_shape(solids,circle,p)
+			var sprite := Sprite2D.new()
+			var swamp: bool = p.x<$Waters.axis(0,p.y)
+			var crowns: Array = SWAMP if swamp else winter_crowns if Atlas.region(p)==1 else TREES
+			sprite.texture = crowns[rng.randi_range(0,5)] if tree else STONES[rng.randi_range(0,2)]
+			sprite.centered = false
+			sprite.offset = Vector2(-44,-71) if tree else Vector2(-18,-22)
+			sprite.scale = Vector2(2,2)
+			sprite.position = p
+			sprite.modulate = [Color.WHITE,Color.WHITE if tree else Color("c6e6ff"),Color("ffbe9c")][Atlas.region(p)]
+			scenery[key] = sprite
+			add_child(sprite)
+	# Roll loose resources after placing tree and rock colliders.
+	for key in $Foraging.sites:
+		var record: Dictionary = $Foraging.sites[key]
+		if record.get("outer",false) and record.get("loose",false):
+			if not $Foraging.scatter.place($Foraging,key):
+				record.wait = 1.0
+	$Foraging.queue_redraw()
+	$Wilderness.populate()
+
+func _process(_delta: float) -> void:
+	highlands.reveal_player($Player.position)
+
+func _sync_obstacle(key: String) -> void:
+	if obstacles.has(key):
+		obstacles[key].position = $Foraging.sites[key].pos if $Foraging.sites[key].pos != Vector2.INF else Vector2.ZERO
+		obstacles[key].disabled = $Foraging.sites[key].wait > 0
+		scenery[key].position = obstacles[key].position
+		scenery[key].visible = not obstacles[key].disabled
+		$Terrain.queue_redraw()
+
+func _add_shape(body: StaticBody2D, shape: Shape2D, point: Vector2) -> CollisionShape2D:
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	collider.position = point
+	body.add_child(collider)
+	return collider
+
+
+
+const TREES = [
+	preload("res://assets/crown0.png"),
+	preload("res://assets/crown1.png"),
+	preload("res://assets/crown2.png"),
+	preload("res://assets/crown3.png"),
+	preload("res://assets/crown4.png"),
+	preload("res://assets/crown5.png"),
+]
+const SWAMP = [
+	preload("res://assets/swamp0.png"),
+	preload("res://assets/swamp1.png"),
+	preload("res://assets/swamp2.png"),
+	preload("res://assets/swamp3.png"),
+	preload("res://assets/swamp4.png"),
+	preload("res://assets/swamp5.png"),
+]
+const STONES = [
+	preload("res://assets/stone0.png"),
+	preload("res://assets/stone1.png"),
+	preload("res://assets/stone2.png"),
+]

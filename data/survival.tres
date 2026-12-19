@@ -1,0 +1,21 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/survival_settings.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+phase_seconds = 600
+fade_seconds = 20
+health_max = 100
+hunger_max = 100
+idle_percent = 2
+moving_percent = 4
+hunger_interval = 30
+starvation_per_second = 2
+warning_seconds = 5
+light_radius = 170
+reach = 88
+initial_fuel = 720
+wood_seconds = 120
+capacity = 1200
+debug_speed = 20

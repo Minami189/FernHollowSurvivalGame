@@ -1,0 +1,306 @@
+extends Control
+
+const Field = preload("res://scripts/foraging.gd")
+const Pack = preload("res://scripts/pack.gd")
+const Icons = preload("res://scripts/icons.gd")
+const Art = preload("res://scripts/hud_art.gd")
+const INK := Art.INK
+const MINT := Art.SAGE
+const GOLD := Color("ffcb82")
+@onready var field: Field = $"../../Foraging"
+var filters := preload("res://scripts/item_filter.gd").new()
+
+func filter_origin() -> Vector2:
+	return size*0.5-Vector2(261,118)
+
+func excluded(stack: Dictionary) -> bool:
+	return field.opened and not field.crafting_open and not stack.is_empty() and not filters.accepts(stack.id)
+
+var source: Pack
+var index := -1
+var split := false
+var drag_bag: Pack
+var drag_from := -1
+var drag_open := false
+var dragging := false
+var drag_start := Vector2.ZERO
+var drag_point := Vector2.ZERO
+var drag_stack := {}
+
+func cancel_drag() -> void:
+	drag_bag = null
+	drag_from = -1
+	dragging = false
+	drag_stack = {}
+
+func slot_at(bag: Pack, point: Vector2) -> int:
+	if bag==field.chest and not field.storing:
+		return -1
+	for i in bag.slots.size() if field.opened else Pack.BAR:
+		# Include the narrow gutter between adjacent slots.
+		if box(i,bag==field.chest).grow(2).has_point(point):
+			return i
+	return -1
+
+func update_drag(event: InputEvent) -> bool:
+	if drag_bag==null:
+		return false
+	if field.opened!=drag_open or field.crafting_open or get_tree().paused or (drag_bag==field.chest and not field.storing) or not is_same(drag_bag.slots[drag_from],drag_stack):
+		cancel_drag()
+		return false
+	if event is InputEventMouseMotion:
+		drag_point = event.position
+		dragging = dragging or drag_point.distance_to(drag_start)>=4
+		if dragging:
+			source = null
+		return true
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+		if dragging or event.position.distance_to(drag_start)>=4:
+			source = null
+			for bag: Pack in [field.bag,field.chest]:
+				var target := slot_at(bag,event.position)
+				if target>=0 and not excluded(bag.slots[target]):
+					if drag_bag.move(drag_from,bag,target) and bag==field.bag and target<Pack.BAR:
+						field.selected = target
+					break
+		else:
+			click(drag_bag,drag_from,false,false)
+		cancel_drag()
+		return true
+	if event is InputEventMouseButton and event.pressed:
+		cancel_drag()
+	return false
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_PAUSED:
+		cancel_drag()
+		source = null
+
+func _process(_delta: float) -> void:
+	if not field.opened or field.crafting_open:
+		filters.editing = false
+		filters.query = ""
+		filters.tab = 0
+	if field.crafting_open or not field.opened or (source == field.chest and not field.storing):
+		source = null
+	visible = not get_tree().paused
+	queue_redraw()
+
+func box(i: int, storage: bool) -> Rect2:
+	var p := Vector2(size.x/2-216,size.y-65)
+	if storage:
+		p.y = size.y/2+56
+	elif i >= Pack.BAR:
+		p.y = size.y/2-44
+		i -= Pack.BAR
+	return Rect2(p+Vector2(i*54,0),Vector2(50,50))
+
+func shortcut_point(key: String) -> Vector2:
+	match key:
+		"E": return Vector2(127,size.y-40)
+		"V": return Vector2(size.x-119,size.y-40)
+		_: return Vector2(size.x-51,size.y-40)
+
+func shortcut_at(point: Vector2) -> String:
+	for key in ["E","V","C"]:
+		var center := shortcut_point(key)
+		if center.distance_to(point)<=24 or (center+Vector2(19,15)).distance_to(point)<=12:
+			return key
+	return ""
+
+func shortcut(key: String,icon: String,title: String) -> void:
+	var p := shortcut_point(key)
+	var hover := shortcut_at(get_local_mouse_position())==key
+	Art.rim(self,p,23,hover)
+	Art.glyph(self,icon,p)
+	var badge := p+Vector2(19,15)
+	draw_circle(badge,11,INK)
+	draw_circle(badge,9,Art.CREAM)
+	draw_string(ThemeDB.fallback_font,badge+Vector2(-8,5),key,HORIZONTAL_ALIGNMENT_CENTER,16,13,INK)
+	if hover:
+		Art.label(self,p-Vector2(0,37),title)
+
+func _input(event: InputEvent) -> void:
+	if field.opened and not field.crafting_open and filters.input(event,filter_origin()):
+		cancel_drag()
+		source = null
+		get_viewport().set_input_as_handled()
+		return
+	if update_drag(event):
+		get_viewport().set_input_as_handled()
+		return
+	if field.crafting_open:
+		return
+	if not event is InputEventMouseButton or not event.pressed:
+		return
+	if event.button_index != MOUSE_BUTTON_LEFT and event.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	if not field.opened and event.button_index==MOUSE_BUTTON_LEFT:
+		var key := shortcut_at(event.position)
+		if key!="":
+			match key:
+				"V": $"../Guide".show_page(1)
+				"C": field.craft_menu()
+				"E": field._menu("Pack")
+			get_viewport().set_input_as_handled()
+			return
+	for bag: Pack in [field.bag,field.chest]:
+		var i := slot_at(bag,event.position)
+		if i<0:
+			continue
+		get_viewport().set_input_as_handled()
+		if excluded(bag.slots[i]):
+			return
+		if event.button_index==MOUSE_BUTTON_LEFT and not (field.storing and event.shift_pressed) and not bag.slots[i].is_empty():
+			# Wait for release before resolving a click, even with a previous selection.
+			drag_bag = bag
+			drag_from = i
+			drag_open = field.opened
+			drag_start = event.position
+			drag_point = drag_start
+			drag_stack = bag.slots[i]
+		else:
+			click(bag,i,event.button_index==MOUSE_BUTTON_RIGHT,event.shift_pressed)
+		return
+	source = null
+
+func click(bag: Pack, i: int, right: bool, quick: bool) -> void:
+	if not field.opened:
+		field.selected = i
+		if right:
+			field.eat()
+		return
+	if quick and field.storing:
+		var other := field.chest if bag == field.bag else field.bag
+		if other.insert(bag.slots[i]):
+			bag.slots[i] = {}
+		source = null
+	elif source != null:
+		source.move(index,bag,i,split)
+		source = null
+	elif not bag.slots[i].is_empty():
+		source = bag
+		index = i
+		split = right
+
+func caption(y: float, text: String, tint := Color.WHITE) -> void:
+	draw_string(ThemeDB.fallback_font,Vector2(0,y),text,HORIZONTAL_ALIGNMENT_CENTER,int(size.x),14,tint)
+
+func slots(bag: Pack, count: int) -> void:
+	var storage := bag==field.chest
+	for i in count:
+		var rect := box(i,storage)
+		var active := bag==field.bag and field.selected==i
+		var picked := source==bag and index==i
+		if i==0 or i==Pack.BAR:
+			var cells := mini(count-i,Pack.BAR)
+			Art.panel(self,Rect2(rect.position-Vector2(5,3),Vector2(cells*54+6,56)),22,Color("38261deb"))
+		else:
+			draw_line(rect.position+Vector2(-2,10),rect.position+Vector2(-2,40),Color("856044"),1)
+		if active or picked:
+			draw_circle(rect.get_center(),24,Art.CREAM if picked else GOLD)
+			draw_circle(rect.get_center(),22,Color("73492c"))
+		if not storage and i<Pack.BAR:
+			Art.label(self,rect.position+Vector2(9,9),str(i+1),Art.CREAM if active else Color("d6ba91"),11)
+		var stack := bag.slots[i]
+		if stack.is_empty() or (dragging and bag==drag_bag and i==drag_from):
+			continue
+		if excluded(stack):
+			draw_rect(rect.grow(-3),Color("241918ed"))
+			Art.label(self,rect.get_center(),"•",Color("aa9077"))
+			continue
+		draw_set_transform(rect.get_center()+Vector2(1,-2),0,slot_scale(stack.id))
+		Icons.paint(self,stack.id)
+		draw_set_transform(Vector2.ZERO)
+		var cap: int = Pack.CATALOG[stack.id].durability
+		if cap > 0:
+			draw_rect(Rect2(rect.position+Vector2(11,40),Vector2(28,3)),Color("ce4259"))
+			draw_rect(Rect2(rect.position+Vector2(11,40),Vector2(28.0*stack.durability/cap,3)),MINT)
+		else:
+			var item: Resource = Pack.CATALOG[stack.id]
+			if item.stack_limit>1 or item.ammo_capacity>0:
+				var amount: int = stack.ammo if item.ammo_capacity>0 else stack.count
+				Art.label(self,rect.position+Vector2(39,40),str(amount),Art.CREAM,13)
+
+func _draw() -> void:
+	draw_pack()
+	if dragging and not drag_stack.is_empty():
+		for bag: Pack in [field.bag,field.chest]:
+			var i := slot_at(bag,drag_point)
+			if i>=0 and not excluded(bag.slots[i]):
+				draw_circle(box(i,bag==field.chest).get_center(),24,GOLD,false,2)
+		draw_circle(drag_point,21,INK)
+		draw_set_transform(drag_point,0,slot_scale(drag_stack.id))
+		Icons.paint(self,drag_stack.id)
+		draw_set_transform(Vector2.ZERO)
+
+func slot_scale(id: String) -> Vector2:
+	return Vector2.ONE*({"sword":2.0,"thorn":1.25,"ice_sabre":2.0}.get(id,1.0))
+
+func draw_pack() -> void:
+	var mid := size.y/2
+	if field.crafting_open:
+		slots(field.bag,8)
+		return
+	if field.opened:
+		Art.panel(self,Rect2(size.x/2-300,mid-175,600,330))
+		filters.paint(self,filter_origin())
+		caption(mid-141,"FIELD PACK   /   15 SLOTS    •    FIRST 8 SHOWN BELOW",MINT)
+		
+		caption(mid-64,"Drag to move   •   Right-click splits   •   R repairs",GOLD)
+		slots(field.bag,15)
+		if field.storing:
+			caption(mid+42,"CHEST    /    Shift-click to transfer",MINT)
+			slots(field.chest,8)
+		else:
+			caption(mid+45,"Stand near the chest and press F for storage")
+			caption(mid+78,"Click to gather     X  Eat     Q  Drop one     Shift+Q  Drop stack")
+		if source != null and not source.slots[index].is_empty():
+			var stack := source.slots[index]
+			caption(mid+137,Pack.CATALOG[stack.id].title + ("  /  Move half" if split else "  /  Move stack"),GOLD)
+		return
+	slots(field.bag,8)
+	shortcut("V","map","Map")
+	shortcut("C","tools","Craft")
+	shortcut("E","pack","Pack")
+	var held := field.bag.slots[field.selected]
+	if not held.is_empty():
+		var point := Vector2(48,size.y-43)
+		Art.rim(self,point,30)
+		draw_set_transform(point,0,Vector2.ONE*1.5)
+		Icons.paint(self,held.id)
+		draw_set_transform(Vector2.ZERO)
+		if point.distance_to(get_local_mouse_position())<=30:
+			Art.label(self,Vector2(100,size.y-86),Pack.CATALOG[held.id].title)
+	var hint := ""
+	var site := field.nearby(field.sites)
+	var drop := field.nearby(field.drops)
+	if field.notice_left > 0:
+		hint = field.notice
+	elif held.get("id","") in Pack.ROAST:
+		hint = "Click or X   Eat raw   /   F   Cook at lit fire"
+	elif held.get("id","") in Pack.HEAL:
+		hint = "Click or X   Use   +%d HP"%Pack.HEAL[held.id]
+	elif not held.is_empty() and Pack.CATALOG[held.id].nutrition>0:
+		hint = "Click or X   Eat"
+	elif drop != "":
+		var stack: Dictionary = field.drops[drop].item
+		hint = "Click  Pick up %s ×%d" % [Pack.CATALOG[stack.id].title,stack.count]
+	elif site != "":
+		var entry: Dictionary = field.sites[site]
+		var item: Resource = Pack.CATALOG[entry.id]
+		if entry.get("loose",false):
+			hint = "Click  Loose " + item.title
+		else:
+			var labels := {"wood":"Chop tree","stone":"Mine rock","berries":"Pick berries","vine":"Pull vines"}
+			hint = "Click  %s   %d/%d" % [labels[item.id],entry.hits,item.strikes]
+	elif not held.is_empty():
+		if held.id.begins_with("ally_"):
+			hint = "Click to summon"
+		elif held.id=="pumpkin_armor":
+			hint = "X   Equip armor"
+	if held.is_empty() and field.armor>0 and hint.is_empty():
+		hint = "X   Remove armor"
+	if not hint.is_empty():
+		var width := ThemeDB.fallback_font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+		Art.label(self,Vector2(maxf(120,width*0.5+24),size.y-107),hint)

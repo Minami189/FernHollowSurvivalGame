@@ -1,0 +1,320 @@
+# Exploration and equipment
+
+V now opens a fogged atlas with a percentage explored. Each journey records visited cells, including its dawn checkpoint. Version 4 reads earlier saves, reveals the saved position and restores 45 uses to legacy normal swords and Thorn Blades in inventory, chests and loose drops.
+
+Hold left-click on any occupied slot, then release over another visible slot. The hotbar, backpack and chest all support dragging both ways. Shift-click transfers to the other container and right-click selects half. Dragging outside cancels.
+
+Manual checks
+- Try a chest swap after selecting another item, then cancel a drag outside the pack.
+- Follow a winding path and reopen V. Save and resume to verify the route and hidden landmarks.
+- Check the warning whispers, then the claw and growl together on darkness damage. Repeat with a Lantern Imp nearby to verify shelter.
+- Hit a nearby enemy as it turns home, then stop attacking and let the chase expire.
+
+# Deconstructor and combat controls
+
+The deconstructor uses the same searchable recipe list as the workbench. Each ingredient circle shows available and required quantities, including a nearby chest. Gray icons mean the ingredient is short. Select Mix or press Enter. The hovering F marker tracks the same nearest target as interaction. Left-click with food or medicine selected uses one dose. X still works.
+
+For local testing, double-click Fern Hollow - Test Tools.cmd in the workspace above outputs. F6 opens the field guide after entering a journey. Use arrows to browse, Enter to spawn, I for a drop or item, R for ingredients and A for an ally kit. This launcher uses the installed Godot editor and local saves. Keep it outside the Windows package.
+
+Manual checks
+- Stand between the bench and deconstructor. Move closer to each and press F.
+- Try one, two and three ingredients, including a shortage and a chest supplying the balance.
+- Try food at full hunger, a patch when hurt, and dragging a sword on the hotbar.
+- Check one and two targets with the normal sword and confirm normal walking speed returns after the swing.
+- Find a wild Rosebalm in the starting basin. Save after harvesting and check it stays gone on reload.
+
+# Windows playtest
+
+Use the Windows Playtest release preset. Ship the executable and PCK together with the controls and notices. The release excludes tests, tools, documentation and previews. Run tools/notices.gd with an absolute output filename after `--` to generate engine notices and append the audio credits.
+
+Development shortcuts are off by default. To enable them locally, launch the Godot editor binary from the project folder with `--path . -- --dev-tools`. Exported games ignore this option. The ordinary map, save slots and journey controls remain available. Tests/playtest.gd checks the default controls, boss recovery and compatibility with saves from before this change.
+
+# Rimefang encounter
+
+[Expanded ice arena](../previews/IceArena.png). The rock ring, pursuit limits, ability boundaries and music range have grown by 30% in radius. Both entrances remain open. The starting layout still uses the previous sampling mask to keep resource keys compatible with existing saves. Tests/ice_probe.gd checks site identity, clearance, engagement and the 15-frame Ravage intervals at 60 Hz. Snowballs move at twice their previous speed. Tests/guardians.gd checks the 20% attack speed increase and two-second recovery, including queued claw follow-ups and overlapping casts.
+
+# Journey menu and field music
+
+F5 opens the [journey controls](../previews/PauseJourney.png). M saves and returns to [slot selection](../previews/ClearJourney.png). Select Clear, then Erase permanently to remove a slot and its backups. Esc cancels. F5 from the defeat screen returns to the slots with the dawn checkpoint. A new journey begins with the wake-up animation. Press Space to skip, release it before dashing.
+
+[Repeat pickups](../previews/SmallPickup.png) show an icon and count. [Discoveries](../previews/SwordSweep.png) retain their banner. The blade keeps its equipped size and the shorter slash retains its damage and reach. Four outer dens join the opening region. Existing worlds add missing outskirts on load while retaining destroyed den records.
+
+The Score node handles exploration, combat, darkness and boss priorities. A single music player fades fully out before it switches loops. Tests/journey_menu.gd uses a temporary folder for destructive slot checks and verifies wake-up, track selection, handoff and wave audio.
+
+# Wilderness and combat update
+
+See the [encounter and equipment guide](ATLAS.md#survival-and-equipment), [in-game lineup](../previews/Frontier.png) and [filtered workbench](../previews/RecipeSearch.png). These notes supersede the earlier recipes, encounter and hunger rules below.
+
+F interacts or collects a nearby drop or resource. C uses a workbench in reach. Click Search or press / in the pack, chest or crafting screen. Enter ends text entry. The Ready tab checks the actual materials available, including nearby storage. Discovering each ingredient once is enough to retain the recipe. F6 in debug builds lets you spawn creatures or grant new equipment.
+
+Save version 3 migrates earlier snapshots in memory. Boss health keeps its previous fraction. Existing dens start their three-day clock on the day of migration. The smoke script includes tests/frontier.gd.
+
+## Manual checks
+
+- Try a final axe swing, then cook one piece of meat at a lit fire. Check the new sounds, hunger and health changes.
+- Search a chest with a full pack. Dots reserve the positions of filtered stacks. Clear search before moving those items.
+- Approach a den, kill one defender, leave and watch survivors return. Revisit before and after dawn. Shoot a leech nest from shore.
+- Watch a companion keep its target, then move far enough to recall it. Dodge the final part of a hex and stay near the plant.
+- Leave light for five seconds, then return. Watch for eyes, whispers, one 50 HP hit and a reset.
+
+# Controls and party movement
+
+[HUD preview](../previews/FieldHUD.png). F interacts, E opens inventory and C opens hand crafting. Both dials show points out of 100. Enemy walking speed has an 85% floor. Companions roam and reposition in combat. Save records include the remaining shared Hart cooldown and companion movement goals. See [field notes](ATLAS.md) for details.
+
+# Orchard Hart and healing
+
+The [grass shield and healing preview](../previews/GrassGuard.png) shows a staged combat encounter. Survival routes incoming damage through the deployed Hart check. Saves retain the remaining immunity time, capped at two seconds when loading the former berry transformation. Removing the Hart prevents future triggers. The current shield lasts to expiry.
+
+# Companion artwork and abilities
+
+See [the field notes](ATLAS.md#companion-field-notes) for the revised eleven hybrids and both fire plants. The [lineup](../previews/Companions.png) and [staged in-game view](../previews/HybridPreview.png) come from the Godot renderer. The party limit and recipes are unchanged. Save version 2 migrates existing version 1 snapshots in memory on load. Tests/hybrids.gd covers skills, effects, migration and all eleven textures. Tests/lineup.gd renders the roster.
+
+# Stages 8 and 9 · Journeys and companions
+
+[Stage report, controls and remaining playtests](STAGE_8_9.md). F5 opens saves and daily restart. R after death restores dawn. J cycles party orders. The next stage is equipment and organism progression.
+
+# Stage 7 · Night wave survival
+
+See [Stage 7](STAGE_7.md) for encounter rules, extension points and test controls. The player is the primary wave target. Blocking defenses are secondary targets. Stage 8 now persists both directors.
+
+## Forest atlas expansion history
+
+See [the atlas and field lab guide](ATLAS.md) for current controls, combinations and manual tests. Equipping a plant or kit activates placement. The 20× area expansion, regional bosses and deployable hybrids follow the player’s request ahead of the wave stage. These additions cover parts of the later ally and exploration roadmap. No night waves or disk saves were added.
+
+## Stage 6 — Mutated plants and base construction
+
+Use the [Stage 6 report](STAGE_6.md) for controls, validation and outstanding playtests. The camp chest now starts without organism samples. Acquire intact plants from combat first. Stage 7 was subsequently requested.
+
+## Stage 5 history
+
+Stages 0 through 5 implemented. Eleven recipes, two fixed stations, discovery, nearby chest costs and selected caster refills are active. All seven Stage 5 criteria passed within the current in-memory save scope. Godot 4.8 windowed at a 100 FPS cap passed 30 crafting, 26 combat, 41 inventory, 11 movement and 22 survival checks. Both game and editor smoke passed on the final run. Reviewed camp and recipe screen captures. Run Godot console with --path . --script res://tests/crafting.gd to repeat crafting tests.
+
+Manual checks
+- [ ] Press K with no supplies, then with a single vine. Check the empty list and the short Braided Cord recipe. Collect flint and a stick and check C at the workbench for tools.
+- [ ] Select 5, spend charges outside the menu, move away, press K and refill. Check only the selected caster changes.
+- [ ] Process a collected briar husk, braid cord from vines and craft a caster. Check a full pack and out-of-range stations reject crafts without consuming anything.
+- [ ] Test the wooden bench north of spawn with two berries and one cord. X consumes the resulting ration from the selected hotbar slot.
+
+Finite plant samples, passable preplaced stations and in-memory discoveries are intentional test limits. Replace samples when plant acquisition arrives. Building and station damage await their roadmap stages. Revisit the fixed-size recipe list before adding more recipes.
+
+## Historical Stage 4
+
+Stages 0 through 4 implemented. Stage 5 subsequently authorized. All nine core combat criteria passed automated checks. Godot 4.8 windowed at a 100 FPS cap passed 26 combat, 41 inventory, 11 movement and 22 survival checks. Game smoke passed. Strict editor smoke still failed on socket binding. Reviewed attack warning frame. Repeat via --path . --script res://tests/combat.gd with the console executable.
+
+Manual playtest pending
+
+- [ ] Head east. Select 5 and hold left mouse while moving. Confirm charges fall and trees stop spores.
+- [ ] Use 6 near a briar. Dodge the red mark before impact. Check readability in darkness.
+- [ ] Click the husk to pick it up. Test empty caster transfers.
+- [ ] Assess dense forest pursuit and overlapping attacks. Three placed creatures only. No respawn, refill or save files yet.
+
+## Historical Stage 3
+
+Stages 0 through 3 implemented. Stage 4 subsequently authorized. The fire now fades smoothly and uses real inventory wood. The pack, hotbar, storage and world resources are active. All seven Stage 3 criteria passed automated checks. Godot 4.8 ran 30 inventory and 22 survival checks windowed plus 11 movement checks headless at a 30 FPS cap. Game smoke passed. Editor smoke still fails on socket binding. Reviewed night and chest frames.
+
+Run Godot console with --path . --script res://tests/inventory.gd from the project folder. Use default tuning. Inventory snapshots are in memory. Save files, tool crafting, upgrades and storage destruction are deferred. Lost starter tools cannot yet be replaced after despawn. New input shortcuts are hardcoded in foraging.gd pending configurable controls. Validate smaller windows and prolonged play by hand.
+
+- [ ] Walk southwest to a tree trunk. Select axe with 1, click three times, then click the drop to collect the wood. Check wood and tool wear.
+- [ ] Select pickaxe with 2 near a boulder. Left-click to gather. Try hand gathering flint, vines and berries.
+- [ ] Use 1 through 8 or wheel to select. Q drops one, Shift+Q drops all, click to retrieve. X eats. R repairs the selected tool while alive.
+- [ ] Open I or Tab. Click source then destination. Right-click source to move half. Escape closes. Confirm time still runs.
+- [ ] C by chest northeast of fire. Shift-click to transfer. Leave range to close. Verify the first eight pack slots appear only in the hotbar.
+- [ ] At night compare the gradual light fade with the safety message. Confirm danger closes the pack.
+
+## Historical Stage 2
+
+Stages 0 through 2 implemented. Stage 3 was subsequently authorized. The clock, fire, hunger, health, grace period, HUD, pause and debug time controls are active. Replace temporary wood in Stage 3. Full save and rollback remain deferred. Before balancing, assess day fuel drain, warning clarity and first-night difficulty by hand.
+
+Godot 4.8 ran tests/survival.gd windowed (22 checks) and tests/movement.gd headless at 30 FPS cap (11 checks). Game smoke passed. Strict editor smoke still reports socket binding errors. Tested phase boundaries by advancing simulated time. Full real-time cycle and mobile layouts remain untested.
+
+Run the console executable with --path . --script res://tests/survival.gd from the project folder. Use default tuning for these regression tests.
+
+- [ ] F5 then E near the fire. Confirm one less wood and up to two minutes added.
+- [ ] P to pause and resume. F3 reveals controls. T toggles acceleration. B and N reset day or night in debug builds.
+- [ ] At normal speed press N, leave the ring and return within three seconds. Repeat and stay outside until death. R starts fresh.
+- [ ] Compare hunger drain while moving and stationary. Check transition colors, fire expiry, and relighting.
+
+## Historical Stage 1 complete — Fern Hollow
+
+Stages 0 and 1 complete. Stage 2 was subsequently authorized.
+
+The forest replaces the title screen. All seven Stage 1 criteria passed automated checks on Godot 4.8. Both smoke modes passed. Ran tests/movement.gd with 11 passes per run at 30 FPS cap headless and 120 FPS cap windowed (vsync disabled). Reviewed the rendered frame. Caps are test settings, not performance measurements. Repeat with the console executable and --path . --script res://tests/movement.gd --max-fps 30 --headless or replace the last two arguments with 120 --disable-vsync. Graphical tests save forest.png in the project .godot cache.
+
+Manual playtest pending
+- [ ] F5, move with WASD, compare diagonal and straight speed, release to stop.
+- [ ] Circle the mouse while moving and at camera limits. Check the white chevron.
+- [ ] Tap Space moving and idle. Check amber recovery and mint ready ring.
+- [ ] Try sliding and dashing against trunks, rocks and edges. Check F3 visibility.
+- [ ] Evaluate speed, dash feel, edge visibility and resizing. Placeholder art and fixed camera limits need review before expanding terrain. Mobile adapter and persistence remain deferred.
+
+# Stage 0 — foundation
+
+Stage 0 complete on Godot 4.8 stable. The launch scene and required documents are present. No gameplay or external dependencies. Stage 1 was subsequently authorized.
+
+## Earlier validation on 4.5.1
+
+Empty workspace except work and outputs. Git 2.54 could not inspect the parent due to access restrictions. PowerShell and Node 24 available. Verified portable Godot 4.5.1 against the release SHA-512 digest. Counted 17 roadmap stages.
+
+Headless editor opened main.tscn and exited 0 with Windows get_system_dir errors. Strict smoke check remains red for these errors. Initial game launch failed writing user://logs. With process-local APPDATA pointing at work and an explicit writable log, the headless game loaded main.tscn for three iterations and exited 0 without errors. No graphical check or user data persistence test. Recheck normal profile paths before relying on saves.
+
+## Godot 4.8 validation
+
+The supplied Downloads installation reported 4.8.stable.official.6b1d9928d. The first editor run loaded the main scene with Windows folder lookup errors. Subsequent strict headless game and editor checks passed using process-local APPDATA and LOCALAPPDATA under work and a project cache log. Windowed game startup ran five iterations on GTX 1660 OpenGL Compatibility and exited 0. Visual appearance, resizing and normal profile paths remain manual checks. Fresh sandbox profiles may repeat the first-run errors.
+
+## Repeat checks
+
+From the project folder run tests/smoke.ps1 with the full Godot 4.8 console executable path as its argument in PowerShell. Expect both game and editor to pass on an unrestricted desktop. The test fails on engine errors.
+
+- [ ] Import project.godot in Godot 4.8 stable and inspect the Output panel.
+- [ ] Press F5. Historical title check superseded by the Stage 1 forest checklist.
+- [ ] Resize the window, check centering, then stop with F8 and inspect errors.
+- [ ] Add stage-specific regression checks before each subsequent approval.
+
+
+## Stage 1 art revision
+
+Replaced placeholder scenery and avatar, added a segmented cooldown display and hid debug text until F3. Reviewed the windowed frame and reran all 11 movement checks at both caps successfully. Game smoke passed. Strict editor smoke flagged socket binding errors with other Godot processes active. Recheck on an isolated editor launch. Verify edge visibility and scarf motion in manual play.
+
+## Morning art revision
+
+Leaf-green ground, neutral paving and golden shafts of light that fade over the first 45% of daylight. No changes to survival timing or safe coverage. Reviewed day and night renders and reran all 22 survival checks successfully.
+
+## Stage 3 visual revision
+
+Simplified the meadow, dirt path, trees, rocks, scout and chest. World items and inventory use the same cached sprites with per-material colored outlines. Moved several gathering sites clear of trees and removed dark drop tiles. Reviewed morning, night and storage frames. Godot 4.8 passed 30 inventory, 22 survival and 11 movement checks after the revision.
+
+## Stage 3 gathering revision
+
+All forest trees and boulders now supply wood and stone. Approach the trunk or rock, click three times with the correct tool, then click the drop to collect. Check for passable stumps and rubble. Bushes, vine tangles and flint outcrops also leave pickups. Single loose repair supplies remain collectible by hand. Godot 4.8 windowed rerun passed 41 inventory, 11 movement and 22 survival checks. Reviewed tree harvest and ground loot visually.
+
+## Stage 5 action feedback
+
+Seven original synthesized WAV effects cover wood, stone, flint, vines, berries, deconstruction and workbench crafting. Godot 4.8 windowed at a 100 FPS cap passed 36 effects tests including master audio capture and all 130 existing checks. The first test quit mid-saw with active playback. Effects now stop on scene removal and the test verifies completion. Final run had no engine warnings or errors. Repeat using --path . --script res://tests/effects.gd with audio enabled.
+
+- [ ] Listen for pitch variation when repeatedly gathering. Check material colors and local shake.
+- [ ] Process a plant and verify bubbles beside the result. Press a trail ration at the bench and listen for sawing.
+- [ ] Adjust Effects volume_db in main.tscn after listening on target hardware.
+
+## Interaction and foliage revision
+
+C toggles the closest reachable building using the same target as the HUD. Walking away closes its menu. Bench and deconstructor views filter recipes and K shows hand crafting. Chest access uses the existing interaction radius independently of crafting supply reach. Vine and berry hits now use layered leaf rustles. Nine new crafting checks cover proximity, switching, filtering and closing. The inventory test allows simultaneous impact sounds to finish before shutdown.
+
+## Forest ambience and click gathering
+
+Left-click each strike and loose pickup within reach. Only intermittent daytime bird calls remain in the ambience. Non-tree nodes move on new runs and regrowth. Tree positions and dropped items stay authored or player-directed. The 175 existing checks and 12 forest checks passed, including 50 layouts, restored RNG state and attack suppression. Run tests/forest.gd with the Godot console using --path . --script res://tests/forest.gd. Test scenes now drain playing audio before quitting.
+
+- [ ] Compare bird level against gathering in daylight, then press N to verify ambient silence.
+- [ ] Click a canopy and trunk near the player, collect the result and try a distant target.
+
+## Soundscape and idle behavior
+
+Quieter daytime bird mix, dirt and grass steps, spore and thorn sounds, positional briar calls, idle breathing, blinking and short wandering trips. Combat snapshots include home, waypoint, idle time, return mode and random state. Fixed terrain hit type checking and immediate pursuit loss. Windowed Godot checks passed across eight scripts including tests/soundscape.gd. Review the mix by walking off the path and watching the creatures east of camp. Footstep classification approximates the painted path edge.
+
+## Depth and resource timing
+
+Trees and boulders now sort against the player and briars. Timers count elapsed simulation cycles from harvest. Godot 4.8 passed 211 checks across nine suites, including tests/depth.gd comparing rendered overlap and one-cycle returns. The tree timer assertion now runs immediately after harvest before a screenshot advances time. Inventory checks verify three-cycle timers, safe regrowth and collision. Manual check: walk around a canopy from north to south and verify front/back transitions.
+
+### Recorded forest audio
+Grass cycles through six recorded steps. Stone and flint use rock breakage. Daytime ambience blends a 48-second field recording with quiet bird calls. See AUDIO_CREDITS.md. All 203 checks passed across soundscape, forest, effects, crafting, combat, inventory, movement and survival.
+
+## River progression playtest
+
+The Level Design Book chapters on [gates](https://book.leveldesignbook.com/process/layout/typology/gates) and [wayfinding](https://book.leveldesignbook.com/process/blockout/wayfinding) informed the repair requirements, recognizable landmarks and one-way return routes. See [the atlas](ATLAS.md). The winding banks and partial reveals also draw on [Radiator’s open-world design analysis](https://www.blog.radiator.debacle.us/2017/10/open-world-level-design-spatial.html).
+
+Tests/progression.gd measures reachability from camp, not just room-to-room distance. Tested seeds 407, 1, 20, 137, 560, 1197, 2391, 3728 and 6145. The graphical seed 407 pass additionally checks dashes, alternate latch access and boss access before opening return routes. Boss kills and materials are simulated. Follow up with human playtests to measure discovery time, crafting fatigue and encounter difficulty.
+
+## Empty start and Mirewood
+
+Fresh runs open with a skippable wake-up animation. No starting items or bird loop. Collect sticks and loose flint and harvest vines by hand for the first tools. The axe doubles as a melee weapon. Equipped items appear in hand. The first pickup shows newly available recipes and plays a discovery chime. The starter basin has at most one den. The west bank is now swamp terrain with cypress and willow variants.
+
+Run tests/beginning.gd with a graphical Godot build for the opening, crafting, den limit, sound triggers, axe damage and rendered previews. Tests that need equipment use tests/fixture.gd.
+
+## Stage 7 crafting and lab revision
+
+Current recipes and controls are in [the atlas](ATLAS.md). Recipe.matches checks which material types are in reach. Crafting.transact validates exact quantities and available space. Foraging keeps the one-time unlocks and field lab recovery flag in its snapshot. The old per-recipe discovery field has been removed. The workbench remains in camp. A Deconstructor Core is unique to the field lab and is recoverable after salvage.
+
+- [ ] Start empty. Gather sticks, vines and flint. Verify the first complete set triggers a notification and that K excludes the axe and pickaxe.
+- [ ] Move a required ingredient to the chest. Verify the workbench can use it in range and the hand menu updates outside storage reach.
+- [ ] Walk northeast of camp to the flask sign. Press C twice and confirm a single Deconstructor Core. Return to camp, craft with 4 stone, 2 sticks and 2 flint, place the kit and process an intact plant.
+- [ ] Salvage the machine and collect its core. A dropped core or machine kit should persist beyond the normal drop lifetime.
+
+Run tests/beginning.gd and tests/crafting.gd with a graphical build for the opening, station selection, filtered lists and construction checks.
+
+## Stage 7 plant sketch revision
+
+The field sprites, held plants and icons use scripts/botanical_art.gd. See docs/ATLAS.md for the revised effects and previews/Roster.png for the designs. Boss silhouettes draw on the broad antlers of moose, luna moth wings and alligator snapping turtle shells. The player sketch supplied the plant designs and behavior changes.
+
+Use F6 to compare hostile and placed specimens. Check a wild Loomfern slow, a Honeyhazel cast and recovery, a Stormbell strike at night and Burr Crown contact before and after the central plant dies. tests/atlas.gd covers the timing and trait changes.
+
+## Stage 7 plant motion and sound
+
+All eleven species sway or breathe in place. Windups gather colored particles and play a rising cue. Wild ranged attacks lock the target position for 0.62 seconds. Burr Crown checks contact during a 0.14-second windup. Placed attackers check range and line of sight again on release. Cooldowns account for the windup to preserve repeat attack timing.
+
+Use F6 to compare wild and placed plants. Dodge a Stormbell circle, let Honeyhazel hit and watch for leaves, then step away from a Burr Crown before contact resolves. The staged video is previews/PlantAttacks.mp4. The effects test captures the master audio bus and checks particle cleanup. Allow at least 2500 frames when running it at 100 FPS.
+
+## Stage 7 field interface
+
+The heart and food rings show the fraction remaining. Hover for exact amounts. The time pointer travels clockwise from the left edge through daylight on top and night below. Hover for time until dusk or dawn. Fire fuel is shown above the hearth and turns red at one log of remaining fuel. The round map, hammer and pack buttons support clicks and V, K and I. The large item icon follows the selected hotbar slot.
+
+Run tests/hud.gd with graphical Godot. Check the map, crafting and inventory buttons, inspect dials while crafting, and compare the fire at full, low and zero fuel. See previews/FieldHUD.png and previews/NightHUD.png.
+
+## Stage 7 exploration and combat revisions
+
+Fresh runs require a hand-crafted workbench. Follow the flask signs north to the damaged lab. Trails branch around lakes and rejoin near the main objectives. The [Level Design Book on flow](https://book.leveldesignbook.com/process/layout/flow) informed the reconnecting paths. Its [cover chapter](https://book.leveldesignbook.com/process/combat/cover) informed the paired exits and open fighting floors. Crags block movement, projectiles and enemy navigation. Bosses return to their clearings. Remote wildlife detection grows gradually. A released attack spends its cooldown even if the target dodges.
+
+- [ ] Gather the workbench materials and place it from the hotbar. Use both northern routes on the trip to recover the core and return.
+- [ ] Visit all three clearings and draw the guardian toward each exit. Check visibility behind rocks, wild pursuit and safe return paths.
+- [ ] Dodge wild Honeyhazel and move a target out of range of a placed Spittermelon before release. Check that only the canceled charge retries immediately.
+- [ ] In tests/progression.gd vary MAP_SEED to check the gates, groves, bosses and access to the lab. Tests/terrain.gd sweeps each marked segment with a player collider.
+
+
+## Biome and treasure pass
+
+Added snow-covered crowns and ridges, fractured ice, ember pits and a shared trail mask. Three optional rock enclosures hold escalating guard groups and one-time rewards. Tests in tests/progression.gd cover bridge gating, treasure reachability, full packs and snapshot restoration. All 92 checks passed across each of nine map seeds. See [Atlas](ATLAS.md) for locations and rewards.
+
+Rosebalm petals, Spittermelon seeds and the pumpkin stomp have separate animations. The garden test distinguishes canceled charges from released attacks that miss. Compare previews/Bloom.png, Fork.png, Frost.png, Watch.png and Ravine.png.
+
+
+## Shallows and guardians
+
+Fixed the split-color pond beside the western fork and added a bake check against new ponds spanning a palette boundary. Snow coverage now preserves tufts and patches of underlying grass. The Swamp Puppy arena uses passable shallows matched to the movement and avatar masks.
+
+Added three original boss sprites and twelve attacks from the reference sheet. tests/guardians.gd checks movement, telegraphs, damage, timing, tracking, interruption and move state. See previews/Pond.png, Snow.png, Puppy.png, Gurgle.png, Screech.png and Meteor.png.
+
+- [ ] Compare the difficulty of a melee-only run and a ranged run against each guardian.
+- [ ] Check warning readability during a night wave.
+
+
+## Guardian projectiles
+
+Added expanding Smack bubbles, directional snow on every claw and Ravage swipe, and sand volleys timed to Cinder Maw's dives and returns. Reviewed previews/Smack.png, Ravage.png and Breach.png. All 96 guardian assertions passed, along with combat, atlas, encounters, progression and game/editor smoke checks.
+
+- [ ] Compare melee and ranged survivability when sand rings overlap.
+
+
+## Guardian size and attack speed
+
+Enlarged boss bodies and colliders by 50%, sped up attacks by 25% and increased Rimefang pursuit speed by 30%. Gurgle now has a widening cone and the swamp shallows obscure Swamp Puppy's legs. Reviewed GurgleWide.png, PuppyWet.png, RimeLarge.png and MawLarge.png in previews. All 156 guardian checks passed. Combat, atlas, progression and game/editor smoke passed.
+
+
+## Guard patrols, hotbar dragging and boss variation
+
+Added two guards to each treasure enclosure and a three-enemy patrol at the ruined lab. The starter basin now favors Light Plants. All nine tested seeds passed 97 progression checks each. Reviewed previews/LabPatrol.png and previews/MireGuards.png.
+
+Drag between hotbar slots with the left mouse button. The inventory suite checks moves, swaps, merges, cancellation and dragging with the pack open. See previews/HotbarDrag.png.
+
+Weighted boss choices replace the fixed rotations. The guardian suite samples 10,000 choices per boss and checks each normal move's rapid repeat, cooldown and chain limit. [Atlas](ATLAS.md) lists the weights.
+
+
+## Guardian half-health phase
+
+Added the [half-health phase](ATLAS.md#half-health-phase), enlarged Rimefang's attacks and expanded Meteor. The growl can be regenerated with node tools/growl.cjs. Reviewed previews/MarshRage.png, TripleBite.png, IceRage.png, FireRift.png and FireRage.png. All 236 guardian checks passed along with combat, atlas, progression, encounters, soundscape, effects and game/editor smoke.
+
+- [ ] Compare melee survival against overlapping triple attacks and ranged survival against paired ice casts.
+
+
+## Guardian cooldowns and balance
+
+Each guardian tracks ability cooldowns in gameplay seconds across both phases and combat snapshots. Swamp Puppy's double chance is now 10%. Rimefang's slash reach and attack speed were reduced by 20% from the previous balance pass, with pursuit unchanged. Cinder Maw's Devour deals 110 damage within 102 units. Rift reaches 89.1 units. See [Atlas](ATLAS.md) for all cooldowns. The 283 guardian checks passed.
+
+- [ ] Check the difficulty of dodging Devour after a Rift slow with dash on cooldown.

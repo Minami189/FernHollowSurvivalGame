@@ -1,0 +1,70 @@
+# Current field tuning
+
+The normal sword and Thorn Blade each last 45 swings, 25% more than the axe. Each attack costs one use regardless of how many targets it hits. Ice sabre durability is unchanged. Direct player hits within the enemy's pursuit range restart its four-second chase, including during a return home. Den limits still apply. The Lantern Imp lights a 144-unit radius without attacking or providing healing.
+
+The normal sword has a 1.25 s interval. Thorn blade and ice sabre retain 0.75 s. All three deal 60% damage to each creature when a swing connects with multiple creatures. Walking speed drops to 70% during the active swing or shot (up to 0.24 s). Dash and recoil are independent. Map generation checks for a wild Rosebalm in the starting basin, placing one if missing. Older saves run that check once on migration.
+
+Boss damage is 1.5 times the base values in Guardian and Atlas, including projectiles, overlapping attacks and hits on defenses. After 10 seconds without pursuit, attacks or incoming hits, bosses recover 2% of maximum HP each second, including offscreen. Swamp Puppy recovers 13.2 HP/s, Rimefang 15.6 and Cinder Maw 25.2. Saving preserves the delay. Older saves begin with a fresh delay.
+
+Hunger drains by 2 per 30 seconds at rest or 4 while moving. No automatic player regeneration. Five consecutive seconds of darkness deal 50 damage, repeating every five seconds until sheltered. The warning resets in light. Healing companions still work.
+
+The wildlife caps are 12 chickens and 7 boars. Missing chickens return at dawn and dusk, boars at dawn. New animals appear away from the player. Dens wake at 285 units. Residents turn around beyond 460 units from home or when the player leaves the 510-unit area. A continuous four-second chase ends pursuit. Wave attackers pause and resume the raid. Attached leeches remain until killed. Bosses retain arena behavior.
+
+Swamp Puppy has 660 HP, Rimefang 780 and Cinder Maw 1260. Rimefang’s cast and attack animations run 20% faster than the previous tuning, with the claw and screech multipliers retained. Furball still rolls at 217.6 units per second. Snowballs travel at 248 units per second. Ravage strikes three times at 0.25-second intervals. The circular tail sweep has a 0.60-second windup. A two-second pause follows the last active move, including parallel casts, before any new cast or queued claw. Per-ability cooldowns still run in real seconds. The hit flash lasts half a second. Attack reach and recipes are in [the field guide](ATLAS.md#survival-and-equipment).
+
+# Historical stage tuning
+
+# Balance targets
+
+Stage 1 uses data/motion.tres. Edit this resource in the Inspector. Introduce typed tuning Resources with each owning system. Keep development overrides separate.
+
+| Stage | Target | Purpose |
+|---|---|---|
+| 1 | 170 px/s walk, 600 px/s dash for 0.15 s, 1.2 s between starts | 90 px unobstructed burst |
+| 2 | 600 seconds day + 600 night | Fixed preparation and defense windows |
+| 2 | Tentative 1% idle or 2% moving per 30 seconds | Food pressure |
+| 2 | 3 s darkness grace, starvation 2 HP/s, regen 1 HP/s above 70% hunger | Fair recovery opportunities |
+| 3 | 15 slots including 8 hotbar | Carrying and access limits |
+| 7 | TBD capped day and boss scaling | Escalation independent of structure count |
+| 9 | Tentative 2 / 4 / 6 / 8 allies | Progression and AI budget |
+| 10 | Initially 3 upgrade levels and 1 active weapon mutation | Separate power from behavior |
+
+Stage 2 uses data/survival.tres. Both phases share phase_seconds. Fade lasts 20 seconds on each side of a boundary. Health and hunger start at 100. The fire burns continuously for 720 seconds initially, up to 1200 seconds. Each of six temporary logs adds up to 120 seconds within 88 px. Safe radius is 170 px. Test acceleration defaults to 20x. Values are provisional. Keep percentages between 0 and 100.
+
+## Stage 3 defaults
+
+Item resources in data set maximum stacks, strikes, yields, regrowth in game days, nutrition and tool wear capacity. Each tool starts with 36 uses. Axe repair costs one wood and one flint. Pickaxe repair costs one stone and one vine. Berries restore 18 hunger. The player starts with two berries, both tools and six wood. The chest holds eight stacks. Foraging exports 74 px reach, 0.32 s strike interval and 180 simulated seconds before drop expiry.
+
+## Stage 4 defaults
+
+data/caster.tres gives 30 charges, 16 damage every 0.32 s and 360 px range. data/thorn.tres gives 12 damage every 0.48 s across 110 degrees and 64 px. data/briar.tres sets 48 HP, 76 px/s, 180 px detection, 420 px pursuit limit and 145 px alert radius. A 0.78 s warning precedes 16 damage within 32 px of the marked point. Recovery lasts 1.15 s.
+
+## Stage 5 provisional defaults
+
+data/recipe_*.tres holds all eleven recipes. Station reach is 88 px and chest supply reach 145 px. Three Spittermelons, one Hardened Pumpkin and one Light Plant start in the chest. One plant yields three matching matter. One husk yields two cores. A caster costs four Spittermelon matter, one core and one cord. A refill uses one matter for up to 15 charges. A blade costs two pumpkin matter and one core. Rations restore 45 hunger.
+
+Foraging building_clearance defaults to 200 world pixels from the centers of campfire, chest, workbench and deconstructor. Fixed trees are exempt. Non-tree sites use a 76 px minimum separation. layout_seed zero randomizes a run. Ambience exposes a -27 dB bird ceiling with up to 7 dB of random attenuation and 2.5 to 7.5 seconds between calls.
+
+Briar defaults use 65 px home radius, 29 px/s wander speed and 1.8 to 4.5 s pauses. A chase may leave the home radius. Footsteps use 48 px of ordinary movement per step. Moving briars chitter at 2.4 to 5.5 s intervals with distance attenuation. Spore and blade sounds follow accepted attacks.
+
+Regrowth counts complete day/night cycles from harvest. Trees, boulders and flint outcrops wait three cycles. Vines, berry bushes and loose repair supplies wait one. At 600 seconds per phase these intervals are 3600 and 1200 simulation seconds. Occupied tree sites and unavailable random positions defer spawning until clear.
+
+## Stage 6
+Hit recoil starts at 180 units/s and loses 1600 units/s². The thump sits 10 dB below ordinary actions. Plants heal 1 HP/s in light. Each repair costs one matching matter for up to 40 HP. Salvage returns one matter or one wood for a post. Light radius is 144, turret range 220, and placement reach 200. One glow adds 60 night seconds, with a 120-second cap. Individual refuelling may become a chore for large bases. Test upkeep before increasing post counts.
+
+
+## Stage 9 party defaults
+
+Two active allies. All recover 1 HP/s in light. A healer adds 2 HP/s within 148 units and a protector reduces incoming combat damage by 25% within the same radius. Each aura applies once. Armor grants 80 HP and 40% personal mitigation. Other roles have 48 HP. Reach is 50 for melee, 135 for support and 235 for ranged. Attack intervals are 1.1 seconds for melee and support and 0.9 seconds for ranged attacks. Review these values with human players.
+
+
+## Orchard Hart
+
+A living deployed Hart protects the player regardless of distance or order. The first incoming hit grants two seconds of immunity and starts a 20-second shared cooldown. The player is vulnerable for the remaining 18 seconds. Hunger and fire fuel still drain. The Hart and other allies remain vulnerable.
+
+
+## Movement and HUD
+
+At 170 units per second for the player, the minimum enemy walking and roaming speed is 144.5. The floor applies to regular enemies and bosses. Attack timing, dashes, stuns and idle pauses keep their individual rules.
+
+Companions choose points within 118 units of the player, 68 for armored allies, or 74 around a guard position. Attacks and navigation around obstacles can take them outside these bounds temporarily. Ranged and support companions try to maintain about three quarters of their attack range. Health and hunger are capped at 100 and the gauges round remaining points up.

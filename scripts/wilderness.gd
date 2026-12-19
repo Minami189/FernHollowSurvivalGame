@@ -1,0 +1,437 @@
+extends Node2D
+
+const Atlas = preload("res://scripts/atlas.gd")
+const Den = preload("res://scripts/den_cycle.gd")
+var clock := 0.0
+var last_day := 0
+var last_night := false
+var pit_days := {}
+var game_day := 0
+const Rules = preload("res://scripts/encounter_rules.gd")
+@export var rules: Rules = preload("res://data/encounters.tres")
+@onready var arena := $"../Combat"
+@onready var garden := $"../Garden"
+@onready var session := $"../Session"
+var dens: Array[Dictionary] = []
+var rng := RandomNumberGenerator.new()
+var delay := 0.0
+var serial := 0
+var pulse := 0
+const Pack = preload("res://scripts/pack.gd")
+const WATCH := [
+	["briar","skipper","briar","mottle","skipper"],
+	["skipper","mottle","briar","skipper","briar","skipper"],
+	["mottle","briar","skipper","mottle","briar","mottle","skipper"]
+]
+const LAB_PATROL := [Vector2(-96,48),Vector2(96,48),Vector2(0,116)]
+var lab_awake := false
+const PRIZES := [{"ration":3,"cord":4,"sap":2},{"ration":4,"cord":4,"chime":2},{"ration":5,"ember":3,"ray":3}]
+var awakened := [false,false,false]
+var looted := [false,false,false]
+
+func approach_lab() -> void:
+	var center: Vector2 = arena.field.ruin_position
+	if lab_awake or arena.field.core_taken or arena.player.position.distance_to(center)>720:
+		return
+	lab_awake = true
+	for i in LAB_PATROL.size():
+		var guard: CharacterBody2D = arena._spawn("LabGuard%d"%i,center+LAB_PATROL[i],"skipper" if i==2 else "briar")
+		guard.origin = "guard"
+
+func approach_vaults() -> void:
+	for i in Atlas.VAULTS.size():
+		var center: Vector2 = Atlas.VAULTS[i]
+		if awakened[i] or not $"../Waters".opened[i*2] or arena.player.position.distance_to(center)>720:
+			continue
+		awakened[i] = true
+		for j in WATCH[i].size():
+			var spot := center+Vector2.RIGHT.rotated(j*TAU/WATCH[i].size()+i)*85
+			var guard: CharacterBody2D = arena._spawn("Vault%dGuard%d"%[i,j],spot,WATCH[i][j])
+			guard.origin = "guard"
+			guard.den_id = i
+
+func nearby_vault(limit: float) -> int:
+	for i in Atlas.VAULTS.size():
+		if not looted[i] and arena.player.position.distance_to(Atlas.VAULTS[i])<=limit:
+			return i
+	return -1
+
+func open_vault() -> void:
+	var field: Node = arena.field
+	var i := nearby_vault(field.reach)
+	if i<0:
+		return
+	approach_vaults()
+	if not awakened[i]:
+		return
+	var count := 0
+	for enemy in arena.enemies:
+		if enemy.origin=="guard" and enemy.den_id==i:
+			count += 1
+	if count:
+		field.tell("Defeat the guards • %d left"%count)
+		return
+	var trial := Pack.new(0)
+	trial.slots = field.bag.snapshot()
+	var rewards := PackedStringArray()
+	for id in PRIZES[i]:
+		if not trial.insert(Pack.make(id,PRIZES[i][id])):
+			field.tell("Make room in your pack")
+			return
+		rewards.append("%d %s"%[PRIZES[i][id],Pack.CATALOG[id].title])
+	looted[i] = true
+	for id in PRIZES[i]:
+		field.collect(Pack.make(id,PRIZES[i][id]))
+	field.tell("  •  ".join(rewards))
+	queue_redraw()
+
+func treasure(i: int) -> void:
+	draw_set_transform(Atlas.VAULTS[i])
+	var ink := Color("402433")
+	var gold := Color("ffcc61")
+	draw_rect(Rect2(-31,2,62,9),Color("34253866"))
+	draw_rect(Rect2(-24,-21,48,28),ink)
+	draw_rect(Rect2(-21,-16,42,20),Color("995034"))
+	var top := -39 if looted[i] else -29
+	draw_rect(Rect2(-22,top,44,16),ink)
+	draw_rect(Rect2(-19,top+3,38,9),Color("cc7241"))
+	for x in [-18,13]:
+		draw_rect(Rect2(x,top+2,5,11),gold)
+		draw_rect(Rect2(x,-12,5,16),gold)
+	if looted[i]:
+		draw_rect(Rect2(-20,-20,40,8),Color("2b1a27"))
+	else:
+		draw_rect(Rect2(-24,-16,48,3),gold)
+		draw_rect(Rect2(-6,-19,12,12),ink)
+		draw_rect(Rect2(-4,-17,8,8),gold)
+		draw_rect(Rect2(-1,-15,2,4),ink)
+		for x in [-15,9]:
+			draw_rect(Rect2(x,-48+x/2.0,2,12),gold)
+			draw_rect(Rect2(x-3,-44+x/2.0,8,3),Color("fff6c0"))
+
+
+func populate() -> void:
+	process_physics_priority = 12
+	rng.seed = arena.field.layout_seed if arena.field.layout_seed else randi()
+	delay = rules.grace_seconds
+	for i in Atlas.BOSSES.size():
+		arena._spawn(Atlas.BOSSES[i],Atlas.LAIRS[i],Atlas.BOSSES[i])
+	for i in Atlas.GROVES.size():
+		var center: Vector2 = Atlas.GROVES[i]
+		var pair: Array = Atlas.SPECIAL[Atlas.region(center)]
+		for j in rules.grove_plants:
+			var sprout: Vector2 = garden.find_space(center,145,rng,true)
+			if sprout.is_finite():
+				garden.spawn(pair[(i+j)%pair.size()],sprout,true)
+	var starter_lights := 0
+	for i in rules.scattered_plants:
+		var p := random_site(220.0,starter_lights<3)
+		if not p.is_finite():
+			continue
+		var zone := Atlas.region(p)
+		var id := Atlas.plant_roll(zone,rng)
+		var starter: bool = zone==0 and p.x>$"../Waters".axis(0,p.y)
+		if starter or Atlas.REGIONS.find(Atlas.habitat(id))>zone:
+			id = pick(Atlas.COMMON)
+		if starter and (starter_lights<3 or rng.randf()<0.4):
+			id = "light_plant"
+			starter_lights += 1
+		garden.spawn(id,p,true)
+	for i in rules.den_count:
+		var location := random_site(480.0,i==0,true)
+		if location.is_finite():
+			dens.append(Den.create(location,Atlas.WILD[i%Atlas.WILD.size()],1))
+	regional_dens()
+	outer_dens(1)
+	ensure_rose()
+	queue_redraw()
+
+# Hand-picked outlying clearings with a short search around occupied sites.
+const OUTSKIRTS := [Vector2(-560,-1010),Vector2(1440,-880),Vector2(-540,1860),Vector2(1430,2090)]
+func outer_dens(day: int) -> void:
+	for i in OUTSKIRTS.size():
+		var center: Vector2 = OUTSKIRTS[i].snapped(Vector2.ONE*40)
+		for candidate in 441:
+			var ring := ceili((sqrt(candidate+1.0)-1)/2)
+			var offset := Vector2.ZERO
+			if ring>0:
+				var n := candidate-(2*ring-1)*(2*ring-1)
+				offset = Vector2(n%(2*ring)-ring,-ring).rotated(floori(float(n)/(2*ring))*PI/2).round()
+			var spot := center+offset*40
+			if Atlas.region(spot)!=0 or in_region(spot,0) or Atlas.travel_lane(spot):
+				continue
+			if spot.distance_to(session.fire.position)<1050 or spot.distance_to(arena.field.ruin_position)<360:
+				continue
+			if not near_den(spot,420) and garden.valid(spot):
+				var nest := Den.create(spot,Atlas.WILD[i%Atlas.WILD.size()],day)
+				nest.outskirts = true
+				dens.append(nest)
+				break
+
+func regional_dens() -> void:
+	for zone in 2:
+		var found := false
+		for den in dens:
+			if in_region(den.pos,zone):
+				den.species = Atlas.REGIONAL[zone]
+				found = true
+				break
+		if not found:
+			for attempt in 40:
+				var spot := random_site(480,false,true)
+				if spot.is_finite() and in_region(spot,zone) and dens.size()>=2:
+					var old: Dictionary = dens.back()
+					if old.species in Atlas.REGIONAL:
+						old = dens[-2]
+					old.species = Atlas.REGIONAL[zone]
+					old.pos = spot
+					old.shore = spot
+					break
+	place_leeches()
+
+func place_leeches() -> void:
+	for den in dens:
+		if den.species=="leech" and den.hp>0 and not $"../Waters".touches_water(den.pos):
+			var site := Den.bank(self,den.pos,180)
+			if not site.is_empty():
+				den.merge(site,true)
+				den.hp = minf(den.hp,150)
+
+func pick(pool: Array) -> String:
+	return pool[rng.randi_range(0,pool.size()-1)]
+
+func outside(p: Vector2) -> bool:
+	var offset := (p-Atlas.BOUNDS.get_center()).abs()/(Atlas.BOUNDS.size*0.5)
+	return maxf(offset.x,offset.y)>0.68
+
+func random_site(spacing: float,basin := false,den := false) -> Vector2:
+	var edge := rng.randf()<rules.outer_bias and not basin
+	for attempt in 160:
+		var p := (Atlas.BOUNDS.position+Atlas.BOUNDS.size*Vector2(rng.randf(),rng.randf())).snapped(Vector2.ONE*40)
+		var starter := p.x>preload("res://scripts/waters.gd").axis(0,p.y) and Atlas.region(p)==0
+		if den and starter!=basin:
+			continue
+		if basin and (not starter or outside(p)):
+			continue
+		if edge and not outside(p):
+			continue
+		if p.distance_to(session.fire.position)<rules.camp_radius or Atlas.travel_lane(p):
+			continue
+		if near_den(p,spacing) or not garden.clear_of_plants(p,minf(spacing,200)):
+			continue
+		if garden.valid(p):
+			return p
+	return Vector2.INF
+
+func ensure_rose() -> void:
+	for plant in garden.plants:
+		if plant.wild and plant.kind=="balm" and Atlas.region(plant.position)==0 and plant.position.x>$"../Waters".axis(0,plant.position.y):
+			return
+	var spot := random_site(220.0,true)
+	if spot.is_finite():
+		garden.spawn("balm",spot,true)
+		return
+	# Crowded maps still get a complete pass over the starting basin.
+	for y in range(int(Atlas.BOUNDS.position.y),int(Atlas.BOUNDS.end.y),40):
+		for x in range(int(Atlas.BOUNDS.position.x),int(Atlas.BOUNDS.end.x),40):
+			var p := Vector2(x,y)
+			if outside(p) or Atlas.region(p)!=0 or x<=$"../Waters".axis(0,y):
+				continue
+			if p.distance_to(session.fire.position)>=rules.camp_radius and not Atlas.travel_lane(p) and garden.valid(p):
+				garden.spawn("balm",p,true)
+				return
+
+func near_den(p: Vector2,radius: float) -> bool:
+	for den in dens:
+		if den.hp>0 and den.species!="axolotl" and den.pos.distance_to(p)<radius:
+			return true
+	return false
+
+func spawn_safe(p: Vector2) -> bool:
+	if not p.is_finite() or $"../Waters".reserved(p,26):
+		return false
+	if get_viewport_rect().grow(50).has_point(arena.player.get_canvas_transform()*p):
+		return false
+	for plant in garden.plants:
+		if not plant.wild and p.distance_to(plant.position)<190:
+			return false
+	return garden.valid(p)
+
+func spawn(species: String,point: Vector2,origin: String) -> CharacterBody2D:
+	serial += 1
+	var actor: CharacterBody2D = arena._spawn("Wild%d"%serial,point,species)
+	actor.origin = origin
+	return actor
+
+func hide_actor(actor: CharacterBody2D) -> void:
+	arena.enemies.erase(actor)
+	actor.name = "Hidden"+str(actor.get_instance_id())
+	actor.queue_free()
+
+func in_region(p: Vector2,zone: int) -> bool:
+	return Atlas.region(p)==zone and (zone!=0 or p.x<$"../Waters".axis(0,p.y))
+
+func pack_at(center: Vector2,origin: String) -> bool:
+	var points: Array[Vector2] = []
+	for i in 3:
+		var spot := Vector2.INF
+		for attempt in 16:
+			var candidate: Vector2 = garden.find_space(center,135,rng)
+			if candidate.is_finite() and not points.has(candidate) and arena.clear_path(center,candidate) and candidate.distance_to(arena.player.position)>65:
+				spot = candidate
+				break
+		if not spot.is_finite():
+			return false
+		points.append(spot)
+	for i in 3:
+		var actor := spawn("axolotl",points[i],origin)
+		actor.slot_id = i
+		actor.alerted = true
+	return true
+
+func populate_game(chickens_only := false) -> void:
+	var counts := {"chicken":0,"boar":0}
+	for actor in arena.enemies:
+		if actor.species in Atlas.GAME:
+			counts[actor.species] += 1
+	for id in Atlas.GAME:
+		if chickens_only and id=="boar":
+			continue
+		for i in range(counts[id],12 if id=="chicken" else 7):
+			for attempt in 12:
+				var spot := random_site(150,i<2)
+				if spawn_safe(spot) and spot.distance_to(arena.player.position)>600:
+					spawn(id,spot,"game")
+					break
+
+func check_pits() -> void:
+	var p: Vector2 = arena.player.position
+	if not in_region(p,2):
+		return
+	for i in $"../Waters".POOLS.size():
+		var pool: Array = $"../Waters".POOLS[i]
+		var center := Vector2(pool[0],pool[1])
+		if not in_region(center,2):
+			continue
+		var edge := (p-center)/Vector2(pool[2]+145,pool[3]+145)
+		if edge.length()>1.0:
+			continue
+		if pit_days.has(i):
+			var existing: Dictionary = dens[pit_days[i]]
+			if existing.shore.distance_to(p)<Den.FAR:
+				existing.awake = true
+				return
+			continue
+		var nest := Den.create(p,"axolotl",session.state.day)
+		nest.awake = true
+		pit_days[i] = dens.size()
+		dens.append(nest)
+		Den.call_residents(self,dens.size()-1)
+		return
+
+func replenish() -> void:
+	var state = session.state
+	var total := 0
+	for creature in arena.enemies:
+		if creature.origin=="wild":
+			total += 1
+	if total>=rules.population(state.day,state.night):
+		return
+	pulse += 1
+	for attempt in 12:
+		var p := random_site(285)
+		if not spawn_safe(p) or near_den(p,320):
+			continue
+		var species := pick(Atlas.WILD)
+		for zone in 2:
+			if in_region(p,zone) and rng.randf()<0.35:
+				species = Atlas.REGIONAL[zone]
+		spawn(species,p,"wild")
+		return
+
+func den_at(point: Vector2,radius := 35.0) -> int:
+	for i in dens.size():
+		if dens[i].species!="axolotl" and dens[i].hp>0 and point.distance_to(dens[i].pos)<=radius:
+			return i
+	return -1
+
+func _physics_process(delta: float) -> void:
+	approach_lab()
+	approach_vaults()
+	for den in dens:
+		if den.flash>0:
+			den.flash = maxf(0,den.flash-delta)
+			queue_redraw()
+	clock -= delta
+	if clock<=0 or last_day!=session.state.day or last_night!=session.state.night:
+		clock = 0.35
+		last_day = session.state.day
+		last_night = session.state.night
+		Den.tick(self)
+		check_pits()
+	delay -= delta*session.speed
+	var half: int = session.state.day*2+int(session.state.night)
+	if half!=game_day and (delay<=0 or session.state.day>1):
+		populate_game(game_day>0 and game_day/2==session.state.day)
+		game_day = half
+	if delay<=0:
+		replenish()
+		delay = rules.interval(session.state.day)*(0.75 if session.state.night else 1.0)
+
+func snapshot() -> Dictionary:
+	return {"rose_seeded":true,"clock":clock,"last_day":last_day,"last_night":last_night,"pit_days":pit_days.duplicate(),"game_day":game_day,"lab_awake":lab_awake,"awakened":awakened.duplicate(),"looted":looted.duplicate(),"delay":delay,"rng":rng.state,"dens":dens.duplicate(true),"serial":serial,"pulse":pulse}
+
+func restore(data: Dictionary) -> void:
+	clock = data.clock
+	last_day = data.last_day
+	last_night = data.last_night
+	game_day = data.game_day
+	pit_days = data.pit_days.duplicate()
+	lab_awake = data.get("lab_awake",false)
+	awakened = data.awakened.duplicate()
+	looted = data.looted.duplicate()
+	delay = data.delay
+	rng.state = data.rng
+	dens.assign(data.dens.duplicate(true))
+	if not dens.is_empty() and dens.front().has("legacy"):
+		for den in dens:
+			den.erase("legacy")
+		regional_dens()
+	else:
+		place_leeches()
+	if not dens.any(func(d: Dictionary) -> bool: return d.get("outskirts",false)):
+		outer_dens(session.state.day)
+	if not data.has("rose_seeded"):
+		ensure_rose()
+	serial = data.serial
+	pulse = data.pulse
+	queue_redraw()
+
+func _draw() -> void:
+	for i in Atlas.VAULTS.size():
+		treasure(i)
+	for den in dens:
+		if den.hp<=0 or den.species=="axolotl":
+			continue
+		draw_set_transform(den.pos)
+		var hue := Color(Atlas.FAUNA[den.species][8])
+		draw_rect(Rect2(-32,-13,64,25),Color("574731"))
+		draw_rect(Rect2(-24,-21,48,34),Color("41342d"))
+		for i in 11:
+			var p := Vector2(roundf(30*cos(PI*i/10)),roundf(-22*sin(PI*i/10)))
+			draw_rect(Rect2(p-Vector2(7,7),Vector2(15,13)),Color("554431"))
+			draw_rect(Rect2(p-Vector2(6,6),Vector2(12,8)),Color("988458"))
+			draw_rect(Rect2(p-Vector2(5,6),Vector2(9,3)),Color("bfaf7a"))
+		draw_rect(Rect2(-17,-10,34,18),Color("271e23"))
+		for sign_x in [-1,1]:
+			draw_rect(Rect2(sign_x*9-2,-4,5,3),hue.lightened(0.4))
+			for i in 3:
+				draw_rect(Rect2(sign_x*(22+6*i),6-i*3,4,10),hue.darkened(i*0.12))
+		draw_string(ThemeDB.fallback_font,Vector2(-90,-36),Atlas.FAUNA[den.species][0]+" den",HORIZONTAL_ALIGNMENT_CENTER,180,13,Color("fff1c1"))
+
+
+		if den.flash>0:
+			draw_rect(Rect2(-28,-19,56,29),Color("ffffffab"))
+		if den.hp<Den.maximum(den.species):
+			draw_rect(Rect2(-32,-33,64,5),Color("361f23"))
+			draw_rect(Rect2(-31,-32,62*den.hp/Den.maximum(den.species),3),Color("ee7756"))

@@ -1,0 +1,129 @@
+extends SceneTree
+
+const Atlas = preload("res://scripts/atlas.gd")
+const Pack = preload("res://scripts/pack.gd")
+const Book = preload("res://scripts/crafting.gd")
+var failed := false
+
+func check(ok: bool,title: String) -> void:
+	print("PASS " if ok else "FAIL ",title)
+	failed = failed or not ok
+
+func press(code: Key) -> void:
+	for down in [true,false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		root.push_input(event,true)
+
+func capture(name: String) -> void:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("user://"+name+".png")
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	var world := preload("res://scenes/main.tscn").instantiate()
+	var j := world.get_node("Journal")
+	var folder := "user://menu-test-%d"%Time.get_ticks_usec()
+	j.store.folder = folder
+	world.get_node("Foraging").layout_seed = 407
+	root.add_child(world)
+	await process_frame
+	var p := world.get_node("Player")
+	var wake := world.get_node("Awakening")
+	var avatar := p.get_node("Avatar")
+	var life = world.get_node("Session").state
+	var hud := world.get_node("Overlay/HUD")
+	var score := world.get_node("Score")
+	var arena := world.get_node("Combat")
+	var start: Vector2 = p.position
+	check(paused and wake.active and score.current=="","slumber pauses movement and music")
+	wake.elapsed = wake.DURATION-0.001
+	press(KEY_SPACE)
+	wake._process(0.01)
+	await physics_frame
+	await physics_frame
+	check(not wake.active and not paused and avatar.wake<0 and p.position==start and p.dash_left==0,"skip at final frame stays awake without dash")
+	life.bag.insert(Pack.make("stick",3))
+	press(KEY_F5)
+	await process_frame
+	if DisplayServer.get_name()!="headless":
+		await capture("PauseJourney")
+	press(KEY_M)
+	await process_frame
+	check(j.startup and paused and j.slot==0 and j.store.files(1).size()==2,"save and return to journey selection")
+	if DisplayServer.get_name()!="headless":
+		await capture("ClearJourney")
+	j.choose("clear1")
+	j.choose("back")
+	check(j.store.files(1).size()==2 and j.confirm=="","cancel clearing")
+	j.choose("2")
+	check(wake.active and paused and life.bag.total("stick")==0 and avatar.wake==0,"new journey starts fresh")
+	press(KEY_SPACE)
+	await process_frame
+	j.open_menu()
+	j.choose("menu")
+	j.choose("clear2")
+	check(j.store.files(2).size()==2,"confirmation required")
+	j.choose("clear2")
+	check(j.store.files(2).size()==2,"double click cannot erase")
+	j.choose("erase")
+	check(j.store.files(2).is_empty() and j.store.files(1).size()==2,"only selected slot and backups cleared")
+	j.choose("1")
+	check(not paused and life.bag.total("stick")==3 and not wake.active,"return to saved game")
+	score.set_process(false)
+	score.battle_hold = 0
+	check(score.select_track()=="idle","starting grassland theme")
+	for i in 3:
+		p.position = Atlas.LAIRS[i]
+		var actor: CharacterBody2D = arena.get_node(Atlas.BOSSES[i])
+		check(score.select_track()==score.BIOMES[i],"local theme "+score.BIOMES[i])
+		actor.alerted = true
+		check(score.select_track()==actor.species,"boss theme "+actor.species)
+		actor.alerted = false
+	p.position = start
+	life.night = true
+	check(score.select_track()=="night","night priority")
+	var foe = arena._spawn("TestFoe",start+Vector2.RIGHT*90)
+	foe.alerted = true
+	check(score.select_track()=="combat","combat priority")
+	arena.enemies.erase(foe)
+	foe.queue_free()
+	life.night = false
+	score.wanted = "idle"
+	score.transition(2)
+	score.transition(2)
+	score.wanted = "combat"
+	score.transition(0.3)
+	check(score.current=="idle" and score.gain>0 and score.gain<1,"fade out old music")
+	score.transition(0.4)
+	check(score.current=="combat" and score.gain==0,"silent handoff")
+	score.transition(0.3)
+	check(score.gain>0 and score.gain<1 and score.music.stream.loop_end>0,"fade in looping theme")
+	for id in score.TRACKS:
+		check(score.TRACKS[id].get_length()>20,id+" music length")
+	var waves := world.get_node("Waves")
+	waves.begin(1)
+	waves.launch()
+	if DisplayServer.get_name()!="headless":
+		check(world.get_node("Effects").voices.wave_call.playing,"wave signal audible")
+		hud.finds.clear()
+		hud._collected("stick",3,false,PackedStringArray())
+		await capture("SmallPickup")
+		hud.finds.clear()
+		hud._collected("sword",1,true,PackedStringArray())
+		life.bag.slots[0] = Pack.make("sword")
+		p.aim = Vector2.RIGHT
+		arena.attack()
+		await capture("SwordSweep")
+	for index in range(1,4):
+		j.store.clear_slot(index)
+	DirAccess.remove_absolute(folder)
+	world.queue_free()
+	await process_frame
+	quit(int(failed))

@@ -1,0 +1,220 @@
+# Survival and equipment
+
+The following rules replace older encounter and equipment notes.
+
+## Field controls
+
+F interacts with the closest available building, bridge or fire. With no interaction in reach, F picks up the nearest loose item or gathers a resource if the right tool is equipped. Select raw meat and press F by a lit fire to cook one serving. X eats food, applies medicine or equips armor. X on an empty slot removes armor. R repairs tools before they break.
+
+C opens the workbench in range and hand crafting elsewhere. Discover ingredients over separate trips. Select a gun before using a reload recipe. Click the search box or press / to type. Crafting searches both ingredients and products. Press Enter to finish typing. Use Ready to see affordable recipes. Inventory and chest filters keep existing slot positions so hidden stacks cannot be overwritten.
+
+| Workbench product | Materials | Use |
+| --- | --- | --- |
+| Pumpkin Armor | 3 Shell, 2 Vines | Reduces incoming combat damage by 35%. Absorbs wear from 120 points of incoming attacks. |
+| Sword | 2 Flint, 1 Vine, 1 Stick | 8 damage, 98 reach |
+| Seed Shot | 3 Pulp, 2 Wood, 1 Cord | Starts at 50. One Pulp reloads 25. |
+| Healing Patch | 1 Nectar, 1 Vine | Heals 25 HP |
+| Pike | 2 Needle, 2 Sticks, 1 Cord | 12 damage, 119 reach |
+| Bloodroot Tonic | 1 Ichor, 2 Nectar | Heals 45 HP |
+| Ice Sabre | 2 Rime, 1 Sword, 1 Cord | 16 damage, 112 reach |
+| Flare Gun | 2 Spark, 2 Stone, 2 Wood | Starts at 18. One Spark reloads 9. |
+
+The normal sword recovers in 1.25 seconds. Other melee weapons recover in 0.75 seconds. The axe deals 2 damage and the pumpkin-derived Thorn Blade deals 12. Tools break after their last use.
+
+## New wildlife and hostiles
+
+- Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
+- The Quillback aims at a fixed point. Process its spines into Needle. Combine one Needle and two Pulp for a Pip Archer.
+- Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. One Ichor and two Nectar make a Rose Sprite at the lab.
+- Frost Maws channel a slowing field for 25 damage. One Rime and two Chime make a Thunder Finch.
+- Burning Axolotls flank in threes around fire pits and explode on death. One Spark and two Ray make a Sun Wisp. Its mark heals 18 without damaging enemies.
+- Building a bridge adds that region’s special species to the rotation for night waves. Pit packs keep their own casualties until dawn.
+
+A normal den has 200 HP. Two residents emerge on approach and attacking calls three additional defenders. Overextended residents return on foot. Killed defenders remain absent until dawn. After three full days a surviving den can produce a giant with twice the HP and damage. Only one giant per species can be alive. A giant wanders until night, then claims an available site and guards it.
+
+# Forest atlas and field lab
+
+## Journeys
+
+F5 opens the three slots during play. S saves and Q saves and quits from this menu. Select an empty slot to copy a run. R twice in the menu restarts the current day. R after death returns you to dawn. Choose a slot at startup to resume or pick an empty one for a new journey.
+
+## Camp and outposts
+
+Press F to interact with the nearest available station, chest, fire, lab core, vault or bridge. Only one interaction fires per press. E toggles inventory and C toggles hand crafting. The health and hunger dials display current points out of 100.
+
+Wake up with an empty pack. Space skips the opening. Click nearby sticks and loose flint, then harvest vines by hand. Press C and use 2 sticks, 1 vine and 1 flint to craft the first workbench. Equip the kit and place it on a green tile. The first pickup of a material shows any recipes it unlocks. Cross Alder Ford for the green marshes and mossy trees of Mirewood.
+
+Select an item in hotbar slots 1–8 to equip it. Drag between hotbar slots to move, swap or merge items. Release outside the bar to cancel. In the inventory, click an item and then a hotbar slot to move it. A construction item or an intact plant automatically shows a grid. Left click an open green tile within 200 units to use one item. Switch slots to leave. The original campfire remains fixed.
+
+| Item | Where | Cost |
+|---|---|---|
+| Axe | Workbench | 1 stick, 1 vine and 1 flint |
+| Pickaxe | Workbench | 1 stick, 1 vine and 2 flint |
+| Braided Cord | Pack or workbench | 2 vines |
+| Workbench kit | Pack | 2 sticks, 1 vine and 1 flint |
+| Chest kit | Workbench | 3 wood and 1 cord |
+| Deconstructor kit | Workbench | 1 Deconstructor Core, 4 stone, 2 sticks and 2 flint |
+| Light post | Workbench | 3 wood and 1 glow |
+
+Press C for hand crafting. You can make basic single-material recipes and the workbench kit. F opens the nearest station. The workbench also lists hand recipes. Each menu shows a recipe once you have at least one of every required material type in your pack or a nearby chest. The first match triggers an unlock message. Red quantities show shortages. The recipe leaves the list if you run out of an ingredient. Scroll or use arrows to select and press Enter to craft.
+
+Follow the white flask signs north of camp. Either branch around the lake leads to the abandoned lab under a sandstone ridge. Approach the entrance and press F or click the core. Bring it and the other materials to the workbench, craft a Deconstructor kit, equip it and place it on a green tile. Press F there to process plants and enemy remains. The Deconstructor Core is separate from the biological component you get from a husk. Salvaging a placed deconstructor returns its core.
+
+Placed chests access one shared camp inventory. Placed stations provide the same recipes as the originals. Hover the base of a structure to manage it. M moves, H repairs plants, U fuels posts and Delete salvages. Escape cancels a move. Original camp fixtures cannot be moved.
+
+## Regions
+
+Press V for the map. Fog hides terrain and markers until you travel nearby. Exploration is saved per journey. Branching trails loop around the northern, western and eastern lakes. Passes between permanent outcrops give access to the three guardian clearings. Each boss returns to its home if drawn beyond its clearing. Wild enemies detect the player from up to 65% farther away as distance from the campfire increases from 850 to 2,300 units. The violet divides from the sketch became a western river, an eastern river and a southern branch. Irregular lakes, inlets and flooded bends break up the longer approaches. A gold circle marks the camp, white marks the player, red skulls mark living bosses and diamonds mark ten groves. In debug builds Shift-click the map to travel near the selected location.
+
+| Region | Signature plants | Boss |
+|---|---|---|
+| Mirewood, west of camp | Honeyhazel and Burr Crown | Swamp Puppy |
+| Honeyfen, northeast | Glass Reed and Stormbell | Rimefang |
+| Cinder Vale, southeast | Coalroot and Sunspire | Cinder Maw |
+
+Each grove hosts one of the local plants. See [Stage 7](STAGE_7.md) for den and wave rules. The initial basin has only widespread species. In the wilderness the base roll is 52% common, 44% local and 4% foreign. Rolls from a later region revert to common species. This keeps rare finds possible without introducing advanced material early. Briars, Skippers and Mottles roam all three regions. Wild plants and bosses are finite per run. Procedural encounters and regional resource scatter supplement the authored starting clearing.
+
+## River progression
+
+Press V to check the current objective. Yellow squares mark repairs. Bring four wood and two Braided Cord in the pack per crossing. Four vines make the cord with C. Press F near the broken deck. Boss victories count automatically, so you can safely use the remains at the lab.
+
+1. Go west on the trail and repair Alder Ford. Explore the flower rings and defeat the Swamp Puppy in the northwest.
+2. Follow the trail east to Reed Crossing. Repair it to enter Honeyfen. Seek the Rimefang in the northeast.
+3. Follow the worn stones south from the trail to Ash Narrows. Repair the bridge to reach Cinder Vale and the Cinder Maw.
+4. Grey squares mark optional bridges. Lower each one for free from the newly reached bank with F. Mint squares indicate open crossings.
+
+The debug lab and Shift-click travel bypass normal exploration. Only defeating the actual regional guardians grants bridge progress. Repairs and victories are in-memory, like the rest of the run.
+
+## Combinations
+
+Click the drop from a defeated organism. Place whole plants from the hotbar or process them at a deconstructor. Each plant yields three matter. Processing enemy remains yields two components. Combine two plant matter with one matching enemy component at the deconstructor. Equip the resulting ally and click to summon. J cycles Follow, Guard at the player's current position and Passive. The initial limit is two companions. Allies move around the player, or around their assigned guard point. Ranged and support allies back away while attacking and try to avoid marked strikes. Armored allies stay closer and can engage in melee. Allies can be hit by enemy area attacks and heal in light.
+
+| Plant | Placed use | Matter | Enemy → component | Ally |
+|---|---|---|---|---|
+| Light Plant | Light | Glow | Briar → core | Lantern Imp |
+| Hardened Pumpkin | Wall | Shell | Mottle → plate | Shellback |
+| Spittermelon | Lit turret | Pulp | Skipper → quill | Pip Archer |
+| Rosebalm | Healing | Nectar | Briar → core | Rose Sprite |
+| Loomfern | Nearby plant effects +5% | Silk | Skipper → quill | Silk Runner |
+| Honeyhazel | Turns ordinary foes into grass | Sap | Swamp Puppy → crown | Orchard Hart |
+| Burr Crown | Four orbiting burrs | Barb | Mottle → plate | Spine Hound |
+| Glass Reed | Healing | Dew | Rimefang → pearl | Glasswing |
+| Stormbell | Lightning in light or darkness | Chime | Skipper → quill | Thunder Finch |
+| Coalroot | Cinder stream and flint | Ember | Cinder Maw → cinder | Ash Cub |
+| Sunspire | Permanent light and reactive aura | Ray | Briar → core | Sun Wisp |
+
+### Companion field notes
+
+Each mobile form uses its own sprite in the world, inventory and hotbar. F6 shows the skill alongside the recipe. Select a plant and press A to grant the mobile item. Equip and click to deploy. Press J for the next party order.
+
+| Companion | Skill |
+|---|---|
+| Lantern Imp | A mobile light source that shelters the player from darkness. It does not attack or heal. |
+| Shellback | 96 HP, 40% armor. Draws ordinary enemies within 160 units and retaliates when hit with a 5 damage slam within 84 units. |
+| Pip Archer | A winged melon archer shoots black seeds at up to 235 units. |
+| Rose Sprite | Heals nearby allies and the player. |
+| Silk Runner | Protects nearby allies and the player with 25% damage reduction. |
+| Orchard Hart | While deployed anywhere, the Hart blocks any incoming player damage, including starvation and darkness, and surrounds you with moving grass for two seconds. You can walk, dash and attack. Hits during protection do not extend it. The shared 20-second cooldown begins when protection triggers. Its countdown appears beside the party order. |
+| Spine Hound | Rolls at enemies every 10 seconds for 9 damage. Stuns ordinary foes for 1.6 seconds. |
+| Glasswing | Heals the player and the party within 148 units, including at night. Healer auras grant 2 HP/s and do not stack. |
+| Thunder Finch | A 5 damage bolt can hit three distinct targets with jumps of up to 110 units. |
+| Ash Cub | A 7 damage bite latches on for three seconds, burning for 3 damage every half second while in contact. |
+| Sun Wisp | Provides permanent light. Every five seconds it can mark a foe with a moving light. After two seconds or on target death, the mark bursts for 14 damage within 110 units. Nearby party members and the player each heal for half the total damage dealt. |
+
+Mint crosses rise from the player, companions and planted allies when they regain health. Continuous healing shares a single animation per recipient. Full health produces no effect.
+
+Wild and planted Coalroots breathe cinders for five seconds, steering slowly toward targets. Both forms of Sunspire respond to a hit with a five-second damaging aura. It grows from 36 to 144 units and further hits refresh its duration. Planted versions retain flint production and permanent light respectively.
+
+Released attacks spend their cooldown even on a miss. Canceling a windup leaves the plant ready. Spittermelon fires black seeds at a fixed point. Once the seeds are in flight, losing the target or light cannot recall them. Wild Rosebalm blows a fan of petals. A wild Hardened Pumpkin jumps and stomps within 86 units. Planted roses still heal and pumpkins still act as barriers. Healing, growth and Burr Crown attacks require daylight or local illumination. Coalroot produces flint every 55 seconds while active.
+
+Loomfern boosts plants within 160 units once, even where several ferns overlap. It increases healing, damage, light radius, grass duration, Coalroot production rate and Pumpkin effective health. A green plus marks affected plants. Wild ferns slow walking by 45% for 2.5 seconds.
+
+Honeyhazel turns visible ordinary enemies within 180 units into grass for four seconds with a 20-second cooldown. Wild Honeyhazel roots the player as grass for two seconds. Wild Stormbell marks the ground before lightning lands. Step outside the circle to dodge either attack. Burr Crown leaves four inert burrs at their final positions when killed.
+ Companions share follow and attack logic. Boss hybrids hit harder and three ranged hybrids engage from further away.
+
+## Debug playtest
+
+Close menus and press F6 in a debug run. The field lab pauses play. Select a row with a click, wheel or arrows. Enter places a live specimen near the player. I grants the selected plant, remains or kit. R provides the listed recipe materials. A gives a compatible ally item. X clears deployed allies for testing. Press F6 or Escape to resume. Debug actions affect the current run. V opens the map.
+
+Try Rosebalm and a Briar first. Process both drops, craft Rose Sprite, equip it and click to deploy. Try J beside a hostile creature. Next, grant a workbench kit, equip it, place it away from camp and open it with F. Check that crafting Braided Cord consumes exactly two vines. Visit each diamond and skull to compare difficulty.
+
+## Implementation
+
+The regional and biological definitions live in scripts/atlas.gd. Pack and Crafting register items and recipes from these definitions at startup. The garden handles planting and deployment. The field lab and map use scripts/guide.gd. Register a companion role in ROLES for each new plant. Hover over the party order to see roles and health. Companion state and waves are saved with the journey. See [the stage report](STAGE_8_9.md) for the four roles.
+
+## Verification
+Godot 4.8 passed all 287 assertions across 11 suites, including 49 atlas checks, plus game and editor smoke. Reviewed rendered atlas, lab, construction and recipe screens. The editor test uses separate ports. Large-party pathing, boss difficulty and biome art remain playtest topics.
+
+## Terrain and crossings
+
+Terrain is baked at two world units per pixel. From the project folder run Godot with `--headless --path . --script res://tools/banks.gd` to export water strips, trails and boss centers, then run `node tools/terrain.cjs` and reimport. The game loads the baked ground and rock sprites. The same points in scripts/atlas.gd and scripts/highlands.gd control map lines, boss rooms, navigation and resource clearance.
+
+The main trail crosses at Y 480. Rivers block walking, dashes, construction, navigation and projectile paths until repaired. The northern path through camp splits at the lake. Water and landing areas are reserved. Run tests/terrain.gd with a graphical Godot build to check player-sized sweeps, actual crossings and rendered visibility. Inspect the terrain800, terrain1600 and terrain2800 previews for the earlier terrain pass. See previews/Crossings.png, Ford.png and Rebuilt.png for current river routes.
+
+
+## Mountain treasure
+
+The camp road narrows into both trail forks. Honeyfen's fractured ice and Cinder Vale's pits use the same blocking shapes as the crossing system. Cross on repaired bridges.
+
+Look for a crescent east of the Mirewood trail, twin snowy spurs south of the Honeyfen fork, and a hooked ravine west of the Cinder Vale trail. Approaching reveals a chest marker until collection. Defeat all local guards, stand within 74 units and press F. Make space for the entire reward before claiming it.
+
+| Area | Guards | Reward |
+| --- | --- | --- |
+| Mirewood | 5 | 3 rations, 4 cord, 2 sap |
+| Honeyfen | 6 | 4 rations, 4 cord, 2 chime |
+| Cinder Vale | 7 | 5 rations, 3 ember, 3 ray |
+
+Two Briars and a Skipper patrol the ruined lab. You can still recover the core while they are alive. The starting basin prioritizes three Light Plant spawns and gives each additional common plant there a 40% chance to become a Light Plant.
+
+Guard and chest state are included in the combat snapshot for the current run.
+
+
+## Guardian battles
+
+The northwestern arena is a shallow pool. Crossing the shoreline hides the player's boots and reduces walking speed from 170 to 153. Dashes retain full speed. The ordinary ponds and frozen lakes still block movement.
+
+- Swamp Puppy marks a slow smack, bites down a long lane, then sprays bubbles in a widening cone. Step sideways during the warning.
+- Rimefang has a fast claw, a three-swipe Ravage with increasing reach, a 3-second Screech cone and a Tail strike with roughly five times the usual knockback distance. Its ten-second Furball roll outruns a walking player but turns slowly. Dodge across its path. Contact briefly stuns.
+- Cinder Maw burrows and breaches with a damaging segmented body. Rifts slow on impact. Meteors explode at the marked spot. During Ferocious Appetite the worm disappears and follows from underground. The mark stops tracking 0.512 seconds before the bite.
+
+F6 lists the moves for each boss. The internal identifiers and loot recipes remain compatible. Each boss independently selects a weighted move and approaches until it can use that move. A ×2 label warns of a double attack. Swamp Puppy has a 10% chance to repeat a normal attack. Rimefang and Cinder Maw have a 33% chance. The follow-up skips recovery and warns for 0.15 seconds for Rimefang or 0.12 seconds for the others. Specials and follow-ups cannot start another double. Guardian move data and hit geometry live in scripts/guardian.gd.
+
+
+| Guardian | Normal attacks | Special attacks |
+| --- | --- | --- |
+| Swamp Puppy | Smack 38%, Bite 38% | Gurgle 24% |
+| Rimefang | Claw 55% | Ravage 15%, Screech 12%, Tail 12%, Furball 6% |
+| Cinder Maw | Breach 58% | Rift 18%, Meteor 18%, Appetite 6% |
+
+Weights apply to ready moves. Cooldowns start at the beginning of a cast and count gameplay seconds independently of attack speed. Phase two shares the same timers, including paired attacks. Twin Meteor counts as one cast.
+
+| Guardian | Ability cooldowns |
+| --- | --- |
+| Swamp Puppy | Gurgle 15 s |
+| Rimefang | Furball 40 s, Ravage 20 s, Screech 25 s, Tail 10 s |
+| Cinder Maw | Devour 30 s, Rift 10 s, Meteor 15 s |
+
+Devour (Ferocious Appetite) has a 102-unit radius and deals 110 damage. Rift has an 89.1-unit radius.
+
+All bosses use 1.5× body scale. Rimefang uses 1× attack speed and the others use 1.25×. Rimefang pursues at 84.5 units per second and returns at 65. The pursuit bonus does not stack with Furball.
+
+### Guardian projectiles
+
+| Attack | Pattern | Damage per volley |
+| --- | --- | --- |
+| Swamp Puppy • Smack | 16 bubbles ripple outward from the impact point | 8 |
+| Rimefang • Claw and Ravage | 5 snowballs per swipe, with the second Ravage fan slightly offset | 6 |
+| Cinder Maw • Breach and Ferocious Appetite | 10 sand shots on each dive and emergence, with alternating angles | 5 |
+
+Each volley can damage the player and each companion once. The original melee hit can still land separately. Projectiles continue during recovery, stop at solid terrain and disappear when you leave the encounter. Dodge through the widening spaces between shots.
+
+
+### Half-health phase
+
+The first hit that leaves a living guardian at or below 50% health triggers a growl, red eyes and a burst of bubbles, frost or embers. An attack already in progress keeps its warning. Newly started attacks use the second phase.
+
+- Swamp Puppy strikes three targets per Smack or bites along three lanes. Side strikes vary in position or angle. A ×2 warning repeats the triple pattern once.
+- Rimefang pairs specials when another compatible ability is ready. Only the primary attack can initiate a roll. Claw reaches 168.48 units and Ravage reaches 155.52, 222.48 and 289.44 units. The tail, roll, screech and snow projectiles are also larger in both phases.
+- Cinder Maw adds a Meteor to Rift and Ferocious Appetite when Meteor is ready. Meteor itself targets two separate locations. Breach remains its normal attack. Each fireball has a 112-unit blast radius in both phases.
+
+Orange outlines mark additional attacks. Overlapping attacks have separate damage checks.

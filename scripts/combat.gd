@@ -1,0 +1,409 @@
+extends Node2D
+
+signal attacked(kind: String)
+
+const Atlas = preload("res://scripts/atlas.gd")
+const Plant = preload("res://scripts/plant.gd")
+const Vitality = preload("res://scripts/vitality.gd")
+const Pack = preload("res://scripts/pack.gd")
+const Item = preload("res://scripts/item.gd")
+const Briar = preload("res://scenes/briar.tscn")
+const MIN_WALK_RATIO := 0.85
+const CELL := 20
+@onready var player := $"../Player" as CharacterBody2D
+@onready var field := $"../Foraging"
+@onready var survival = $"../Session".state
+@onready var garden := $"../Garden"
+var enemies: Array[CharacterBody2D] = []
+@onready var wild := $"../Wilderness"
+var bursts: Array[Dictionary] = []
+var spores: Array[Dictionary] = []
+var grid := AStarGrid2D.new()
+var dirty := true
+var held := false
+var requested := false
+var recovery := 0.0
+var attack_time := 0.0
+var slash := 0.0
+var angle := 0.0
+var blade := ""
+var spread := 0.0
+var reach := 0.0
+
+func _ready() -> void:
+	survival.hurt.connect(func() -> void: preload("res://scripts/hit_flash.gd").show(player.get_node("Avatar")))
+	field.site_changed.connect(func(_key: String) -> void: dirty = true)
+
+func _spawn(id: String, point: Vector2, species := "briar") -> CharacterBody2D:
+	var creature := Briar.instantiate() as CharacterBody2D
+	var info: Array = Atlas.FAUNA[species]
+	creature.species = species
+	creature.stats = creature.stats.duplicate()
+	creature.stats.loot = info[1]
+	creature.stats.health = info[3]
+	var floor_speed: float = player.settings.walk_speed*MIN_WALK_RATIO
+	creature.stats.speed = maxf(info[4],floor_speed)
+	creature.stats.roam_speed = maxf(creature.stats.roam_speed,floor_speed)
+	creature.stats.damage = info[5]
+	creature.stats.reach = info[6]
+	creature.stats.impact_radius = info[7]
+	if species in ["quiller","frost_maw"]:
+		creature.stats.windup = 1.4 if species=="frost_maw" else 0.88
+		creature.stats.recovery = 2.4 if species=="frost_maw" else 1.45
+		creature.stats.detection = 295
+	if species in Atlas.BOSSES:
+		creature.stats.damage *= preload("res://scripts/guardian.gd").DAMAGE_SCALE
+		creature.stats.detection = 295*Atlas.arena_scale(species)
+		creature.stats.windup = 1.05
+		creature.stats.forget = 560
+	creature.position = point
+	creature.name = id
+	add_child(creature)
+	enemies.append(creature)
+	return creature
+
+func snapshot() -> Dictionary:
+	var actors := {}
+	for creature in enemies:
+		actors[str(creature.name)] = {"hit_stop":creature.hit_stop,"push":creature.push,"charge":creature.charge,"chase":creature.chase,"calm":creature.calm,"going_home":creature.going_home,"slot":creature.slot_id,"giant":creature.giant,"attached":creature.attached,"angry":creature.angry,"drain":creature.drain,"stunned":creature.stunned,"route":creature.route,"repath":creature.repath,"velocity":creature.velocity,"boss":creature.boss.snapshot() if creature.boss else {},"origin":creature.origin,"grass":creature.grass_time,"den":creature.den_id,"retreat":creature.retreat,
+			"reach":creature.stats.reach,"warning":creature.stats.windup,"recovery":creature.stats.recovery,
+			"species":creature.species,"position":creature.position,"home":creature.home,
+			"hp":creature.life.current,"alerted":creature.alerted,"windup":creature.windup,
+			"barrier":creature.barrier,"target":creature.target,"rest":creature.rest,"idle":creature.idle,
+			"waypoint":creature.waypoint,"returning":creature.returning,"random":creature.wander_rng.state}
+	var shots := []
+	for shot in spores:
+		shots.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"id":shot.item.id})
+	return {"wild":$"../Wilderness".snapshot(),"waves":$"../Waves".snapshot(),"actors":actors,"shots":shots,"recovery":recovery}
+
+func restore(data: Dictionary) -> void:
+	for creature in enemies:
+		remove_child(creature)
+		creature.queue_free()
+	enemies.clear()
+	for id in data.actors:
+		var record: Dictionary = data.actors[id]
+		var actor := _spawn(id,record.home,record.get("species","briar"))
+		actor.grass_time = record.get("grass",0.0)
+		if actor.boss:
+			actor.boss.restore(record.get("boss",{}),actor)
+		actor.stunned = record.get("stunned",0.0)
+		actor.route = record.route
+		actor.repath = record.repath
+		actor.velocity = record.velocity
+		actor.origin = record.origin
+		actor.den_id = record.den
+		actor.chase = record.chase
+		actor.calm = record.calm
+		actor.going_home = record.going_home
+		actor.slot_id = record.slot
+		actor.attached = record.attached
+		actor.drain = record.drain
+		actor.angry = record.angry
+		if record.giant:
+			actor.enlarge()
+			if actor.origin=="keeper":
+				actor.stats.roam_radius = 80
+		actor.retreat = record.retreat
+		actor.stats.reach = record.reach
+		actor.stats.windup = record.warning
+		actor.stats.recovery = record.recovery
+		actor.hit_stop = record.get("hit_stop",0.0)
+		actor.push = record.get("push",Vector2.ZERO)
+		actor.charge = record.get("charge",Vector2.ZERO)
+		actor.position = record.position
+		actor.life.current = record.hp
+		actor.alerted = record.alerted
+		actor.windup = record.windup
+		actor.barrier = record.get("barrier",false)
+		actor.target = record.target
+		actor.rest = record.rest
+		actor.idle = record.idle
+		actor.waypoint = record.waypoint
+		actor.returning = record.returning
+		actor.wander_rng.state = record.random
+	$"../Wilderness".restore(data.wild)
+	$"../Waves".restore(data.waves)
+	player.get_node("Avatar").material = null
+	bursts.clear()
+	spores.clear()
+	for shot in data.shots:
+		spores.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"item":Pack.CATALOG[shot.id]})
+	attack_time = 0.0
+	recovery = data.recovery
+	held = false
+	requested = false
+	slash = 0.0
+	dirty = true
+	queue_redraw()
+
+var walls: Array[Vector2i] = []
+
+func update_grid() -> void:
+	if dirty:
+		grid.region = Rect2i(-160,-72,400,192)
+		grid.cell_size = Vector2.ONE*CELL
+		grid.offset = Vector2.ONE*CELL/2
+		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		grid.update()
+		grid.fill_solid_region(grid.region,false)
+		$"../Waters".mark_grid(grid)
+		get_parent().highlands.mark_grid(grid)
+		for site in field.sites.values():
+			if not site.has("radius") or site.wait > 0:
+				continue
+			var center := Vector2i((site.pos/CELL).floor())
+			for x in range(center.x-2,center.x+3):
+				for y in range(center.y-2,center.y+3):
+					var cell := Vector2i(x,y)
+					if grid.is_in_boundsv(cell) and grid.get_point_position(cell).distance_to(site.pos) < site.radius+16:
+						grid.set_point_solid(cell)
+		walls.clear()
+		for plant in garden.plants:
+			var corner := Vector2i(plant.position / CELL) - Vector2i.ONE
+			if garden.breakable(plant):
+				for step in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
+					if not grid.is_point_solid(corner+step):
+						walls.append(corner+step)
+			grid.fill_solid_region(Rect2i(corner,Vector2i(2,2)),true)
+		dirty = false
+
+# Raiders may plan through destructible defenses, never through rivers.
+func raid_route(start: Vector2,end: Vector2) -> PackedVector2Array:
+	update_grid()
+	for cell in walls:
+		grid.set_point_solid(cell,false)
+	var goal := Vector2i((end/CELL).floor())
+	if grid.is_point_solid(goal):
+		for step in [Vector2i.UP,Vector2i.LEFT,Vector2i.DOWN,Vector2i.RIGHT]:
+			if grid.is_in_boundsv(goal+step) and not grid.is_point_solid(goal+step):
+				goal += step
+				break
+	var result := path(start,grid.get_point_position(goal),false)
+	for cell in walls:
+		grid.set_point_solid(cell)
+	return result
+
+func path(start: Vector2, end: Vector2,partial := true) -> PackedVector2Array:
+	update_grid()
+	var from := Vector2i((start/CELL).floor())
+	var was_solid := grid.is_point_solid(from)
+	grid.set_point_solid(from,false)
+	var route := grid.get_point_path(from,Vector2i((end/CELL).floor()),partial)
+	grid.set_point_solid(from,was_solid)
+	return route.slice(1)
+
+func clear_path(start: Vector2, end: Vector2) -> bool:
+	var query := PhysicsRayQueryParameters2D.create(start,end,1)
+	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knockback := true) -> void:
+	var armored: bool = field.armor>0
+	if not survival.damage(amount*garden.damage_factor(player.position)*(0.65 if armored else 1.0),"Overcome by "+attacker):
+		return
+	if armored:
+		field.armor = maxf(0,field.armor-amount)
+		if field.armor<=0:
+			field.tell("Pumpkin armor broke")
+	player.stun_time = maxf(player.stun_time,0.2)
+	field.cancel_use()
+	player.recoil = (source.direction_to(player.position) if source.is_finite() and source != player.position else -player.aim)*(320 if knockback else 210)
+	attacked.emit("thump")
+
+func strike(enemy: CharacterBody2D, amount: float, player_hit := true) -> void:
+	if enemy not in enemies or (enemy.boss and enemy.boss.hidden()):
+		return
+	if not enemy.life.hit(Vitality.Team.PLAYER,amount):
+		return
+	if enemy.boss:
+		enemy.boss.quiet_seconds = 0.0
+	elif player_hit and enemy.origin!="retreat" and player.position.distance_to(enemy.position)<=enemy.stats.forget:
+		enemy.chase = 0.0
+		enemy.going_home = false
+		enemy.route.clear()
+		enemy.repath = 0.0
+	enemy.hit_stop = 0.2
+	var away := player.position.direction_to(enemy.position)
+	enemy.push = (away if not away.is_zero_approx() else player.aim)*(150 if enemy.boss else 320)
+	enemy.flash = 0.5
+	enemy.calm = 0
+	preload("res://scripts/hit_flash.gd").show(enemy.get_node("View"))
+	if enemy.species=="boar":
+		enemy.angry = true
+	if enemy.boss and not enemy.boss.enraged and enemy.life.current>0 and enemy.life.current<=enemy.life.maximum*0.5:
+		enemy.boss.enraged = true
+		enemy.boss.burst = 1.0
+		attacked.emit("growl")
+	# Only a direct hit broadcasts. Receiving an alert never broadcasts again.
+	for other in enemies:
+		if not other.neutral() and enemy.position.distance_to(other.position) <= enemy.stats.alert_radius:
+			other.alerted = true
+	if enemy.life.current <= 0:
+		if str(enemy.name) in Atlas.BOSSES:
+			$"../Waters".trophies[Atlas.BOSSES.find(str(enemy.name))] = true
+		if enemy.origin=="resident_den":
+			wild.dens[enemy.den_id].lost |= 1<<enemy.slot_id
+		var count: int = enemy.wander_rng.randi_range(2,3) if enemy.species=="boar" else 1
+		field.spawn_drop(Pack.make(enemy.stats.loot,count),enemy.position)
+		enemy.collision_layer = 0
+		enemies.erase(enemy)
+		if enemy.species=="axolotl":
+			bursts.append({"pos":enemy.position,"time":0.36})
+			garden.plant_effect.emit("thump",enemy.position,Color("ff8a34"))
+			garden.hit_allies(enemy.position,90,22,enemy)
+			if player.position.distance_to(enemy.position)<=90 and clear_path(enemy.position,player.position):
+				hurt_player(22,enemy.position,"Burning Axolotl")
+		enemy.name = "Fallen"+str(enemy.get_instance_id())
+		enemy.queue_free()
+
+func attack() -> void:
+	if field.use_left>0 or player.stun_time>0 or player.grass_time>0 or garden.active or recovery > 0 or field.opened or survival.health <= 0:
+		return
+	var slot: Dictionary = field.bag.slots[field.selected]
+	if slot.is_empty():
+		return
+	var item: Item = Pack.CATALOG[slot.id]
+	if item.durability>0 and slot.durability<=0:
+		field.bag.slots[field.selected] = {}
+		return
+	if item.damage <= 0:
+		return
+	if item.ammo_capacity > 0:
+		if slot.ammo <= 0:
+			field.tell("Empty   /   Reload in crafting")
+			return
+		slot.ammo -= 1
+		spores.append({"point":player.position,"direction":player.aim,"left":item.reach,"item":item})
+	else:
+		if item.durability>0:
+			field.wear_tool()
+		angle = player.aim.angle()
+		spread = deg_to_rad(item.arc_degrees)/2
+		reach = item.reach
+		slash = 0.24
+		blade = item.id
+		for plant in garden.plants.duplicate():
+			var gap: Vector2 = plant.position-player.position
+			if plant.wild and gap.length() <= reach+12 and absf(player.aim.angle_to(gap)) <= spread and garden.visible_target(player,plant):
+				garden.damage(plant,item.damage)
+		var targets: Array[CharacterBody2D] = []
+		for creature in enemies:
+			if creature.life.current<=0 or (creature.boss and creature.boss.hidden()):
+				continue
+			var offset: Vector2 = creature.position-player.position
+			if creature.attached or offset.length() <= reach+18*creature.get_node("Shape").scale.x and (offset.length()<18 or absf(player.aim.angle_to(offset)) <= spread):
+				if creature.attached or clear_path(player.position,creature.position):
+					targets.append(creature)
+		var cleave := item.id in Pack.SWORDS and targets.size()>1
+		for creature in targets:
+			strike(creature,item.damage*(0.6 if cleave else 1.0))
+		for i in wild.dens.size():
+			var gap: Vector2 = wild.dens[i].pos-player.position
+			if wild.dens[i].species!="leech" and gap.length()<=reach+30 and (gap.length()<30 or absf(player.aim.angle_to(gap))<=spread) and clear_path(player.position,wild.dens[i].pos):
+				wild.Den.damage(wild,i,item.damage)
+	recovery = item.interval if item.ammo_capacity>0 or item.id in Pack.SWORDS else 0.75
+	attack_time = minf(0.24,recovery)
+	attacked.emit("spore" if item.ammo_capacity>0 else "swing")
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		held = false
+		if event.pressed and not field.opened:
+			var id: String = field.bag.slots[field.selected].get("id","")
+			if id in Pack.HEAL or (id!="" and Pack.CATALOG[id].nutrition>0):
+				field.eat()
+				get_viewport().set_input_as_handled()
+				return
+			var point: Vector2 = get_canvas_transform().affine_inverse() * event.position
+			var enemy_click: bool = wild.den_at(point)>=0
+			for creature in enemies:
+				if creature.position.distance_to(point) <= 22*creature.get_node("Shape").scale.x:
+					enemy_click = true
+					break
+			if not enemy_click and field.clicked_resource(point):
+				get_viewport().set_input_as_handled()
+				return
+			held = true
+		requested = requested or held
+
+func _physics_process(delta: float) -> void:
+	recovery = maxf(0,recovery-delta)
+	attack_time = maxf(0,attack_time-delta)
+	slash = maxf(0,slash-delta)
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or field.opened:
+		held = false
+	if held or requested:
+		attack()
+	requested = false
+	for i in range(spores.size()-1,-1,-1):
+		var shot := spores[i]
+		var step := minf(shot.left,shot.item.travel_speed*delta)
+		var end: Vector2 = shot.point+shot.direction*step
+		var query := PhysicsRayQueryParameters2D.create(shot.point,end,5)
+		# Let projectiles aimed at a leech nest travel across its shore.
+		for den in wild.dens:
+			if den.species!="leech" or den.hp<=0 or shot.point.distance_to(den.pos)>210:
+				continue
+			var projected: Vector2 = Geometry2D.get_closest_point_to_segment(den.pos,shot.point,shot.point+shot.direction*shot.left)
+			if projected.distance_to(den.pos)<29:
+				query.exclude = [$"../Waters".get_rid()]
+				break
+		query.hit_from_inside = true
+		var hit := get_world_2d().direct_space_state.intersect_ray(query)
+		var struck := false
+		for j in wild.dens.size():
+			var den: Dictionary = wild.dens[j]
+			var closest := Geometry2D.get_closest_point_to_segment(den.pos,shot.point,hit.get("position",end))
+			if den.hp>0 and den.species!="axolotl" and closest.distance_to(den.pos)<29:
+				wild.Den.damage(wild,j,shot.item.damage)
+				struck = true
+				break
+		if struck:
+			spores.remove_at(i)
+			continue
+		if not hit.is_empty() and hit.collider is CharacterBody2D and hit.collider in enemies:
+			strike(hit.collider,shot.item.damage)
+		if not hit.is_empty() and hit.collider is Plant and hit.collider.wild:
+			garden.damage(hit.collider,shot.item.damage)
+		shot.left -= step
+		shot.point = end
+		if not hit.is_empty() or shot.left <= 0:
+			spores.remove_at(i)
+	for creature in enemies.duplicate():
+		if creature not in enemies:
+			continue
+		if creature.boss:
+			creature.boss.recover(creature,delta)
+		if creature.stunned>0 or creature.grass_time>0 or creature.origin in ["wave","retreat","founder","keeper","resident_den"] or creature.position.distance_squared_to(player.position)<1100000 or creature.alerted:
+			creature.advance(delta,self)
+		elif creature.boss:
+			creature.boss.tick_cooldowns(delta)
+	queue_redraw()
+
+	for burst in bursts.duplicate():
+		burst.time -= delta
+		if burst.time<=0:
+			bursts.erase(burst)
+
+func _draw() -> void:
+	for burst in bursts:
+		var t: float = burst.time/0.36
+		draw_arc(burst.pos,90*(1-t*t),0,TAU,36,Color(1,0.48,0.12,t),14*t)
+	for shot in spores:
+		draw_line(shot.point-shot.direction*12,shot.point,Color("85e395"),4)
+		draw_circle(shot.point,6,Color("326a58"))
+		draw_circle(shot.point,4,Color("ecff97"))
+	if slash > 0:
+		var tint := Color({"sword":"ffe496","thorn":"a5ee66","ice_sabre":"7be9ff","pike":"ffc383","axe":"e3bd9c"}.get(blade,"e9ebe3"))
+		var t := 1.0-slash/0.24
+		var tip := angle+lerpf(-spread,spread,minf(1,t*1.45))
+		var radius := reach*0.67
+		var start := maxf(angle-spread,tip-spread*1.22)+maxf(0,t-0.7)*spread*3.5
+		for i in 14:
+			var a := lerpf(start,tip,i/14.0)
+			var b := lerpf(start,tip,(i+1)/14.0)
+			draw_arc(player.position,radius-2,a,b,3,Color(tint,0.68*(1-t*t)),1+i*0.32)
+			draw_arc(player.position,radius,a,b,3,Color(Color.WHITE,0.7*(1-t*t)),1.5)
+			if blade in ["ice_sabre","thorn"] and i%3==0:
+				var ray := Vector2.RIGHT.rotated(a)
+				draw_line(player.position+ray*(reach-18),player.position+ray*reach,Color(tint,1-t),3)

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "vine"
+title = "Vines"
+stack_limit = 15
+durability = 0
+nutrition = 0
+tool = ""
+strikes = 2
+yield_count = 3
+regrow_days = 1
+repair = {}

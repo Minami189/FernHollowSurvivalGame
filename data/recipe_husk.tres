@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/recipe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "husk"
+title = "Process briar husk"
+station = "Deconstructor"
+costs = {"husk":1}
+output = "core"
+amount = 2
+deconstruct = true
+refill = false
