@@ -11,6 +11,7 @@ const GOLD := Color("ffcc84")
 const MINT := Art.SAGE
 const RED := Color("ff7462")
 
+var guide := preload("res://scripts/field_guide.gd").new()
 var finds: Array[Dictionary] = []
 var toast_time := 0.0
 
@@ -23,6 +24,10 @@ func _collected(id: String,count: int,fresh: bool,recipes: PackedStringArray) ->
 	finds.append({"id":id,"count":count,"fresh":fresh or not recipes.is_empty(),"recipes":recipes})
 
 func _process(_delta: float) -> void:
+	guide.wait -= _delta
+	if guide.wait<=0 and not get_tree().paused:
+		guide.refresh(garden)
+		guide.wait = 0.2
 	if not finds.is_empty() and not get_tree().paused and not garden.field.opened:
 		toast_time += _delta
 		if toast_time> (2.4 if finds[0].fresh else 0.8):
@@ -129,6 +134,8 @@ func _draw() -> void:
 	var t := s.tuning
 	var mid := size.x / 2
 	status_dials()
+	if not get_tree().paused and not garden.field.opened and session.speed==1:
+		guide.paint(self,garden)
 	var warning: String = $"../../Waves".banner()
 	if not warning.is_empty() and not garden.field.opened:
 		stamp(mid-165,size.y-135,warning,GOLD,330)
@@ -205,7 +212,7 @@ func interaction_marker(target: String) -> void:
 	if not point.is_finite():
 		return
 	var world: Transform2D = garden.get_global_transform_with_canvas()
-	var height: float = {"Recover core":83,"Deconstructor":60,"Workbench":49,"Chest":30,"Bridge":19}.get(target,53)
+	var height: float = {"Stoke fire":79,"Cook meat":79,"Recover core":83,"Deconstructor":60,"Workbench":49,"Chest":30,"Bridge":19}.get(target,53)
 	var pin := (world*point-Vector2(0,height*world.x.length()+17+sin(Time.get_ticks_msec()*0.005)*2)).round()
 	var width := font.get_string_size(target,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+40
 	var box := Rect2(pin-Vector2(width/2,13).round(),Vector2(width,26))

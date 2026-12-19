@@ -46,7 +46,7 @@ func run() -> void:
 	f.chest.insert(Pack.make("stone",3))
 	f.sites.branch.wait = 44.0
 	s.night = true
-	s.elapsed = s.tuning.phase_seconds-0.001
+	s.elapsed = s.duration()-0.001
 	await physics_frame
 	check(j.dawn.life.day==2 and j.store.files(1).size()==1,"automatic dawn commit")
 	var morning: Dictionary = j.dawn.duplicate(true)

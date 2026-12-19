@@ -27,8 +27,9 @@ func capture(label: String) -> void:
 func run() -> void:
 	var s := Survival.new(config)
 	s.bag.insert(preload("res://scripts/pack.gd").make("wood",6))
-	s.advance(600,false,999)
-	check(s.night and s.elapsed == 0 and s.fuel == 120 and s.hunger == 60,"sunset and idle drain")
+	s.fuel = 1080
+	s.advance(960,false,999)
+	check(s.night and s.elapsed == 0 and s.fuel == 120 and s.hunger == 36,"sunset and idle drain")
 	check(s.safe(170) and not s.safe(170.1), "light boundary")
 	var saved := s.snapshot()
 	s.advance(121,true,0)
@@ -40,7 +41,7 @@ func run() -> void:
 	check(s.snapshot() == saved,"survival snapshot round trip")
 	for i in 4:
 		s.refuel(0)
-	s.advance(600,false,0)
+	s.advance(240,false,0)
 	check(s.day == 2 and not s.night and s.health == 100, "safe night until dawn")
 	s = Survival.new(config)
 	s.health = 50

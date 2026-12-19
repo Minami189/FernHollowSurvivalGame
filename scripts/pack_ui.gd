@@ -8,10 +8,19 @@ const INK := Art.INK
 const MINT := Art.SAGE
 const GOLD := Color("ffcb82")
 @onready var field: Field = $"../../Foraging"
+var toast := ""
+var toast_left := 0.0
+var last_selected := 0
+
+func announce(stack: Dictionary) -> void:
+	if not stack.is_empty():
+		toast = Pack.CATALOG[stack.id].title
+		toast_left = 3.5
+
 var filters := preload("res://scripts/item_filter.gd").new()
 
 func filter_origin() -> Vector2:
-	return size*0.5-Vector2(261,118)
+	return size*0.5-Vector2(261,188)
 
 func excluded(stack: Dictionary) -> bool:
 	return field.opened and not field.crafting_open and not stack.is_empty() and not filters.accepts(stack.id)
@@ -77,6 +86,10 @@ func _notification(what: int) -> void:
 		source = null
 
 func _process(_delta: float) -> void:
+	if field.selected!=last_selected:
+		last_selected = field.selected
+		announce(field.bag.slots[last_selected])
+	toast_left = maxf(0,toast_left-_delta)
 	if not field.opened or field.crafting_open:
 		filters.editing = false
 		filters.query = ""
@@ -89,10 +102,12 @@ func _process(_delta: float) -> void:
 func box(i: int, storage: bool) -> Rect2:
 	var p := Vector2(size.x/2-216,size.y-65)
 	if storage:
-		p.y = size.y/2+56
+		p = size*0.5+Vector2(-8,-114)+Vector2(i%6,floori(i/6.0))*54
+		return Rect2(p,Vector2(50,50))
 	elif i >= Pack.BAR:
-		p.y = size.y/2-44
 		i -= Pack.BAR
+		p = size*0.5+Vector2(-286 if field.storing else -106,-114)+Vector2(i%4,floori(i/4.0))*54
+		return Rect2(p,Vector2(50,50))
 	return Rect2(p+Vector2(i*54,0),Vector2(50,50))
 
 func shortcut_point(key: String) -> Vector2:
@@ -165,6 +180,7 @@ func _input(event: InputEvent) -> void:
 	source = null
 
 func click(bag: Pack, i: int, right: bool, quick: bool) -> void:
+	announce(bag.slots[i])
 	if not field.opened:
 		field.selected = i
 		if right:
@@ -192,9 +208,9 @@ func slots(bag: Pack, count: int) -> void:
 		var rect := box(i,storage)
 		var active := bag==field.bag and field.selected==i
 		var picked := source==bag and index==i
-		if i==0 or i==Pack.BAR:
-			var cells := mini(count-i,Pack.BAR)
-			Art.panel(self,Rect2(rect.position-Vector2(5,3),Vector2(cells*54+6,56)),22,Color("38261deb"))
+		if (storage and i%6==0) or (not storage and (i==0 or (i>=Pack.BAR and i%4==0))):
+			var cells := 6 if storage else (8 if i==0 else 4)
+			Art.panel(self,Rect2(rect.position-Vector2(5,3),Vector2(cells*54+6,54)),10,Color("38261deb"))
 		else:
 			draw_line(rect.position+Vector2(-2,10),rect.position+Vector2(-2,40),Color("856044"),1)
 		if active or picked:
@@ -224,6 +240,12 @@ func slots(bag: Pack, count: int) -> void:
 
 func _draw() -> void:
 	draw_pack()
+	if toast_left>0 and not field.crafting_open:
+		var fade := minf(1,toast_left*2)
+		draw_string_outline(ThemeDB.fallback_font,Vector2(0,size.y-79),toast,HORIZONTAL_ALIGNMENT_CENTER,size.x,15,4,Color(Art.INK,fade))
+		draw_string(ThemeDB.fallback_font,Vector2(0,size.y-79),toast,HORIZONTAL_ALIGNMENT_CENTER,size.x,15,Color(Art.CREAM,fade))
+	if not dragging and not field.crafting_open:
+		tooltip()
 	if dragging and not drag_stack.is_empty():
 		for bag: Pack in [field.bag,field.chest]:
 			var i := slot_at(bag,drag_point)
@@ -234,7 +256,28 @@ func _draw() -> void:
 		Icons.paint(self,drag_stack.id)
 		draw_set_transform(Vector2.ZERO)
 
+func tooltip() -> void:
+	var point := get_local_mouse_position()
+	for bag: Pack in [field.bag,field.chest]:
+		var i := slot_at(bag,point)
+		if i<0 or bag.slots[i].is_empty() or excluded(bag.slots[i]):
+			continue
+		var stack := bag.slots[i]
+		var item: Resource = Pack.CATALOG[stack.id]
+		var title: String = item.title
+		if item.ammo_capacity>0:
+			title += "    %d / %d ammo"%[stack.ammo,item.ammo_capacity]
+		if item.durability>0:
+			title += "    %d / %d durability"%[stack.durability,item.durability]
+		var pos := (point+Vector2(14,-75)).clamp(Vector2(5,5),size-Vector2(356,78))
+		Art.panel(self,Rect2(pos,Vector2(350,63)),8,Art.INK)
+		draw_string(ThemeDB.fallback_font,pos+Vector2(12,24),title,HORIZONTAL_ALIGNMENT_LEFT,326,15,GOLD)
+		draw_string(ThemeDB.fallback_font,pos+Vector2(12,47),Pack.description(stack.id),HORIZONTAL_ALIGNMENT_LEFT,326,13,Art.CREAM)
+		return
+
 func slot_scale(id: String) -> Vector2:
+	if id in Pack.ROAST or id in Pack.ROAST.values():
+		return Vector2.ONE*1.9
 	return Vector2.ONE*({"sword":2.0,"thorn":1.25,"ice_sabre":2.0}.get(id,1.0))
 
 func draw_pack() -> void:
@@ -243,21 +286,22 @@ func draw_pack() -> void:
 		slots(field.bag,8)
 		return
 	if field.opened:
-		Art.panel(self,Rect2(size.x/2-300,mid-175,600,330))
+		var width := 684 if field.storing else 582
+		Art.panel(self,Rect2(size.x/2-width/2.0,mid-204,width,366))
 		filters.paint(self,filter_origin())
-		caption(mid-141,"FIELD PACK   /   15 SLOTS    •    FIRST 8 SHOWN BELOW",MINT)
-		
-		caption(mid-64,"Drag to move   •   Right-click splits   •   R repairs",GOLD)
-		slots(field.bag,15)
+		Art.label(self,Vector2(size.x/2-(179 if field.storing else 0),mid-135),"PACK   /   20 INCLUDING HOTBAR",MINT,14)
+		slots(field.bag,Pack.CAPACITY)
 		if field.storing:
-			caption(mid+42,"CHEST    /    Shift-click to transfer",MINT)
-			slots(field.chest,8)
+			Art.label(self,Vector2(size.x/2+152,mid-135),"CHEST    /    30",MINT,14)
+			slots(field.chest,Pack.STORAGE)
+			Art.label(self,Vector2(size.x/2-179,mid+78),"Shift-click to transfer",GOLD,13)
 		else:
-			caption(mid+45,"Stand near the chest and press F for storage")
-			caption(mid+78,"Click to gather     X  Eat     Q  Drop one     Shift+Q  Drop stack")
-		if source != null and not source.slots[index].is_empty():
-			var stack := source.slots[index]
-			caption(mid+137,Pack.CATALOG[stack.id].title + ("  /  Move half" if split else "  /  Move stack"),GOLD)
+			caption(mid+91,"X   Use      Q   Drop one      Shift + Q   Drop stack",Art.CREAM)
+		if field.storing:
+			Art.label(self,Vector2(size.x/2-179,mid+102),"Drag to move  •  Right-click splits",Art.CREAM,13)
+			Art.label(self,Vector2(size.x/2-179,mid+126),"R repairs  •  Esc closes",Art.CREAM,13)
+		else:
+			caption(mid+140,"Drag to move     •     Right-click splits     •     R repairs     •     Esc closes",GOLD)
 		return
 	slots(field.bag,8)
 	shortcut("V","map","Map")

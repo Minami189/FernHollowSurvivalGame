@@ -102,12 +102,12 @@ func run() -> void:
 				hero.position += Vector2.DOWN*50
 				var old := b.aim
 				actor.advance(0.24,arena)
-				check(old.distance_to(b.aim)>20 and old.distance_to(b.aim)<30,"slow tracking")
+				check(b.aim==hero.position and old!=b.aim,"ambush follows telegraph")
 				actor.advance(1.44,arena)
 				var locked := b.aim
 				hero.position += Vector2.LEFT*75
 				actor.advance(0.288,arena)
-				check(b.aim==locked,"ambush locks before surfacing")
+				check(b.aim==hero.position and b.aim!=locked,"ambush follows late movement")
 				hero.position = locked
 				check(b.volleys.is_empty(),"dive sand expires underground")
 				health.life.maximum = 200
@@ -135,7 +135,7 @@ func run() -> void:
 			check(health.health<health.life.maximum,"hits "+move)
 			if move=="tail":
 				check(is_equal_approx(timing[0]/rate,0.6),"tail windup in real seconds")
-				check(is_equal_approx(hero.recoil.length_squared()/32400.0,5.0),"fivefold stopping distance")
+				check(is_equal_approx(hero.recoil.length_squared()/102400.0,5.0),"fivefold stopping distance")
 			if move=="claw":
 				check(is_equal_approx(b.radius(),168.48),"claw reach")
 			if move=="rift":
@@ -188,8 +188,8 @@ func run() -> void:
 					actor.advance(1.99,arena)
 					check(b.move=="" and b.pending=="claw" and actor.rest>0,"queued claw respects pause")
 					actor.advance(0.01,arena)
-				check(actor.rest==0 and b.follow_up and b.move==move and is_equal_approx(b.elapsed,-0.15),"quick double "+move)
-				actor.advance(0.15/rate+0.001,arena)
+				check(actor.rest==0 and b.follow_up and b.move==move and is_equal_approx(b.elapsed,-0.375 if id=="stag" else -0.15),"quick double "+move)
+				actor.advance(b.windup()/rate+0.001,arena)
 				check(b.elapsed>=0 and not b.double_ready,"second strike "+move)
 				actor.advance(timing[1]/rate,arena)
 				check(b.move=="" and actor.rest>0,"no third strike "+move)

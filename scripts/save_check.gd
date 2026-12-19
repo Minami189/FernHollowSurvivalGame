@@ -97,9 +97,15 @@ func valid(data: Variant) -> bool:
 			return false
 		ids[row[5]] = true
 	var wild_model: Dictionary = initial.combat.wild.duplicate()
+	wild_model.erase("regrowth")
 	wild_model.erase("rose_seeded") # Optional for journeys created before the guaranteed rose.
 	if not like(combat.waves,initial.combat.waves) or not like(combat.wild,wild_model):
 		return false
+	if not combat.wild.get("regrowth",[]) is Array:
+		return false
+	for seed in combat.wild.get("regrowth",[]):
+		if not like(seed,{"kind":"","pos":Vector2.ZERO,"day":1}) or seed.kind not in Atlas.FLORA or not Atlas.BOUNDS.has_point(seed.pos):
+			return false
 	if not combat.waves.pending.is_empty() and combat.waves.sectors.is_empty():
 		return false
 	for sector in combat.waves.sectors:

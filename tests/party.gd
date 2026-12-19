@@ -54,7 +54,10 @@ func run() -> void:
 	s.fuel = 0
 	g.allies[0].hp = 25
 	g.tend_party(1)
-	check(s.health==42 and g.allies[0].hp==27,"healing works once in darkness")
+	check(s.health==40,"rose waits two seconds")
+	g.tend_party(1)
+	check(s.health==45 and g.allies[0].hp==30,"rose pulse heals five in darkness")
+	s.health = 42
 	g.restore_party(empty)
 	var lantern = g.add_pet("light_plant",p.position)
 	var target = c._spawn("LanternTarget",p.position+Vector2(60,0))

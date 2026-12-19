@@ -63,6 +63,9 @@ func restore(record: Dictionary) -> void:
 	field._menu("")
 	field.notice_left = 0
 	$"../Overlay/PackUI".cancel_drag()
+	$"../Overlay/PackUI".toast_left = 0.0
+	$"../Overlay/PackUI".last_selected = data.field.selected
+	$"../Overlay/HUD".guide.wait = 0.0
 	$"../Overlay/PackUI".index = -1
 	$"../Overlay/PackUI".source = null
 	$"../Overlay/HUD".finds.clear()

@@ -38,6 +38,8 @@ var selected := 0:
 @export var station_reach := 88.0
 @export var ruin_position := Vector2(1260,-1110)
 var core_taken := false
+var planted_once := false
+var summoned_once := false
 var materials := {}
 var learned := {}
 var bench_position: Vector2:
@@ -521,7 +523,7 @@ func clicked_resource(point: Vector2) -> bool:
 	return true
 
 func snapshot() -> Dictionary:
-	return {"armor":armor,"core_taken":core_taken,"learned":learned.duplicate(),"bridges":$"../Waters".opened.duplicate(),"bosses":$"../Waters".trophies.duplicate(),"party":$"../Garden".party_snapshot(),"garden":$"../Garden".snapshot(),"scatter_state":scatter.rng.state,"discovery":crafting.discovered.duplicate(),"sites":sites.duplicate(true),"drops":drops.duplicate(true),"next":next_drop,
+	return {"planted_once":planted_once,"summoned_once":summoned_once,"armor":armor,"core_taken":core_taken,"learned":learned.duplicate(),"bridges":$"../Waters".opened.duplicate(),"bosses":$"../Waters".trophies.duplicate(),"party":$"../Garden".party_snapshot(),"garden":$"../Garden".snapshot(),"scatter_state":scatter.rng.state,"discovery":crafting.discovered.duplicate(),"sites":sites.duplicate(true),"drops":drops.duplicate(true),"next":next_drop,
 		"selected":selected,"chest":chest.snapshot(),"cooldown":cooldown}
 
 func restore(data: Dictionary) -> void:
@@ -535,6 +537,8 @@ func restore(data: Dictionary) -> void:
 		$"../Garden".restore(data.garden)
 	scatter.rng.state = data.scatter_state
 	armor = data.get("armor",0.0)
+	planted_once = data.get("planted_once",false)
+	summoned_once = data.get("summoned_once",false)
 	core_taken = data.get("core_taken",false)
 	$"../RuinedLab".queue_redraw()
 	learned = data.get("learned",{}).duplicate()

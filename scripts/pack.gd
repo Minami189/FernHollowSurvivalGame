@@ -89,6 +89,27 @@ func _init(capacity := CAPACITY) -> void:
 static func make(id: String, count := 1) -> Dictionary:
 	return {"id": id, "count": count, "ammo": CATALOG[id].ammo_capacity, "durability": CATALOG[id].durability}
 
+static func purpose(id: String) -> String:
+	return {"axe":"Chop trees for wood. Doubles as a weak weapon.","pick":"Break boulders to collect stone.","sword":"Close-range blade. Cleaves groups at 60% damage.","pike":"Long, narrow thrust for keeping enemies back.","ice_sabre":"Sweeps a wide arc with a long blade.","seed_shot":"Fires seeds. Reload with Spittermelon matter.","flare_gun":"Fires heavy shots. Reload with Spark.","caster":"Shoots spores. Refill with Spittermelon matter.","thorn":"A quick blade grown from Hardened Pumpkin."}.get(id,description(id))
+
+static func description(id: String) -> String:
+	var item: Item = CATALOG[id]
+	if item.damage>0:
+		var seconds := item.interval if item.ammo_capacity>0 or id in SWORDS else 0.75
+		return "%.0f damage   •   %.2f attacks/s   •   %.0f reach"%[item.damage,1.0/seconds,item.reach]
+	if id in HEAL or item.nutrition>0:
+		var parts := PackedStringArray()
+		if item.nutrition>0:
+			parts.append("+%.0f hunger"%item.nutrition)
+		if id in HEAL:
+			parts.append("+%d HP"%HEAL[id])
+		return "   •   ".join(parts)
+	if id in Atlas.FLORA:
+		return Atlas.FLORA[id][2]
+	if id.begins_with("ally_"):
+		return Atlas.SKILLS[id.trim_prefix("ally_")]
+	return {"cord":"Binds tools, bridges and biological weapons.","bench_kit":"Place to craft tools, weapons and buildings.","chest_kit":"Place to access 30 shared storage slots.","lab_kit":"Process organisms and mix mobile allies.","post":"Light a safe area at night with wood.","pumpkin_armor":"Absorbs 35% of incoming attack damage.","vine":"Binds tools and can be braided into cord.","flint":"A sharp edge for crafting tools and swords.","wood":"Stoke the campfire or build structures.","stick":"A handle for tools and weapons.","stone":"Build the deconstructor or a light post.","lab_core":"Salvaged power source for a deconstructor."}.get(id,"Material for crafting or mixing organisms.")
+
 func total(id: String) -> int:
 	var amount := 0
 	for slot in slots:

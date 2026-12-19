@@ -2,6 +2,7 @@ extends Node2D
 
 const Atlas = preload("res://scripts/atlas.gd")
 const Den = preload("res://scripts/den_cycle.gd")
+var regrowth: Array[Dictionary] = []
 var clock := 0.0
 var last_day := 0
 var last_night := false
@@ -132,7 +133,7 @@ func populate() -> void:
 		var id := Atlas.plant_roll(zone,rng)
 		var starter: bool = zone==0 and p.x>$"../Waters".axis(0,p.y)
 		if starter or Atlas.REGIONS.find(Atlas.habitat(id))>zone:
-			id = pick(Atlas.COMMON)
+			id = Atlas.common_plant(rng)
 		if starter and (starter_lights<3 or rng.randf()<0.4):
 			id = "light_plant"
 			starter_lights += 1
@@ -355,6 +356,23 @@ func den_at(point: Vector2,radius := 35.0) -> int:
 			return i
 	return -1
 
+func reseed(plant: Node2D) -> void:
+	var days := 3 if plant.kind in ["balm","loom","reed","bell","hazel","flare"] else 1
+	regrowth.append({"kind":plant.kind,"pos":plant.position,"day":session.state.day+days})
+
+func regrow() -> void:
+	for i in range(regrowth.size()-1,-1,-1):
+		var seed := regrowth[i]
+		if seed.day>session.state.day or seed.pos.distance_to(arena.player.position)<440:
+			continue
+		var spot: Vector2 = garden.find_space(seed.pos,140,rng,true)
+		if not spot.is_finite() or Atlas.region(spot)!=Atlas.region(seed.pos):
+			continue
+		if (spot.x<$"../Waters".axis(0,spot.y))!=(seed.pos.x<$"../Waters".axis(0,seed.pos.y)):
+			continue
+		garden.spawn(seed.kind,spot,true)
+		regrowth.remove_at(i)
+
 func _physics_process(delta: float) -> void:
 	approach_lab()
 	approach_vaults()
@@ -367,6 +385,7 @@ func _physics_process(delta: float) -> void:
 		clock = 0.35
 		last_day = session.state.day
 		last_night = session.state.night
+		regrow()
 		Den.tick(self)
 		check_pits()
 	delay -= delta*session.speed
@@ -379,9 +398,10 @@ func _physics_process(delta: float) -> void:
 		delay = rules.interval(session.state.day)*(0.75 if session.state.night else 1.0)
 
 func snapshot() -> Dictionary:
-	return {"rose_seeded":true,"clock":clock,"last_day":last_day,"last_night":last_night,"pit_days":pit_days.duplicate(),"game_day":game_day,"lab_awake":lab_awake,"awakened":awakened.duplicate(),"looted":looted.duplicate(),"delay":delay,"rng":rng.state,"dens":dens.duplicate(true),"serial":serial,"pulse":pulse}
+	return {"regrowth":regrowth.duplicate(true),"rose_seeded":true,"clock":clock,"last_day":last_day,"last_night":last_night,"pit_days":pit_days.duplicate(),"game_day":game_day,"lab_awake":lab_awake,"awakened":awakened.duplicate(),"looted":looted.duplicate(),"delay":delay,"rng":rng.state,"dens":dens.duplicate(true),"serial":serial,"pulse":pulse}
 
 func restore(data: Dictionary) -> void:
+	regrowth.assign(data.get("regrowth",[]).duplicate(true))
 	clock = data.clock
 	last_day = data.last_day
 	last_night = data.last_night

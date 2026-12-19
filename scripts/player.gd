@@ -27,8 +27,10 @@ func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> vo
 		shield_time = 0.0
 	grass_time = maxf(0,grass_time-delta)
 	slow_time = maxf(0,slow_time-delta)
-	stun_time = maxf(0,stun_time-delta)
 	if stun_time>0:
+		stun_time = maxf(0,stun_time-delta)
+		if stun_time<0.000001:
+			stun_time = 0.0
 		movement = Vector2.ZERO
 		dash = false
 		dash_left = 0

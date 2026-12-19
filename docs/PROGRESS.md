@@ -1,3 +1,18 @@
+# Field and survival update
+
+The pack holds 20 items including the eight hotbar slots. Chests share a separate 30-slot store. Hover for stats, click for a fading item name and switch slots to cancel a consumable during its 0.45-second use. The workbench shows item purposes. The guide in scripts/field_guide.gd follows missing materials, crafting, placement, processing, mixing and deployment. Returning to the fire takes priority near dusk.
+
+Wild plants reseed near their former location after one or three dawns. Save version 4 preserves the regrowth queue, exploration, hit reactions, current charge and tutorial progress. Older inventories expand without moving their items. Night grows from four to eight minutes and the clock reflects the changing share.
+
+Manual checks
+- Fill the last pack and chest slots and compare item stats on hover.
+- Switch away during the eating animation, then finish a second attempt.
+- Dodge a Skipper after its charge starts. Step out of a Mottle thrust and check the double glow and follow-up timing on Swamp Puppy.
+- Check Rose Sprite healing after two seconds, Glass Reed petals and the mobile Lantern Imp at night.
+- Follow the arrows from an empty pack through the first ally. Check the return and stoke reminders at dusk.
+
+Stage 10 remains next. The current mobile party limit is two and has no progression unlock.
+
 # Exploration and equipment
 
 V now opens a fogged atlas with a percentage explored. Each journey records visited cells, including its dawn checkpoint. Version 4 reads earlier saves, reveals the saved position and restores 45 uses to legacy normal swords and Thorn Blades in inventory, chests and loose drops.

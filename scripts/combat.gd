@@ -210,7 +210,7 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 	player.recoil = (source.direction_to(player.position) if source.is_finite() and source != player.position else -player.aim)*(320 if knockback else 210)
 	attacked.emit("thump")
 
-func strike(enemy: CharacterBody2D, amount: float, player_hit := true) -> void:
+func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF) -> void:
 	if enemy not in enemies or (enemy.boss and enemy.boss.hidden()):
 		return
 	if not enemy.life.hit(Vitality.Team.PLAYER,amount):
@@ -223,7 +223,7 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true) -> void:
 		enemy.route.clear()
 		enemy.repath = 0.0
 	enemy.hit_stop = 0.2
-	var away := player.position.direction_to(enemy.position)
+	var away := (source if source.is_finite() else player.position).direction_to(enemy.position)
 	enemy.push = (away if not away.is_zero_approx() else player.aim)*(150 if enemy.boss else 320)
 	enemy.flash = 0.5
 	enemy.calm = 0

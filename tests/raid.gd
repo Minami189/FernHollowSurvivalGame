@@ -47,7 +47,7 @@ func run() -> void:
 	c.strike(attacker,999)
 	c.set_physics_process(false)
 	waves.set_physics_process(false)
-	for day in range(1,6):
+	for day in [1,2,3,5,6,11]:
 		state.day = day
 		state.night = true
 		var previous := 0

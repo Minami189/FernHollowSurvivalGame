@@ -46,7 +46,7 @@ func run() -> void:
 	check(f.bag.slots[4].ammo==29,"one charge per cast")
 	c.attack()
 	check(f.bag.slots[4].ammo==29,"cooldown enforced")
-	for i in 42:
+	for i in 69:
 		await physics_frame
 	check(a.life.current==32 and c.spores.is_empty(),"swept spore hit")
 	check(a.alerted and b.alerted and b.position.x < 1200 and not d.alerted,"alert limited to one hop")
@@ -84,6 +84,9 @@ func run() -> void:
 	a.advance(1.2,c)
 	a.advance(0.8,c)
 	check(state.health==84,"single explicit hit")
+	check(p.stun_time==0.2,"player hit stun")
+	p.advance(0.2,Vector2.ZERO,Vector2.LEFT,false)
+	p.position = Vector2(1020,460)
 	p.aim = Vector2.LEFT
 	c.attack()
 	check(a.life.current==32,"melee ignores targets behind")

@@ -1,5 +1,11 @@
 # Current field tuning
 
+Each 1,200-second cycle starts with daylight. Night starts at 20% and gains two percentage points per day until reaching 40% on day 11. Nights 1–5 have two waves. From night 6 there are three. The final early wave can flank the player.
+
+Ordinary hits cause 0.2 seconds of stun and a 320-unit/s initial shove. Bosses receive reduced knockback. Chickens have 16 HP. The Mottle thrusts along a straight lane. The Skipper commits to its charge at release. With all moves available, Swamp Puppy weights bite, smack and gurgle at 48, 28 and 24. Its 10% double uses a 0.3-second second windup.
+
+The Rose Sprite heals the party for 5 HP every two seconds within 148 units. The Lantern Imp provides light only. Wild Rosebalm, Loomfern, Glass Reed, Stormbell, Honeyhazel and Sunspire regrow after three dawns. Other wild plants return after one. Regrowth waits until the player leaves the immediate area.
+
 The normal sword and Thorn Blade each last 45 swings, 25% more than the axe. Each attack costs one use regardless of how many targets it hits. Ice sabre durability is unchanged. Direct player hits within the enemy's pursuit range restart its four-second chase, including during a return home. Den limits still apply. The Lantern Imp lights a 144-unit radius without attacking or providing healing.
 
 The normal sword has a 1.25 s interval. Thorn blade and ice sabre retain 0.75 s. All three deal 60% damage to each creature when a swing connects with multiple creatures. Walking speed drops to 70% during the active swing or shot (up to 0.24 s). Dash and recoil are independent. Map generation checks for a wild Rosebalm in the starting basin, placing one if missing. Older saves run that check once on migration.

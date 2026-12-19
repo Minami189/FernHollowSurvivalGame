@@ -24,7 +24,7 @@ The normal sword recovers in 1.25 seconds. Other melee weapons recover in 0.75 s
 ## New wildlife and hostiles
 
 - Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
-- The Quillback aims at a fixed point. Process its spines into Needle. Combine one Needle and two Pulp for a Pip Archer.
+- The Quillback tracks the target during its warning. Process its spines into Needle. Combine one Needle and two Pulp for a Pip Archer.
 - Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. One Ichor and two Nectar make a Rose Sprite at the lab.
 - Frost Maws channel a slowing field for 25 damage. One Rime and two Chime make a Thunder Finch.
 - Burning Axolotls flank in threes around fire pits and explode on death. One Spark and two Ray make a Sun Wisp. Its mark heals 18 without damaging enemies.
@@ -44,7 +44,7 @@ Press F to interact with the nearest available station, chest, fire, lab core, v
 
 Wake up with an empty pack. Space skips the opening. Click nearby sticks and loose flint, then harvest vines by hand. Press C and use 2 sticks, 1 vine and 1 flint to craft the first workbench. Equip the kit and place it on a green tile. The first pickup of a material shows any recipes it unlocks. Cross Alder Ford for the green marshes and mossy trees of Mirewood.
 
-Select an item in hotbar slots 1–8 to equip it. Drag between hotbar slots to move, swap or merge items. Release outside the bar to cancel. In the inventory, click an item and then a hotbar slot to move it. A construction item or an intact plant automatically shows a grid. Left click an open green tile within 200 units to use one item. Switch slots to leave. The original campfire remains fixed.
+Select an item in hotbar slots 1–8 to equip it. Drag between visible pack, hotbar and chest slots to move, swap or merge items. Release outside the slots to cancel. In the inventory, click an item and then a hotbar slot to move it. A construction item or an intact plant automatically shows a grid. Left click an open green tile within 200 units to use one item. Switch slots to leave. The original campfire remains fixed.
 
 | Item | Where | Cost |
 |---|---|---|
@@ -72,7 +72,7 @@ Press V for the map. Fog hides terrain and markers until you travel nearby. Expl
 | Honeyfen, northeast | Glass Reed and Stormbell | Rimefang |
 | Cinder Vale, southeast | Coalroot and Sunspire | Cinder Maw |
 
-Each grove hosts one of the local plants. See [Stage 7](STAGE_7.md) for den and wave rules. The initial basin has only widespread species. In the wilderness the base roll is 52% common, 44% local and 4% foreign. Rolls from a later region revert to common species. This keeps rare finds possible without introducing advanced material early. Briars, Skippers and Mottles roam all three regions. Wild plants and bosses are finite per run. Procedural encounters and regional resource scatter supplement the authored starting clearing.
+Each grove hosts one of the local plants. See [Stage 7](STAGE_7.md) for den and wave rules. The initial basin has only widespread species. In the wilderness the base roll is 74% common, 24% local and 2% foreign. Rolls from a later region revert to common species. This keeps rare finds possible without introducing advanced material early. Briars, Skippers and Mottles roam all three regions. Wild plants regrow near their former locations after one or three dawns. Bosses remain unique. Procedural encounters and regional resource scatter supplement the authored starting clearing.
 
 ## River progression
 
@@ -112,7 +112,7 @@ Each mobile form uses its own sprite in the world, inventory and hotbar. F6 show
 | Lantern Imp | A mobile light source that shelters the player from darkness. It does not attack or heal. |
 | Shellback | 96 HP, 40% armor. Draws ordinary enemies within 160 units and retaliates when hit with a 5 damage slam within 84 units. |
 | Pip Archer | A winged melon archer shoots black seeds at up to 235 units. |
-| Rose Sprite | Heals nearby allies and the player. |
+| Rose Sprite | Heals nearby party members for 5 HP every two seconds. |
 | Silk Runner | Protects nearby allies and the player with 25% damage reduction. |
 | Orchard Hart | While deployed anywhere, the Hart blocks any incoming player damage, including starvation and darkness, and surrounds you with moving grass for two seconds. You can walk, dash and attack. Hits during protection do not extend it. The shared 20-second cooldown begins when protection triggers. Its countdown appears beside the party order. |
 | Spine Hound | Rolls at enemies every 10 seconds for 9 damage. Stuns ordinary foes for 1.6 seconds. |

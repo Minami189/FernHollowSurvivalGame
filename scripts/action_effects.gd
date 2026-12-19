@@ -168,6 +168,19 @@ func _on_struck(key: String) -> void:
 	set_process(true)
 	queue_redraw()
 
+var petal_wait := 0.0
+func petals(center: Vector2,kind: String) -> void:
+	if petal_wait>0:
+		return
+	petal_wait = 0.7
+	var tint := Color("ff7198") if kind=="balm" else Color("85e8fa")
+	for i in 12:
+		var heading := Vector2.RIGHT.rotated(TAU*i/12)
+		particles.append({"bubble":false,"petal":true,"time":-0.02*i,"life":0.94,
+			"start":center+heading*15-Vector2(0,10),"velocity":heading*24-Vector2(0,78),
+			"color":tint.lightened(0.32 if i%2 else 0.0),"size":5})
+	set_process(true)
+
 func _heal(target: Node2D) -> void:
 	# Limit continuous regeneration to a single rising cluster per recipient.
 	if not healing.has(target):
@@ -198,6 +211,7 @@ func draw_heals() -> void:
 			draw_rect(Rect2(point+Vector2(5,-6),Vector2(2,2)),Color("c1ffad",alpha))
 
 func _process(delta: float) -> void:
+	petal_wait = maxf(0,petal_wait-delta)
 	for target in healing.keys():
 		healing[target] += delta
 		if not is_instance_valid(target) or healing[target]>=HEAL_TIME:
@@ -245,11 +259,14 @@ func _draw() -> void:
 	if field.lab_position.is_finite():
 		bubbles(self,field.lab_position+Vector2(0,-36))
 	for particle in particles:
-		if particle.bubble:
+		if particle.bubble or particle.time<0:
 			continue
 		var t: float = particle.time
-		var point: Vector2 = particle.start + particle.velocity*t + Vector2(0,370*t*t)
+		var point: Vector2 = particle.start + particle.velocity*t + Vector2(0,(46 if particle.has("petal") else 370)*t*t)
 		var color: Color = particle.color
 		color.a = 1.0-smoothstep(0.6,1.0,t/particle.life)
 		draw_set_transform(point.round(),t*particle.velocity.x*0.15)
 		draw_rect(Rect2(0,0,particle.size,2),color)
+		if particle.has("petal"):
+			draw_rect(Rect2(1,-1,3,4),color)
+			draw_rect(Rect2(1,-1,2,1),color.lightened(0.5))

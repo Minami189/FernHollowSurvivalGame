@@ -1,0 +1,178 @@
+extends RefCounted
+
+const Pack = preload("res://scripts/pack.gd")
+const Atlas = preload("res://scripts/atlas.gd")
+const Book = preload("res://scripts/crafting.gd")
+const Art = preload("res://scripts/hud_art.gd")
+var goal := Vector2.INF
+var message := ""
+var wait := 0.0
+
+func point(text: String,destination := Vector2.INF) -> void:
+	message = text
+	goal = destination
+
+func locate(g: Node,id: String) -> Vector2:
+	var p: Vector2 = g.player.position
+	var closest := Vector2.INF
+	for drop in g.field.drops.values():
+		if drop.item.id==id and p.distance_squared_to(drop.pos)<p.distance_squared_to(closest):
+			closest = drop.pos
+	if closest.is_finite():
+		return closest
+	for site in g.field.sites.values():
+		if site.id!=id or site.wait>0 or (id=="stone" and not site.get("loose",false) and g.field.bag.total("pick")==0):
+			continue
+		if p.distance_squared_to(site.pos)<p.distance_squared_to(closest):
+			closest = site.pos
+	return closest
+
+func plant_spot(g: Node,id: String) -> Vector2:
+	var p: Vector2 = g.player.position
+	var best := Vector2.INF
+	for plant in g.plants:
+		if plant.wild and (id=="" or plant.kind==id) and p.distance_squared_to(plant.position)<p.distance_squared_to(best):
+			best = plant.position
+	return best
+
+func make(g: Node,id: String) -> void:
+	var f: Node = g.field
+	var title: String = Pack.CATALOG[id].title
+	for r in Book.RECIPES:
+		if r.output!=id or r.refill:
+			continue
+		for cost in r.costs:
+			var missing: int = r.costs[cost]-f.bag.total(cost)
+			if missing<=0:
+				continue
+			if f.chest.total(cost)>=missing:
+				point("F  •  Take "+Pack.CATALOG[cost].title+" from storage",f.nearest_station("chest_kit",f.chest_position))
+				return
+			var dest := locate(g,cost)
+			if not dest.is_finite() and cost=="stone" and f.bag.total("pick")==0:
+				make(g,"pick")
+				return
+			point("%s   •   Gather %d %s"%[title,missing,Pack.CATALOG[cost].title],dest)
+			return
+		point("C  •  Craft "+title+(" at the workbench" if r.station=="Workbench" else ""),f.bench_position if r.station=="Workbench" else g.player.position)
+		return
+
+func equip(g: Node,id: String,verb: String) -> void:
+	var f: Node = g.field
+	var title: String = Pack.CATALOG[id].title
+	for i in f.bag.slots.size():
+		if f.bag.slots[i].get("id")!=id:
+			continue
+		if i>=Pack.BAR:
+			point("E  •  Move "+title+" to your hotbar")
+		elif f.selected!=i:
+			point("%d  •  Equip %s"%[i+1,title])
+		else:
+			point("Left-click to "+verb+" "+title)
+		return
+
+func refresh(g: Node) -> void:
+	var f: Node = g.field
+	var s = g.session.state
+	var p: Vector2 = g.player.position
+	var fire: Vector2 = g.session.fire.position
+	var bag: Pack = f.bag
+	point("")
+	if s.night or s.duration()-s.elapsed<55:
+		if p.distance_to(fire)>s.tuning.reach:
+			point("Return to the campfire   •   F to stoke",fire)
+		elif s.fuel<maxf(120,s.duration()-s.elapsed if s.night else 240):
+			if s.wood>0:
+				point("F  •  Stoke the campfire with wood",fire)
+			elif bag.total("axe")>0:
+				point("Use the axe for wood   •   F to stoke",locate(g,"wood"))
+			else:
+				point("Craft an axe to collect firewood",f.bench_position)
+		return
+	if not f.bench_position.is_finite():
+		if bag.total("bench_kit")>0:
+			equip(g,"bench_kit","place")
+		else:
+			make(g,"bench_kit")
+		return
+	for id in ["axe","sword"]:
+		if not f.crafting.discovered.has(id):
+			make(g,id)
+			return
+	if not f.planted_once and not f.core_taken:
+		for stack in bag.slots:
+			if stack.get("id") in Atlas.FLORA:
+				equip(g,stack.id,"plant")
+				return
+		for drop in f.drops.values():
+			if drop.item.id in Atlas.FLORA:
+				point("F  •  Collect the plant to grow an ally",drop.pos)
+				return
+		point("Defeat a wild plant and plant its drop",plant_spot(g,""))
+		return
+	if not f.core_taken:
+		point("F  •  Recover the core at the old lab",f.ruin_position)
+		return
+	if not f.lab_position.is_finite():
+		if bag.total("lab_kit")>0:
+			equip(g,"lab_kit","place")
+		else:
+			make(g,"lab_kit")
+		return
+	if f.summoned_once:
+		return
+	for stack in bag.slots:
+		if stack.get("id","").begins_with("ally_"):
+			equip(g,stack.id,"summon")
+			return
+	for seed in Atlas.FLORA:
+		var part: String = Atlas.FAUNA[Atlas.FLORA[seed][3]][2]
+		if bag.total(Atlas.FLORA[seed][1])>=2 and bag.total(part)>0:
+			point("F  •  Mix "+Atlas.FLORA[seed][4]+" at the deconstructor",f.lab_position)
+			return
+	if bag.total("glow")<2:
+		if bag.total("light_plant")>0:
+			point("F  •  Process Light Plant into Glow",f.lab_position)
+		else:
+			var drop := locate(g,"light_plant")
+			point("Lantern Imp  •  Collect a Light Plant",drop if drop.is_finite() else plant_spot(g,"light_plant"))
+	elif bag.total("husk")>0:
+		point("F  •  Process Briar husk into a core",f.lab_position)
+	else:
+		var closest := locate(g,"husk")
+		if not closest.is_finite():
+			for actor in g.arena.enemies:
+				if actor.species=="briar" and p.distance_to(actor.position)<p.distance_to(closest):
+					closest = actor.position
+			if not closest.is_finite():
+				for den in g.arena.wild.dens:
+					if den.species=="briar" and den.hp>0 and p.distance_to(den.pos)<p.distance_to(closest):
+						closest = den.pos
+		point("Lantern Imp  •  Collect a Briar husk",closest)
+
+func paint(hud: Control,g: Node) -> void:
+	if message.is_empty():
+		return
+	var center := hud.size*0.5
+	Art.label(hud,Vector2(center.x,20),message,Art.CREAM,14)
+	var spot := Vector2.INF
+	if message.begins_with("C  •") and goal.is_finite() and goal.distance_to(g.player.position)<=g.field.station_reach:
+		spot = hud.get_node("../PackUI").shortcut_point("C")
+	elif goal.is_finite():
+		spot = g.get_global_transform_with_canvas()*goal
+	elif message.begins_with("E  •"):
+		spot = hud.get_node("../PackUI").shortcut_point("E")
+	elif message[0].is_valid_int():
+		spot = hud.get_node("../PackUI").box(int(message[0])-1,false).get_center()
+	if not spot.is_finite():
+		return
+	var target := spot-Vector2(0,38)
+	if goal.is_finite() and goal.distance_to(g.player.position)<=g.field.station_reach and message.begins_with("F  •"):
+		target = spot-Vector2(0,123)
+	var pin := target.clamp(Vector2(95,120),hud.size-Vector2(95,92))
+	var dir := Vector2.DOWN if pin==target else pin.direction_to(spot)
+	var wing := dir.orthogonal()
+	pin += dir*sin(Time.get_ticks_msec()*0.006)*3
+	var arrow := PackedVector2Array([pin-dir*10-wing*8,pin,pin-dir*10+wing*8])
+	hud.draw_polyline(arrow,Art.INK,7)
+	hud.draw_polyline(arrow,Color("ffdb74"),3)

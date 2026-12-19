@@ -41,11 +41,11 @@ func _initialize() -> void:
 
 func run() -> void:
 	var pack := Pack.new()
-	check(pack.slots.size()==15 and pack.insert(Pack.make("wood",300)), "15 capped stacks")
+	check(pack.slots.size()==20 and pack.insert(Pack.make("wood",400)), "20 capped stacks")
 	var before := pack.snapshot()
 	check(not pack.insert(Pack.make("wood")) and pack.snapshot()==before,"capacity rollback")
 	pack.take(0,5)
-	check(not pack.insert(Pack.make("wood",6)) and pack.total("wood")==295,"partial stack overflow rejected")
+	check(not pack.insert(Pack.make("wood",6)) and pack.total("wood")==395,"partial stack overflow rejected")
 	pack = Pack.new()
 	pack.insert(Pack.make("vine",9))
 	check(pack.move(0,pack,8,true) and pack.slots[8].count==5 and pack.slots[0].count==4,"odd split")
@@ -116,6 +116,11 @@ func run() -> void:
 	f.player.position = f.chest_position
 	press(KEY_F)
 	check(f.storing and f.opened and not paused,"chest opens without pause")
+	check(f.chest.slots.size()==30,"thirty chest slots")
+	drag(ui,0,29,false,true)
+	drag(ui,29,19,true)
+	check(pack.slots[19].get("id")=="axe","last chest and pack slots reachable")
+	drag(ui,19,0)
 	drag(ui,0,0,false,true)
 	check(f.chest.total("axe")==1 and pack.total("axe")==0,"drag bar to chest")
 	drag(ui,0,8,true)
@@ -155,6 +160,7 @@ func run() -> void:
 	f.session.state.hunger = 90
 	press(KEY_4)
 	press(KEY_X)
+	f.advance_use(0.46)
 	check(f.session.state.hunger==100 and pack.total("berries")==1,"food caps and consumes one")
 	press(KEY_X)
 	check(pack.total("berries")==1,"no waste at full hunger")

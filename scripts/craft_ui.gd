@@ -201,7 +201,8 @@ func _draw() -> void:
 			title = product+"  +%d" % remaining
 	label(356,78,title,MINT,18)
 	var available := recipe.station == "Pack" or field.stations().has(recipe.station)
-	label(308,116,recipe.station + ("   /   In reach" if available else "   /   Out of reach"),GOLD if available else ALERT)
+	label(308,106,Pack.purpose(recipe.output),Art.CREAM,12)
+	label(308,128,recipe.station + ("   /   In reach" if available else "   /   Out of reach"),GOLD if available else ALERT,12)
 	label(308,151,"MATERIALS",DIM,12)
 	label(541,151,"HAVE / NEED",DIM,12)
 	var row := 181

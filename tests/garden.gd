@@ -25,9 +25,9 @@ func run() -> void:
 	var start: Vector2 = p.position
 	c.hurt_player(5,start-Vector2(30,0))
 	check(fx.voices.thump.playing and p.recoil.x>0,"impact sound and direction")
-	for i in 10:
+	for i in 15:
 		await physics_frame
-	check(p.position.x-start.x>7 and p.position.x-start.x<15 and p.recoil.is_zero_approx(),"small decaying push")
+	check(p.position.x-start.x>25 and p.position.x-start.x<43 and p.recoil.is_zero_approx(),"stronger decaying push")
 	c.hurt_player(0,start)
 	check(p.recoil.is_zero_approx(),"rejected damage")
 	p.position = start
@@ -52,6 +52,8 @@ func run() -> void:
 	g.hostile(wild,0.01)
 	g.hostile(wild,1)
 	check(p.recoil.x<0,"plant strikes player")
+	p.advance(0.2,Vector2.ZERO,Vector2.RIGHT,false)
+	p.position = start
 	p.recoil = Vector2.ZERO
 	s.health = 95
 	f.selected = 5

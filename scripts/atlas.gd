@@ -140,6 +140,12 @@ static func habitat(id: String) -> String:
 static func hybrid(id: String) -> String:
 	return "ally_"+id
 
+static func common_plant(rng: RandomNumberGenerator) -> String:
+	var weights := PackedFloat32Array()
+	for id in COMMON:
+		weights.append(0.18 if id in ["balm","loom"] else 1.0)
+	return COMMON[rng.rand_weighted(weights)]
+
 static func plant_roll(area: int,rng: RandomNumberGenerator) -> String:
 	var pool: Array = COMMON
 	var roll := rng.randf()

@@ -89,10 +89,18 @@ func run() -> void:
 	bag.slots[0] = Pack.make("berries",3)
 	c.survival.hunger = 40
 	click(Vector2(650,260))
+	check(f.use_left>0 and bag.total("berries")==3,"consumption waits for animation")
+	f.selected = 1
+	f.selected = 0
+	f.advance_use(0.46)
+	check(bag.total("berries")==3,"switch cancels eating")
+	click(Vector2(650,260))
+	f.advance_use(0.46)
 	check(bag.total("berries")==2 and c.survival.hunger>40 and not c.held,"one click eats one berry")
 	bag.slots[0] = Pack.make("patch")
 	c.survival.health = 60
 	click(Vector2(650,260))
+	f.advance_use(0.46)
 	check(bag.total("patch")==0 and c.survival.health==85,"click uses patch")
 	for i in 8:
 		bag.slots[i] = Pack.make(["sword","thorn","ice_sabre","shell","core","pulp","cord","melon"][i])

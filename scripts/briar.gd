@@ -125,6 +125,8 @@ func advance(delta: float, arena: Node2D) -> void:
 	flash = maxf(0,flash-delta)
 	if hit_stop>0:
 		hit_stop = maxf(0,hit_stop-delta)
+		if hit_stop<0.000001:
+			hit_stop = 0.0
 		if not attached:
 			velocity = push
 			move_and_slide()

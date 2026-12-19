@@ -8,6 +8,10 @@ var speed := 1.0
 
 func _ready() -> void:
 	state.guard = $"../Garden".protect_player
+	state.darkness_hit.connect(func() -> void:
+		player.stun_time = maxf(0.2,player.stun_time)
+		player.recoil = -player.aim*320
+		$"../Foraging".cancel_use())
 
 func distance() -> float:
 	return player.global_position.distance_to(fire.global_position)

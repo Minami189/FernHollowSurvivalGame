@@ -62,6 +62,25 @@ func read(path: String) -> Dictionary:
 		for state in [data.dawn,data.resume]:
 			if not migrate_v2(state):
 				return {}
+	if version<4:
+		for state in [data.dawn,data.resume]:
+			if not state is Dictionary or not state.get("life") is Dictionary or not state.get("field") is Dictionary:
+				return {}
+			if not state.life.get("items") is Array or not state.field.get("chest") is Array:
+				return {}
+			if not state.get("combat") is Dictionary or not state.combat.get("actors") is Dictionary:
+				return {}
+			for actor in state.combat.actors.values():
+				if not actor is Dictionary:
+					return {}
+				actor.merge({"push":Vector2.ZERO,"hit_stop":0.0,"charge":Vector2.ZERO})
+			state.field.merge({"planted_once":false,"summoned_once":false})
+			if state.life.items.size()==15:
+				for i in 5:
+					state.life.items.append({})
+			if state.field.chest.size()==8:
+				for i in 22:
+					state.field.chest.append({})
 	if not validate.call(data.dawn) or not validate.call(data.resume):
 		return {}
 	if version<4:
@@ -80,6 +99,19 @@ func migrate_v3(state: Dictionary) -> void:
 	for stack in stacks:
 		if stack.get("id") in Pack.WEARING_BLADES and stack.durability==0:
 			stack.durability = Pack.CATALOG[stack.id].durability
+	var life: Dictionary = state.life
+	var night_share := minf(0.4,0.2+0.02*(life.day-1))
+	life.elapsed *= 2*(night_share if life.night else 1.0-night_share)
+	var waves: Dictionary = state.combat.waves
+	if life.night:
+		var count := 2 if life.day<6 else 3
+		waves.launched = mini(waves.launched,count)
+		waves.next = 12.0+1200*night_share*waves.launched/count
+	for actor in state.combat.actors.values():
+		if actor.species=="chicken":
+			actor.hp *= 2
+		elif actor.species in ["mottle","skipper"]:
+			actor.reach = preload("res://scripts/atlas.gd").FAUNA[actor.species][6]
 	var chart := preload("res://scripts/exploration.gd").new()
 	chart.visit(state.hero.position)
 	state.map_cover = chart.cover

@@ -30,6 +30,8 @@ var bolts := PackedVector2Array()
 
 func _ready() -> void:
 	role = Atlas.ROLES[kind]
+	if kind=="balm":
+		pulse = 2.0
 	if role=="Armored":
 		maximum = Atlas.TRAITS.light_plant.hp*3 if kind=="pumpkin" else 80
 	hp = maximum
@@ -84,7 +86,7 @@ func slam() -> void:
 	flash = 0.36
 	garden.plant_effect.emit("thump",position,Color("ffb44f"))
 	for enemy in garden.targets(self,position,84):
-		garden.hurt_foe(enemy,5)
+		garden.hurt_foe(enemy,5,position)
 
 func tag(enemy: Node2D) -> String:
 	return str(enemy.name) if enemy is CharacterBody2D else "plant"+str(enemy.position)
@@ -104,7 +106,7 @@ func chain(first: Node2D) -> void:
 	for i in 3:
 		hit.append(target)
 		bolts.append(target.position)
-		garden.hurt_foe(target,5)
+		garden.hurt_foe(target,5,position)
 		var next: Node2D
 		for enemy in garden.targets(target,target.position,110):
 			if enemy not in hit:
@@ -138,7 +140,7 @@ func channel(delta: float) -> bool:
 	var offset := mark-position
 	if kind=="burr":
 		if offset.length()<32:
-			garden.hurt_foe(foe,9)
+			garden.hurt_foe(foe,9,position)
 			if foe is CharacterBody2D and not foe.boss:
 				foe.stunned = 1.6
 				foe.windup = 0
@@ -153,13 +155,27 @@ func channel(delta: float) -> bool:
 		pulse -= delta
 		if pulse<=0 and offset.length()<=42:
 			pulse = 0.5
-			garden.hurt_foe(foe,3)
+			garden.hurt_foe(foe,3,position)
 			garden.plant_effect.emit("fire",mark,Color("ff7839"))
 	remaining = maxf(0,remaining-delta)
 	return true
 
 # Pick short, reachable moves within the player's support radius. Keep a goal
 # between decisions so changes in enemy position don't flip the route each tick.
+func threatened(enemy: Node2D,p: Vector2) -> bool:
+	if enemy is StaticBody2D:
+		return enemy.warning>0 and enemy.aim.distance_to(p)<42
+	if enemy.boss and enemy.boss.move!="":
+		return enemy.boss.contains(enemy.position,p)
+	if enemy.windup<=0 and enemy.charge==Vector2.ZERO:
+		return false
+	if enemy.species=="skipper":
+		var path: Vector2 = enemy.charge if enemy.charge!=Vector2.ZERO else enemy.position.direction_to(enemy.target)*enemy.stats.reach
+		return Geometry2D.get_closest_point_to_segment(p,enemy.position,enemy.position+path).distance_to(p)<35
+	if enemy.stats.reach>100:
+		return p.distance_to(enemy.target)<enemy.stats.impact_radius+12
+	return enemy.in_slash(p)
+
 func follow_point(hero: Vector2,delta: float,index: int,reach: float) -> Vector2:
 	var guard_mode: bool = garden.order==1
 	var melee := role=="Armored"
@@ -169,6 +185,14 @@ func follow_point(hero: Vector2,delta: float,index: int,reach: float) -> Vector2
 	if not melee and garden.order!=2 and gap<200:
 		foes = garden.targets(self,position,reach+65)
 	var kite := not foes.is_empty()
+	var support := role in ["Medic","Healer","Lantern","Guardian","Protector"]
+	var danger := false
+	for foe in foes:
+		if threatened(foe,position):
+			danger = true
+			break
+	if danger:
+		decision = minf(decision,0.08)
 	decision -= delta
 	if kite!=evading or last_order!=garden.order:
 		decision = 0
@@ -184,7 +208,7 @@ func follow_point(hero: Vector2,delta: float,index: int,reach: float) -> Vector2
 	var phase := index*2.4+step_index*1.21+sin(step_index*2.05+index)*0.52
 	var radius := leash*(0.52+0.35*(0.5+0.5*sin(step_index*1.78+index)))
 	var preferred := hero+Vector2.RIGHT.rotated(phase)*radius
-	decision = 0.28 if kite else 1.65+0.58*sin(phase)
+	decision = (0.10 if danger else 0.24) if kite else 1.65+0.58*sin(phase)
 	var best := -INF
 	offset_goal = Vector2.ZERO
 	for i in 16:
@@ -205,11 +229,11 @@ func follow_point(hero: Vector2,delta: float,index: int,reach: float) -> Vector2
 				nearest = minf(nearest,candidate.distance_to(enemy.position))
 				var path_gap := Geometry2D.get_closest_point_to_segment(enemy.position,position,candidate).distance_to(enemy.position)
 				score -= maxf(0,42-path_gap)*2
-				if enemy is CharacterBody2D and enemy.windup>0 and candidate.distance_to(enemy.target)<enemy.stats.impact_radius+12:
-					score -= 200
-			var desired := reach*0.76
+				if threatened(enemy,candidate):
+					score -= 560 if support else 350
+			var desired := 185.0 if support else reach*0.82
 			score -= absf(nearest-desired)*(1.6 if nearest<desired else 0.8)
-			if nearest>reach-8:
+			if not support and nearest>reach-8:
 				score -= 46
 			if foes[0] is CharacterBody2D and not garden.arena.clear_path(candidate,foes[0].position):
 				score -= 62
@@ -234,7 +258,7 @@ func _physics_process(delta: float) -> void:
 		regroup = true
 	if regroup and position.distance_to(hero)<86:
 		regroup = false
-	if regroup or garden.order==2 or role in ["Healer","Lantern"] or kind=="pumpkin":
+	if regroup or garden.order==2 or role in ["Healer","Medic","Lantern"] or kind=="pumpkin":
 		remaining = 0
 		focus = ""
 		travel(hero if regroup else anchor,delta)
@@ -251,7 +275,7 @@ func _physics_process(delta: float) -> void:
 			focus = tag(candidate)
 			break
 	if locked and (position.distance_to(locked.position)>reach or not garden.visible_target(self,locked)):
-		anchor = locked.position
+		anchor = locked.position if role=="Armored" else locked.position+locked.position.direction_to(position)*reach*0.72
 	elif locked and cooldown<=0:
 		var foe := locked
 		goal = foe.position
@@ -271,13 +295,13 @@ func _physics_process(delta: float) -> void:
 				cooldown = {"coal":4.0,"burr":10.0,"flare":5.0}[kind]
 				pulse = 0.5
 				if kind=="coal":
-					garden.hurt_foe(foe,7)
+					garden.hurt_foe(foe,7,position)
 				garden.plant_effect.emit("bud_charge",position,Color.WHITE)
 			_:
 				tracer = 0.16
 				if kind=="melon":
 					cooldown = 0.9
-				garden.hurt_foe(foe,14 if Atlas.FLORA[kind][3] in Atlas.BOSSES else 8)
+				garden.hurt_foe(foe,14 if Atlas.FLORA[kind][3] in Atlas.BOSSES else 8,position)
 	var strolling: bool = focus=="" and not evading and role!="Armored" and garden.player.velocity.length()<5 and position.distance_to(hero)<120
 	travel(anchor,delta,78.0 if strolling else 205.0)
 

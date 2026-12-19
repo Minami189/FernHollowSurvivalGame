@@ -35,7 +35,7 @@ func begin(day: int) -> void:
 func announce() -> void:
 	var first := (last_sector+rng.randi_range(2,6))%8
 	sectors.assign([available_sector(first)])
-	if launched>=2 or night>=3:
+	if launched>=1 or night>=3:
 		var flank := available_sector((sectors[0]+rng.randi_range(3,5))%8)
 		if not sectors.has(flank):
 			sectors.append(flank)
@@ -101,7 +101,6 @@ func dispatch() -> void:
 	var actor: CharacterBody2D = arena._spawn("Raid%d"%serial,location,species)
 	actor.origin = "wave"
 	actor.alerted = true
-	# Skippers in the later groups spit at a marked position from behind the front line.
 	if rules.ranged_variants.has(species) and (launched>=3 or night>=2):
 		actor.stats.reach = rules.ranged_variants[species]
 		actor.stats.windup = 1.0
@@ -117,6 +116,10 @@ func dawn() -> void:
 				actor.origin = "orphan"
 				continue
 			actor.origin = "retreat"
+			actor.charge = Vector2.ZERO
+			actor.calm = 0
+			actor.stunned = 0
+			actor.grass_time = 0
 			actor.alerted = false
 			actor.windup = 0
 			actor.barrier = false

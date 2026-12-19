@@ -99,6 +99,7 @@ func summon(id: String) -> bool:
 		field.tell("Need open ground")
 		return false
 	add_pet(id,point)
+	field.summoned_once = true
 	field.tell(Atlas.FLORA[id][4]+" joined • "+Atlas.ROLES[id])
 	return true
 
@@ -188,6 +189,7 @@ func damage(plant: Plant, amount: float) -> void:
 				fallen_burrs.append(plant.position+plant.burr_offset(i))
 			queue_redraw()
 		if plant.wild:
+			$"../Wilderness".reseed(plant)
 			field.spawn_drop(Pack.make(plant.kind),plant.position)
 		remove(plant)
 
@@ -235,13 +237,13 @@ func targets(source: Node2D,center: Vector2,radius: float) -> Array[Node2D]:
 	found.sort_custom(func(a: Node2D,b: Node2D) -> bool: return center.distance_squared_to(a.position)<center.distance_squared_to(b.position))
 	return found
 
-func hurt_foe(foe: Node2D,power: float) -> float:
+func hurt_foe(foe: Node2D,power: float,source := Vector2.INF) -> float:
 	if foe is Plant:
 		var before: float = foe.hp
 		damage(foe,power)
 		return before-maxf(0,foe.hp)
 	var before: float = foe.life.current
-	arena.strike(foe,power,false)
+	arena.strike(foe,power,false,source)
 	return before-maxf(0,foe.life.current)
 
 func protect_player() -> bool:
@@ -282,7 +284,18 @@ func damage_factor(point: Vector2) -> float:
 func tend_party(delta: float) -> void:
 	var life = session.state
 	if life.health>0 and supported(player.position,"Healer"):
+		if life.health<life.tuning.health_max:
+			$"../Effects".petals(player.position,"reed")
 		life.heal(delta*healing_rate)
+	for rose in allies:
+		if rose.kind!="balm":
+			continue
+		rose.pulse -= delta
+		if rose.pulse<=0.000001:
+			rose.pulse += 2.0
+			if player.position.distance_to(rose.position)<=support_radius and life.health<life.tuning.health_max:
+				$"../Effects".petals(player.position,"balm")
+			heal_circle(rose.position,support_radius,5)
 	for pet in allies:
 		var rate := 1.0 if illuminated(pet.position,false) else 0.0
 		if supported(pet.position,"Healer"):
@@ -337,6 +350,8 @@ func _physics_process(delta: float) -> void:
 			heal_ally(plant,delta)
 			if plant.cooldown<=0:
 				if plant.traits.has("heal") and plant.position.distance_to(player.position)<=125 and session.state.health>0:
+					if session.state.health<session.state.tuning.health_max:
+						$"../Effects".petals(player.position,plant.kind)
 					session.state.heal(plant.traits.heal*(1.05 if plant.boosted else 1.0))
 					plant.cooldown = 2.5
 		plant.queue_redraw()
@@ -379,8 +394,8 @@ func hostile(plant: Plant, delta: float) -> void:
 		plant.warning = 0
 		return
 	if plant.warning>0:
-		if plant.kind in ["hazel","loom"] and plant.warning>0.26:
-			plant.aim = plant.aim.move_toward(player.position,minf(delta,plant.warning-0.26)*180)
+		var tracking_range: float = plant.traits.get("hex",plant.traits.get("aura",180 if plant.traits.get("range",0)>100 else 86))
+		plant.aim = plant.position+(player.position-plant.position).limit_length(tracking_range)
 		plant.warning = maxf(0,plant.warning-delta)
 		if plant.warning<=0:
 			if plant.kind not in ["hazel","loom"]:
@@ -486,7 +501,7 @@ func defend(plant: Plant, delta: float) -> void:
 	if nearest is Plant:
 		damage(nearest,power)
 	else:
-		arena.strike(nearest,power,false)
+		arena.strike(nearest,power,false,plant.position)
 
 func cursor() -> Vector2:
 	return (get_canvas_transform().affine_inverse()*pointer).snapped(Vector2.ONE*GRID)
@@ -526,6 +541,8 @@ func place(p: Vector2) -> bool:
 	elif field.bag.slots[field.selected].get("id")==TYPES[choice]:
 		field.bag.take(field.selected,1)
 		spawn(TYPES[choice],p,false)
+		if TYPES[choice] in Atlas.FLORA:
+			field.planted_once = true
 	else:
 		return false
 	return true
