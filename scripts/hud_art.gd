@@ -47,6 +47,18 @@ static func label(canvas: CanvasItem,center: Vector2,value: String,tint := CREAM
 	canvas.draw_string_outline(font,base,value,HORIZONTAL_ALIGNMENT_LEFT,-1,height,5,INK)
 	canvas.draw_string(font,base,value,HORIZONTAL_ALIGNMENT_LEFT,-1,height,tint)
 
+static func paragraph(canvas: CanvasItem,center: Vector2,value: String,width: int,px := 13) -> void:
+	var line := ""
+	for word in value.split(" "):
+		var next := word if line.is_empty() else line+" "+word
+		if ThemeDB.fallback_font.get_string_size(next,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:
+			label(canvas,center,line,CREAM,px)
+			center.y += px+3
+			line = word
+		else:
+			line = next
+	label(canvas,center,line,CREAM,px)
+
 static func rim(canvas: CanvasItem,p: Vector2,r: float,bright := false) -> void:
 	canvas.draw_circle(p+Vector2(0,3),r+1,SHADOW)
 	canvas.draw_circle(p,r,INK)

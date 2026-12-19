@@ -282,6 +282,7 @@ func run() -> void:
 	press(KEY_F)
 	f.bag.spend("vine",1)
 	f.collect(Pack.make("flint"))
+	f.summoned_once = true # Test unrestricted recipe search.
 	garden.spawn("bench_kit",start+Vector2(0,60),false)
 	press(KEY_C)
 	var ui := world.get_node("Overlay/Recipes")

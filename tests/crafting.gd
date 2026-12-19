@@ -32,6 +32,7 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	var field := world.get_node("Foraging")
+	field.summoned_once = true # Free crafting after the tutorial.
 	var ui := world.get_node("Overlay/Recipes")
 	var pack: Pack = field.bag
 	var chest: Pack = field.chest

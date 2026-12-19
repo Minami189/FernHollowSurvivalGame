@@ -68,6 +68,17 @@ static func _static_init() -> void:
 		reload_recipe.refill = true
 		reload_recipe.deconstruct = false
 
+static func result_description(recipe: Recipe) -> String:
+	if not recipe.deconstruct:
+		return Pack.purpose(recipe.output)
+	var uses := PackedStringArray()
+	for other in RECIPES:
+		if not other.refill and other.costs.has(recipe.output):
+			var title: String = Pack.CATALOG[other.output].title
+			if title not in uses:
+				uses.append(title)
+	return "Used to make " + ", ".join(uses) + "." if not uses.is_empty() else Pack.purpose(recipe.output)
+
 var discovered: Dictionary = {}
 
 func observe(pack: Pack) -> void:

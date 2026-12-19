@@ -31,6 +31,7 @@ func run() -> void:
 	world.get_node("Foraging").layout_seed = 407
 	root.add_child(world)
 	var f := world.get_node("Foraging")
+	f.summoned_once = true # Exercise all crafting sounds after the tutorial.
 	f.chest.slots[7] = f.Pack.make("melon",3)
 	f.discover()
 	var fx := world.get_node("Effects")

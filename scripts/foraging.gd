@@ -46,6 +46,7 @@ var bench_position: Vector2:
 	get: return nearest_station("bench_kit")
 var lab_position: Vector2:
 	get: return nearest_station("lab_kit")
+var guide := preload("res://scripts/field_guide.gd").new()
 var crafting := Crafting.new()
 var crafting_open := false
 var active_station := ""
@@ -143,14 +144,25 @@ func discover(pickup_recipes: PackedStringArray = [], picking := false) -> void:
 			recipe_found.emit(recipe.output,recipe.title)
 	materials_changed.emit()
 
+func update_guide() -> void:
+	guide.refresh($"../Garden")
+
+func guided_lock(index: int) -> bool:
+	return not summoned_once and index!=guide.recipe_index
+
 func craft(index: int, commit := true) -> String:
 	if index < 0 or index >= Crafting.RECIPES.size() or get_tree().paused or session.state.health <= 0:
 		return "Unavailable"
 	discover()
+	if commit:
+		update_guide()
+	if guided_lock(index):
+		return "Locked during this guide step"
 	var recipe: Crafting.Recipe = Crafting.RECIPES[index]
 	var result := crafting.transact(recipe,bag,reserve(),stations(),selected,commit)
 	if commit and result.is_empty():
 		discover()
+		update_guide()
 		if recipe.deconstruct:
 			processed.emit("boil")
 		elif recipe.station == "Workbench":

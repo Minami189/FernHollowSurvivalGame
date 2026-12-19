@@ -175,7 +175,7 @@ The northwestern arena is a shallow pool. Crossing the shoreline hides the playe
 
 - Swamp Puppy marks a slow smack, bites down a long lane, then sprays bubbles in a widening cone. Step sideways during the warning.
 - Rimefang has a fast claw, a three-swipe Ravage with increasing reach, a 3-second Screech cone and a Tail strike with roughly five times the usual knockback distance. Its ten-second Furball roll outruns a walking player but turns slowly. Dodge across its path. Contact briefly stuns.
-- Cinder Maw burrows and breaches with a damaging segmented body. Rifts slow on impact. Meteors explode at the marked spot. During Ferocious Appetite the worm disappears and follows from underground. The mark stops tracking 0.512 seconds before the bite.
+- Cinder Maw burrows and breaches with a damaging segmented body. Rifts slow on impact. Meteors explode at the marked spot. During Ferocious Appetite the worm disappears and emerges at the spot locked when the dive began (clamped within 214 units of the lair center). Only Swamp Puppy's Gurgle and Rimefang's Screech track during windup, locking 0.50 seconds before release.
 
 F6 lists the moves for each boss. The internal identifiers and loot recipes remain compatible. Each boss independently selects a weighted move and approaches until it can use that move. A ×2 label warns of a double attack. Swamp Puppy has a 10% chance to repeat a normal attack. Rimefang and Cinder Maw have a 33% chance. The follow-up skips recovery and warns for 0.15 seconds for Rimefang or 0.12 seconds for the others. Specials and follow-ups cannot start another double. Guardian move data and hit geometry live in scripts/guardian.gd.
 

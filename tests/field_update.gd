@@ -156,6 +156,16 @@ func run() -> void:
 	previous.combat.waves.launched = 1
 	j.store.migrate_v4(previous)
 	check(previous.life.elapsed==90.0 and previous.combat.waves.next==102.0,"legacy night progress and next wave")
+	var tools := base.duplicate(true)
+	tools.life.items[0] = Pack.make("axe")
+	tools.life.items[0].durability = 18
+	tools.field.chest[0] = Pack.make("pick")
+	tools.field.chest[0].durability = 36
+	tools.field.drops["0"] = {"item":Pack.make("sword")}
+	tools.field.drops["0"].item.durability = 45
+	tools.life.items[1] = Pack.make("pumpkin_armor")
+	j.store.migrate_v5(tools)
+	check(tools.life.items[0].durability==27 and tools.field.chest[0].durability==54 and tools.field.drops["0"].item.durability==68 and tools.life.items[1].durability==120,"only tools and blades gain 50 percent durability")
 	var old := base.duplicate(true)
 	old.erase("map_cover")
 	old.field.erase("planted_once")
@@ -183,7 +193,7 @@ func run() -> void:
 	check(not migrated.is_empty(),"older journey can open")
 	if not migrated.is_empty():
 		j.restore(migrated.resume)
-		check(f.bag.slots.size()==20 and f.chest.slots.size()==30 and f.bag.slots[14].durability==45 and f.chest.slots[7].durability==45,"storage migration preserves slots and blades")
+		check(f.bag.slots.size()==20 and f.chest.slots.size()==30 and f.bag.slots[14].durability==68 and f.chest.slots[7].durability==68,"storage migration preserves slots and blades")
 	j.restore(base)
 	f.bag.slots[0] = Pack.make("sword")
 	for i in 12:

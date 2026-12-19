@@ -35,6 +35,15 @@ func click(pos: Vector2) -> void:
 		event.pressed = down
 		root.push_input(event,true)
 
+func inspect(unit: Node2D) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = unit.get_global_transform_with_canvas()*Vector2(0,-10)
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.pressed = true
+	root.push_input(event,true)
+	event.pressed = false
+	root.push_input(event,true)
+
 func run() -> void:
 	var world := preload("res://scenes/main.tscn").instantiate()
 	world.play_intro = false
@@ -60,7 +69,7 @@ func run() -> void:
 	check(g.plants.size()==before,"rose placement is idempotent")
 	for id in Pack.WEARING_BLADES:
 		bag.slots[0] = Pack.make(id)
-		check(bag.slots[0].durability==45,id+" starts at 45")
+		check(bag.slots[0].durability==68,id+" starts at 68")
 		bag.slots[0].durability = 1
 		c.recovery = 0
 		c.attack()
@@ -70,7 +79,7 @@ func run() -> void:
 	p.aim = Vector2.RIGHT
 	var a = w.spawn("boar",start+Vector2(35,0),"game")
 	c.attack()
-	check(bag.slots[0].durability==44 and c.recovery==1.25 and a.life.current==56,"normal sword single hit and cooldown")
+	check(bag.slots[0].durability==67 and c.recovery==1.25 and a.life.current==56,"normal sword single hit and cooldown")
 	c.attack()
 	check(a.life.current==56,"attack blocked during cooldown")
 	Input.action_press("move_right")
@@ -112,6 +121,34 @@ func run() -> void:
 	await capture("FieldMarker")
 	press(KEY_F)
 	check(f.active_station=="Deconstructor","F matches prompt")
+	f.core_taken = true
+	bag.insert(Pack.make("axe"))
+	bag.insert(Pack.make("light_plant"))
+	bag.insert(Pack.make("husk"))
+	bag.spend("core",1)
+	f.discover()
+	var blocked: int = Book.RECIPES.find_custom(func(r: Resource) -> bool: return r.output=="pulp")
+	ui.choice = blocked
+	click(ui.origin()+ui.ACTION.get_center())
+	check(bag.total("melon")==1 and ui.choice==ui.guided,"wrong mix blocked and guide refocused")
+	for output in ["glow","core","ally_light_plant"]:
+		check(ui.choice==ui.guided and Book.RECIPES[ui.choice].output==output,"guide selects "+output)
+		await capture("Guided_"+output)
+		click(ui.origin()+ui.ACTION.get_center())
+		check(bag.total(output)>0,"guided mix "+output)
+	check(f.craft(blocked)!="","summon step keeps other recipes locked")
+	press(KEY_ESCAPE)
+	check(g.summon("light_plant") and f.summoned_once,"first summon ends the guide")
+	bag.spend("ally_light_plant",1)
+	var guide := world.get_node("Overlay/Guide")
+	var flower = g.spawn("balm",start+Vector2(0,-85),false)
+	for ally in [flower,g.allies[0]]:
+		inspect(ally)
+		check(paused and guide.page==3 and guide.inspected==ally,"right-click shows "+ally.kind)
+		await capture("Ally_"+ally.kind)
+		press(KEY_ESCAPE)
+		check(not paused and guide.page==0,"close ally info")
+	press(KEY_F)
 	for id in ["caster","pulp","thorn"]:
 		ui.choice = Book.RECIPES.find_custom(func(r: Resource) -> bool: return r.output==id and r.station=="Deconstructor")
 		check(ui.choice in ui.rows,"visible "+id)

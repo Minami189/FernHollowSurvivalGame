@@ -46,6 +46,8 @@ const COOLDOWNS := {
 }
 var cooldowns := {}
 const QUICK_WINDUP := 0.15
+const TRACKED_MOVES := ["gurgle","screech"]
+const TRACKED_LOCK_SECONDS := 0.50
 # Windup, active time, recovery and damage.
 const MOVES := {
 	"smack":[1.25,0.28,1.1,18],"bite":[1.05,0.25,1.0,19],"gurgle":[1.45,1.25,1.2,6],
@@ -190,6 +192,8 @@ func start(actor: CharacterBody2D,point: Vector2,repeat := false) -> void:
 	if direction.is_zero_approx():
 		direction = Vector2.RIGHT
 	facing = -1.0 if direction.x<0 else 1.0
+	if move=="appetite":
+		aim = actor.home+(aim-actor.home).limit_length(214)
 	elapsed = -windup()
 	next_hit = 0
 	pulses = 0
@@ -329,7 +333,9 @@ func cast_rate(species: String) -> float:
 	return attack_rate(species)*tempo()*(ICE_TEMPO if species=="queen" else 1.0)
 
 func aim_locked(species: String) -> bool:
-	return move in ["screech","gurgle","meteor","rift"] and -elapsed<=Atlas.AIM_LOCK_SECONDS*cast_rate(species)+0.000001
+	if move not in TRACKED_MOVES:
+		return true
+	return -elapsed<=TRACKED_LOCK_SECONDS*cast_rate(species)+0.000001
 
 func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 	var hero: CharacterBody2D = arena.player
@@ -348,8 +354,6 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 					extra.aim = hero.position+(extra.aim-aim).rotated(turn)
 			direction = heading
 		aim = hero.position
-		if move=="appetite":
-			aim = actor.home+(aim-actor.home).limit_length(214)
 	var timing: Array = MOVES[move]
 	delta *= cast_rate(actor.species)
 	var previous := elapsed

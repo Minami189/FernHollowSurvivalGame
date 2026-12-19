@@ -18,6 +18,7 @@ var entries := Atlas.FLORA.keys()+Atlas.FAUNA.keys()+Atlas.KITS.keys()+["post"]+
 var index := 0
 var first := 0
 var page := 0
+var inspected: Node2D
 var status := ""
 var rng := RandomNumberGenerator.new()
 
@@ -29,12 +30,39 @@ func show_page(value: int) -> void:
 		return
 	if page==0 and (get_tree().paused or field.opened):
 		return
+	if value!=3:
+		inspected = null
 	page = value
 	status = ""
 	get_tree().paused = page!=0
 	queue_redraw()
 
+func _unhandled_input(event: InputEvent) -> void:
+	if page!=0 or field.opened or get_tree().paused or not event is InputEventMouseButton:
+		return
+	if not event.pressed or event.button_index!=MOUSE_BUTTON_RIGHT:
+		return
+	var point: Vector2 = garden.get_global_transform_with_canvas().affine_inverse()*event.position
+	var closest := INF
+	for unit in garden.allies+garden.plants:
+		if unit is StaticBody2D and (unit.wild or unit.kind not in Atlas.FLORA):
+			continue
+		var gap: Vector2 = point-unit.position+Vector2(0,12)
+		if absf(gap.x)<=21 and absf(gap.y)<=25 and gap.length_squared()<closest:
+			closest = gap.length_squared()
+			inspected = unit
+	if inspected:
+		arena.held = false
+		arena.requested = false
+		show_page(3)
+		get_viewport().set_input_as_handled()
+
 func _input(event: InputEvent) -> void:
+	if page==3:
+		if event.is_pressed() and (event is InputEventMouseButton or (event is InputEventKey and event.keycode==KEY_ESCAPE)):
+			show_page(0)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = event.keycode
 		if field.opened and page==0 and key==KEY_V:
@@ -306,10 +334,33 @@ func draw_guide() -> void:
 	text_at(307,432,status,GOLD)
 	text_at(24,463,"Debug only   •   I grants the drop or kit.   R grants ingredients.   X clears active allies.",DIM,13)
 
+func draw_ally() -> void:
+	var planted := inspected is StaticBody2D
+	var id: String = inspected.kind
+	var item := id if planted else Atlas.hybrid(id)
+	var maximum: float = garden.Plant.HP[id] if planted else inspected.maximum
+	var heading: String = "Planted ally" if planted else "Mobile ally   •   "+Atlas.ROLES[id]
+	var center := (size*0.5).round()
+	draw_set_transform(center)
+	Art.panel(self,Rect2(-210,-119,420,238),18)
+	draw_circle(Vector2(-158,-65),36,Art.INK)
+	draw_set_transform(center+Vector2(-158,-65),0,Vector2.ONE*2.3)
+	Icons.paint(self,item)
+	draw_set_transform(center)
+	text_at(-103,-84,heading,GOLD,13)
+	text_at(-103,-59,Pack.CATALOG[item].title,Art.CREAM,20)
+	text_at(-103,-38,"%d / %d HP"%[ceili(inspected.hp),maximum],MINT,14)
+	draw_line(Vector2(-182,-15),Vector2(182,-15),Art.BRASS)
+	Art.paragraph(self,Vector2(0,9),Atlas.PLANTED[id] if planted else Atlas.SKILLS[id],362,15)
+	Art.label(self,Vector2(0,93),"Esc or click to return",GOLD,13)
+
 func _draw() -> void:
 	if page==0:
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("231813ce"))
+	if page==3:
+		draw_ally()
+		return
 	draw_set_transform(origin())
 	Art.panel(self,Rect2(0,0,780,482))
 	if page==1:

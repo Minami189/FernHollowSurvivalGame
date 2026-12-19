@@ -87,7 +87,7 @@ func run() -> void:
 	check(f.player.test_move(f.player.transform,Vector2(-48,0)),"tree initially blocks player")
 	press(KEY_2)
 	mouse(MOUSE_BUTTON_LEFT,f.get_canvas_transform()*trunk)
-	check(f.sites[tree].hits==0 and pack.slots[1].durability==36,"wrong tool rejected")
+	check(f.sites[tree].hits==0 and pack.slots[1].durability==54,"wrong tool rejected")
 	press(KEY_1)
 	for i in 3:
 		f.cooldown = 0
@@ -100,7 +100,7 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/harvest.png")
 	mouse(MOUSE_BUTTON_LEFT,f.get_canvas_transform()*Vector2(f.drops.values()[0].pos))
-	check(pack.total("wood")==10 and pack.slots[0].durability==33,"wood output and per-hit wear")
+	check(pack.total("wood")==10 and pack.slots[0].durability==51,"wood output and per-hit wear")
 	f.tick(f.sites[tree].wait-1.0)
 	check(f.sites[tree].wait==1,"depleted node unavailable")
 	f.player.position = trunk
@@ -112,7 +112,7 @@ func run() -> void:
 	press(KEY_Q)
 	check(pack.total("axe")==0 and f.drops.size()==1,"drop")
 	mouse(MOUSE_BUTTON_LEFT,f.get_canvas_transform()*Vector2(f.drops.values()[0].pos))
-	check(pack.slots[0].durability==33 and f.drops.is_empty(),"pickup preserves wear")
+	check(pack.slots[0].durability==51 and f.drops.is_empty(),"pickup preserves wear")
 	f.player.position = f.chest_position
 	press(KEY_F)
 	check(f.storing and f.opened and not paused,"chest opens without pause")
@@ -143,11 +143,11 @@ func run() -> void:
 	var saved: Dictionary = f.snapshot()
 	f.chest.slots[0].durability = 0
 	f.restore(saved)
-	check(f.chest.slots[0].durability==33,"chest snapshot detached")
+	check(f.chest.slots[0].durability==51,"chest snapshot detached")
 	for i in 50:
 		mouse(MOUSE_BUTTON_LEFT,b,true)
 		mouse(MOUSE_BUTTON_LEFT,a,true)
-	check(f.chest.total("axe")==1 and pack.total("axe")==0 and f.chest.slots[0].durability==33,"100 transfers conserve tool")
+	check(f.chest.total("axe")==1 and pack.total("axe")==0 and f.chest.slots[0].durability==51,"100 transfers conserve tool")
 	mouse(MOUSE_BUTTON_RIGHT,ui.box(2,false).get_center())
 	mouse(MOUSE_BUTTON_LEFT,ui.box(8,false).get_center())
 	check(pack.slots[8].count==5 and pack.total("wood")==10,"click split to backpack")
@@ -183,7 +183,7 @@ func run() -> void:
 		if id in ["vine","berries"]:
 			check(f.sites[key].wait == 600.0,id+" one-day timer")
 		if id == "stone":
-			check(world.obstacles[key].disabled and pack.slots[1].durability==33,"boulder clears and pick wears")
+			check(world.obstacles[key].disabled and pack.slots[1].durability==51,"boulder clears and pick wears")
 			var mined: Dictionary = f.snapshot()
 			check(f.sites[key].wait == 1800.0,"boulder three-day timer")
 			f.tick(1799)
@@ -194,7 +194,7 @@ func run() -> void:
 			check(world.obstacles[key].disabled,"restore syncs collision")
 		mouse(MOUSE_BUTTON_LEFT,f.get_canvas_transform()*Vector2(f.drops.values()[0].pos))
 		check(pack.total(id)==old+Pack.CATALOG[id].yield_count,id+" yield")
-	check(pack.repair(0) and pack.slots[0].durability==36 and pack.total("stick")==0 and pack.total("flint")==1,"repair cost")
+	check(pack.repair(0) and pack.slots[0].durability==54 and pack.total("stick")==0 and pack.total("flint")==1,"repair cost")
 	f.selected = 2
 	f.drop(false)
 	f.tick(180)

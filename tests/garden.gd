@@ -18,6 +18,7 @@ func run() -> void:
 	var g := world.get_node("Garden")
 	var c := world.get_node("Combat")
 	var f := world.get_node("Foraging")
+	f.summoned_once = true # Free building after the tutorial.
 	var p := world.get_node("Player")
 	var s = c.survival
 	var fx := world.get_node("Effects")

@@ -11,7 +11,7 @@ const GOLD := Color("ffcc84")
 const MINT := Art.SAGE
 const RED := Color("ff7462")
 
-var guide := preload("res://scripts/field_guide.gd").new()
+@onready var guide = $"../../Foraging".guide
 var finds: Array[Dictionary] = []
 var toast_time := 0.0
 
@@ -188,7 +188,10 @@ func _draw() -> void:
 		elif garden.moving:
 			title = "Moving "+garden.Pack.CATALOG[id].title
 		stamp(mid-255,73,title,MINT,510)
-		stamp(mid-255,95,"M Move     H Repair     U Fuel     Del Salvage     Esc Cancel",GOLD,510)
+		var controls := "M Move     H Repair     U Fuel     Del Salvage     Esc Cancel"
+		if target and target.kind in garden.Atlas.FLORA:
+			controls = "Right-click for details     M Move     H Repair     Del Salvage"
+		stamp(mid-255,95,controls,GOLD,510)
 	var rivers := $"../../Waters"
 	var dock: int = rivers.nearby()
 	var target_name: String = "" if garden.field.opened or get_tree().paused else garden.field.closest_building(true)

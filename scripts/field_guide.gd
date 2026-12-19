@@ -4,6 +4,11 @@ const Pack = preload("res://scripts/pack.gd")
 const Atlas = preload("res://scripts/atlas.gd")
 const Book = preload("res://scripts/crafting.gd")
 const Art = preload("res://scripts/hud_art.gd")
+var recipe_index := -1
+
+func request(output: String) -> void:
+	recipe_index = Book.RECIPES.find_custom(func(r: Resource) -> bool: return r.output==output and not r.refill)
+
 var goal := Vector2.INF
 var message := ""
 var material := ""
@@ -67,8 +72,9 @@ func make(g: Node,id: String) -> void:
 	for r in Book.RECIPES:
 		if r.output!=id or r.refill:
 			continue
+		recipe_index = Book.RECIPES.find(r)
 		for cost in r.costs:
-			var missing: int = r.costs[cost]-f.bag.total(cost)
+			var missing: int = r.costs[cost]-f.bag.total(cost)-(f.chest.total(cost) if f.reserve()!=null else 0)
 			if missing<=0:
 				continue
 			if f.chest.total(cost)>=missing:
@@ -104,6 +110,9 @@ func refresh(g: Node) -> void:
 	var fire: Vector2 = g.session.fire.position
 	var bag: Pack = f.bag
 	point("")
+	recipe_index = -1
+	if not f.summoned_once:
+		tutorial(g)
 	if s.night or s.duration()-s.elapsed<55:
 		if p.distance_to(fire)>s.tuning.reach:
 			point("Return to the campfire   •   F to stoke",fire)
@@ -113,8 +122,21 @@ func refresh(g: Node) -> void:
 			elif bag.total("axe")>0:
 				point("Use the axe for wood   •   F to stoke",locate(g,"wood"))
 			else:
-				point("Craft an axe to collect firewood",f.bench_position)
-		return
+				if f.bench_position.is_finite():
+					make(g,"axe")
+				elif bag.total("bench_kit")>0:
+					equip(g,"bench_kit","place")
+				else:
+					make(g,"bench_kit")
+
+func tutorial(g: Node) -> void:
+	var f: Node = g.field
+	var bag: Pack = f.bag
+	var p: Vector2 = g.player.position
+	for stack in bag.slots:
+		if stack.get("id","").begins_with("ally_"):
+			equip(g,stack.id,"summon")
+			return
 	if not f.bench_position.is_finite():
 		if bag.total("bench_kit")>0:
 			equip(g,"bench_kit","place")
@@ -122,7 +144,7 @@ func refresh(g: Node) -> void:
 			make(g,"bench_kit")
 		return
 	for id in ["axe","sword"]:
-		if not f.crafting.discovered.has(id):
+		if not f.crafting.discovered.has(id) or (bag.total(id)==0 and f.chest.total(id)==0 and (not f.lab_position.is_finite() or id=="sword")):
 			make(g,id)
 			return
 	if not f.planted_once and not f.core_taken:
@@ -145,26 +167,31 @@ func refresh(g: Node) -> void:
 		else:
 			make(g,"lab_kit")
 		return
-	if f.summoned_once:
-		return
-	for stack in bag.slots:
-		if stack.get("id","").begins_with("ally_"):
-			equip(g,stack.id,"summon")
+	var storage: Pack = f.reserve()
+	for r in Book.RECIPES:
+		if not r.output.begins_with("ally_"):
+			continue
+		var ready := true
+		for cost in r.costs:
+			if bag.total(cost)+(storage.total(cost) if storage else 0)<r.costs[cost]:
+				ready = false
+				break
+		if ready:
+			recipe_index = Book.RECIPES.find(r)
+			point("F  •  Mix "+Pack.CATALOG[r.output].title+" at the deconstructor",f.lab_position)
 			return
-	for seed in Atlas.FLORA:
-		var part: String = Atlas.FAUNA[Atlas.FLORA[seed][3]][2]
-		if bag.total(Atlas.FLORA[seed][1])>=2 and bag.total(part)>0:
-			point("F  •  Mix "+Atlas.FLORA[seed][4]+" at the deconstructor",f.lab_position)
-			return
-	if bag.total("glow")<2:
-		if bag.total("light_plant")>0:
+	if bag.total("glow")+(storage.total("glow") if storage else 0)<2:
+		request("glow")
+		if bag.total("light_plant")>0 or (storage and storage.total("light_plant")>0):
 			point("F  •  Process Light Plant into Glow",f.lab_position)
 		else:
 			var drop := locate(g,"light_plant")
 			point("Lantern Imp  •  Collect a Light Plant",drop if drop.is_finite() else plant_spot(g,"light_plant"))
-	elif bag.total("husk")>0:
+	elif bag.total("husk")>0 or (storage and storage.total("husk")>0):
+		request("core")
 		point("F  •  Process Briar husk into a core",f.lab_position)
 	else:
+		request("core")
 		var closest := locate(g,"husk")
 		if not closest.is_finite():
 			for actor in g.arena.enemies:

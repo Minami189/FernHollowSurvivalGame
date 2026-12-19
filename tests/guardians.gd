@@ -99,29 +99,37 @@ func run() -> void:
 				check(b.volleys.size()==1 and b.volleys[0].origin==actor.position,"sand on ambush dive")
 				arena.strike(actor,3)
 				check(actor.life.current==actor.stats.health and actor.collision_layer==0,"submerged worm untargetable")
-				hero.position += Vector2.DOWN*50
-				var old := b.aim
-				actor.advance(0.24,arena)
-				check(b.aim==hero.position and old!=b.aim,"ambush follows telegraph")
-				actor.advance(1.44,arena)
 				var locked := b.aim
+				hero.position += Vector2.DOWN*50
+				actor.advance(0.24,arena)
+				check(b.aim_locked(id) and b.aim==locked,"ambush telegraph does not follow")
+				actor.advance(1.44,arena)
 				hero.position += Vector2.LEFT*75
 				actor.advance(0.288,arena)
-				check(b.aim==hero.position and b.aim!=locked,"ambush follows late movement")
+				check(b.aim==locked,"ambush stays locked late")
 				hero.position = locked
 				check(b.volleys.is_empty(),"dive sand expires underground")
 				health.life.maximum = 200
 				health.health = 200
-			if move in ["gurgle","screech","rift","meteor"]:
+			if move in ["gurgle","screech"]:
 				hero.position = actor.position+Vector2(75,14)
-				actor.advance(-b.elapsed/rate-0.30,arena)
+				actor.advance(-b.elapsed/rate-0.50,arena)
 				var mark: Vector2 = hero.position
 				var locked_heading := b.direction
 				check(b.aim==mark and b.direction.x>0 and b.facing<0,"boss tracks without flipping during "+move)
 				hero.position += Vector2.UP*100
-				actor.advance(0.28,arena)
-				check(b.aim==mark and b.direction==locked_heading,"final 300 ms locked "+move)
+				actor.advance(0.48,arena)
+				check(b.aim==mark and b.direction==locked_heading,"final 500 ms locked "+move)
 				hero.position = mark
+			else:
+				var locked_aim := b.aim
+				var locked_dir := b.direction
+				var saved_hero := hero.position
+				hero.position = actor.position+Vector2(75,14)
+				check(b.aim_locked(id),"telegraph locked at start "+move)
+				actor.advance(0.05,arena)
+				check(b.aim==locked_aim and b.direction==locked_dir,"telegraph does not follow "+move)
+				hero.position = saved_hero
 			var remaining := -b.elapsed/rate
 			actor.advance(remaining-0.005,arena)
 			check(b.elapsed<0,"still charging "+move)

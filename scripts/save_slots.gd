@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION := 5
+const VERSION := 6
 const MAGIC := 0x46535231
 const LIMIT := 16777216
 var folder := "user://journeys"
@@ -83,6 +83,9 @@ func read(path: String) -> Dictionary:
 					state.field.chest.append({})
 	if not validate.call(data.dawn) or not validate.call(data.resume):
 		return {}
+	if version<6:
+		for state in [data.dawn,data.resume]:
+			migrate_v5(state)
 	if version<4:
 		for state in [data.dawn,data.resume]:
 			migrate_v3(state)
@@ -92,6 +95,16 @@ func read(path: String) -> Dictionary:
 	if data.dawn.life.night or data.dawn.life.day!=data.resume.life.day:
 		return {}
 	return data
+
+func migrate_v5(state: Dictionary) -> void:
+	const Pack = preload("res://scripts/pack.gd")
+	var stacks: Array = state.life.items+state.field.chest
+	for drop in state.field.drops.values():
+		stacks.append(drop.item)
+	for stack in stacks:
+		var id: String = stack.get("id","")
+		if id in ["axe","pick"] or id in Pack.WEARING_BLADES:
+			stack.durability = mini(Pack.CATALOG[id].durability,roundi(stack.durability*1.5))
 
 func migrate_v4(state: Dictionary) -> void:
 	# Preserve the fraction of daylight or night already played.

@@ -89,6 +89,11 @@ func run() -> void:
 	check(hud.finds.any(func(find: Dictionary) -> bool: return find.recipes.has("Make axe")),"last type unlocks axe")
 	press(KEY_C)
 	check(ui.rows.has(bench_id) and not ui.rows.has(1),"hand crafting exception")
+	check(ui.choice==bench_id and ui.guided==bench_id,"guide selects workbench")
+	var stock: Array = f.bag.snapshot()
+	ui.choice = 0
+	press(KEY_ENTER)
+	check(f.bag.snapshot()==stock and f.craft(0)!="","guide blocks cord without spending vines")
 	ui.choice = bench_id
 	press(KEY_ENTER)
 	press(KEY_ESCAPE)
@@ -104,7 +109,8 @@ func run() -> void:
 	check(ui.rows.has(1) and ui.rows.has(2),"F shows both tools")
 	await capture("Workbench")
 	press(KEY_ESCAPE)
-	check(f.craft(1)=="" and f.craft(2)=="","craft both tools from nothing")
+	var sword_id: int = f.Crafting.RECIPES.find_custom(func(r: Resource) -> bool: return r.id=="sword")
+	check(f.craft(1)=="" and f.craft(2)!="" and f.craft(sword_id)=="","guide advances from axe to sword and blocks pick")
 	hud.finds.clear()
 	p.position = Vector2(800,480)
 	for i in f.bag.slots.size():
@@ -142,7 +148,10 @@ func run() -> void:
 	check(f.active_station=="Deconstructor" and ui.rows.is_empty(),"placed lab usable")
 	f.collect(f.Pack.make("melon"))
 	press(KEY_ENTER)
-	check(f.bag.total("pulp")==3,"new lab processes plant")
+	check(f.bag.total("melon")==1,"guide protects unrelated plants")
+	f.collect(f.Pack.make("light_plant"))
+	press(KEY_ENTER)
+	check(f.bag.total("glow")==3,"new lab processes guided plant")
 	press(KEY_ESCAPE)
 	garden.manage(garden.plants.back(),KEY_DELETE)
 	f.tick(f.lifetime+1)
@@ -154,6 +163,7 @@ func run() -> void:
 	for i in f.bag.slots.size():
 		if f.bag.slots[i].get("id")=="axe":
 			f.selected = i
+	garden.equip()
 	var actor = world.get_node("Combat")._spawn("FirstTarget",Vector2(845,480))
 	p.aim = Vector2.RIGHT
 	world.get_node("Combat").attack()
