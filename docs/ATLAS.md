@@ -4,7 +4,7 @@ The following rules replace older encounter and equipment notes.
 
 ## Boss rewards and arena trials
 
-Every destroyed den offers three distinct augments of one rarity. The roll is 80% common, 15% uncommon and 5% rare. Bosses offer legendary cards. Press L to review active augments and their stack counts. Press Y, then click a card or press 1, 2 or 3. Esc leaves the choice pending. Augments stack for that journey and follow the dawn checkpoint. A new journey starts fresh.
+Walk up to a sparkling reward and press F to collect it. Only collected rewards can be drafted. Every destroyed den offers three distinct augments of one rarity. The roll is 80% common, 15% uncommon and 5% rare. Bosses offer legendary cards. Press L to review active augments and their stack counts. Press Y, then click a card or press 1, 2 or 3. Esc leaves the choice pending. Augments stack for that journey and follow the dawn checkpoint. A new journey starts fresh.
 
 After defeating all three bosses, follow the gold ring on the map back to a cleared arena. Approach the center to start its trial. Move between projectile lanes and defeat the wardens to earn a rare draft (legendary every third trial). Each circuit visits all three arenas in shuffled order. Later trials add more enemies and fire more often.
 
@@ -16,7 +16,7 @@ Guided recipes have gold borders and arrows. Until the first mobile ally joins, 
 
 F interacts with the closest available building, bridge or fire. With no interaction in reach, F picks up the nearest loose item or gathers a resource if the right tool is equipped. Select raw meat and press F by a lit fire to cook one serving. X eats food, applies medicine or equips armor. X on an empty slot removes armor. R repairs the selected tool before it breaks. Use one flint for a sword, one Shell for a Thorn Blade or one set of spines for a pike.
 
-C opens the workbench in range and hand crafting elsewhere. Discover ingredients over separate trips. Select a gun before using a reload recipe. Click the search box or press / to type. Crafting searches both ingredients and products. Press Enter to finish typing. Use Ready to see affordable recipes. Inventory and chest filters keep existing slot positions so hidden stacks cannot be overwritten.
+C opens the workbench in range and hand crafting elsewhere. Discover ingredients over separate trips. Hold a gun and press R to spend one compatible material from the hotbar or backpack. Pulp restores 15 Caster shots or 25 Seed Shots. Fire Gill restores 9 Flare Gun shots. Click the search box or press / to type. Crafting searches both ingredients and products. Press Enter to finish typing. Use Ready to see affordable recipes. Inventory and chest filters keep existing slot positions so hidden stacks cannot be overwritten.
 
 | Workbench product | Materials | Use |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ The normal sword recovers in 1.25 seconds and the pike recovers in 1.1 seconds. 
 - Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
 - The Quillback fires five traveling quills in one direction at 90 ms intervals, then rests five seconds. Combine one set of spines and two Pulp for a Pip Archer.
 - Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. One Leech Sac and two Nectar make a Rose Sprite at the lab.
-- Frost Maws cast a slowing ice field for 25 damage. One Frost Eye and two Chime make a Thunder Finch.
+- Frost Maws track for 1.1 seconds, lock their aim for 1.5 seconds, then cast a slowing ice field for 25 damage. One Frost Eye and two Chime make a Thunder Finch.
 - Burning Axolotls flank in threes around fire pits and explode on death. One Fire Gill and two Ray make a Sun Wisp. Its mark heals 18 without damaging enemies.
 - Building a bridge adds that region’s special species to the rotation for night waves. Pit packs keep their own casualties until dawn.
 
@@ -228,3 +228,7 @@ The first hit that leaves a living guardian at or below 50% health triggers a gr
 - Cinder Maw adds a Meteor to Rift and Ferocious Appetite when Meteor is ready. Meteor itself targets two separate locations. Breach remains its normal attack. Each fireball has a 112-unit blast radius in both phases.
 
 Orange outlines mark additional attacks. Overlapping attacks have separate damage checks.
+
+## Weapon implants and rewards
+
+Right-click a weapon in your hotbar, backpack or chest. Each enemy hit earns one XP on that weapon. The four levels cost 50, 100, 200 and 400 additional XP. At level one, click a plant material to spend it permanently. Each additional level opens one socket for a compatible enemy drop. Duplicate modifiers stack. Broken weapons lose their implants. Press G to trigger the held weapon’s active implant. Orchard Hart now guards you for five seconds per activation.

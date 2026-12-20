@@ -37,6 +37,77 @@ const SITES := ["Swamp Puppy","Rimefang","Cinder Maw"]
 var rng := RandomNumberGenerator.new()
 var levels := {}
 var offers: Array = []
+var drops: Array = []
+var reviewed := false
+
+func drop(at: Vector2) -> void:
+	drops.append({"point":at,"cards":offers.pop_back()})
+
+func pickup(at: Vector2) -> bool:
+	var best := 95.0
+	var selected := -1
+	for i in drops.size():
+		var d := at.distance_to(drops[i].point)
+		if d<=best:
+			best = d
+			selected = i
+	if selected<0:
+		return false
+	offers.append(drops.pop_at(selected).cards)
+	return true
+
+func draw_drops(canvas: Node2D) -> void:
+	var clock := Time.get_ticks_msec()*0.004
+	for entry in drops:
+		var p: Vector2 = entry.point-Vector2(0,16+sin(clock)*3)
+		var color := Color(COLORS[tier(entry.cards[0])])
+		for r in range(26,8,-4):
+			canvas.draw_circle(p,r,Color(color,0.12))
+		canvas.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*13,p+Vector2.RIGHT*9,p+Vector2.DOWN*13,p+Vector2.LEFT*9]),color)
+		canvas.draw_circle(p,4,Color.WHITE)
+		for i in 4:
+			var star := p+Vector2.RIGHT.rotated(clock+i*PI/2)*18
+			canvas.draw_line(star-Vector2.UP*3,star+Vector2.UP*3,Color.WHITE,1)
+			canvas.draw_line(star-Vector2.LEFT*2,star+Vector2.LEFT*2,color,1)
+
+func teaching(at: Vector2) -> bool:
+	if reviewed:
+		return false
+	if not levels.is_empty() or not offers.is_empty():
+		return true
+	for entry in drops:
+		if at.distance_to(entry.point)<=680:
+			return true
+	return false
+
+func hint(hud: Control,arena: Node2D) -> void:
+	var point := Vector2(hud.size.x-195,120)
+	var msg := ""
+	var world_arrow := false
+	if not reviewed and not levels.is_empty():
+		msg = "Press L to review your augments"
+	elif not offers.is_empty() and levels.is_empty():
+		point.y = 153
+		msg = "Press Y to choose your first augment"
+	elif not drops.is_empty():
+		var nearest: Vector2 = drops[0].point
+		for entry in drops:
+			if arena.player.position.distance_to(entry.point)<arena.player.position.distance_to(nearest):
+				nearest = entry.point
+		var close: bool = arena.player.position.distance_to(nearest)<=95
+		if not close and (not levels.is_empty() or arena.player.position.distance_to(nearest)>680):
+			return
+		world_arrow = true
+		point = (arena.get_global_transform_with_canvas()*nearest-Vector2(0,58)).clamp(Vector2(22,25),hud.size-Vector2(22,84))
+		msg = "F   Pick up augment" if close else "Approach the glowing augment"
+		hud.draw_colored_polygon(PackedVector2Array([point+Vector2(-9,-8),point+Vector2(9,-8),point+Vector2(0,6)]),Color("ffe58c"))
+	else:
+		return
+	if not world_arrow:
+		hud.draw_colored_polygon(PackedVector2Array([point+Vector2(-12,-8),point+Vector2(-12,8),point]),Color("ffe58c"))
+	var center := Vector2(hud.size.x/2,106)
+	Art.panel(hud,Rect2(center-Vector2(164,16),Vector2(328,32)),12)
+	Art.label(hud,center,msg,Art.CREAM,14)
 var route: Array = []
 var cleared := 0
 var active := false
@@ -45,7 +116,7 @@ var victory := ""
 var intensity := 0.0
 
 func snapshot() -> Dictionary:
-	return {"rng":rng.state,"levels":levels.duplicate(),"offers":offers.duplicate(true),"route":route.duplicate(),"cleared":cleared,"active":active,"intensity":intensity}
+	return {"drops":drops.duplicate(true),"reviewed":reviewed,"rng":rng.state,"levels":levels.duplicate(),"offers":offers.duplicate(true),"route":route.duplicate(),"cleared":cleared,"active":active,"intensity":intensity}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary or not data.has_all(["rng","levels","offers","route","cleared","active","intensity"]):
@@ -55,7 +126,14 @@ static func valid(data: Variant) -> bool:
 	for key in data.levels:
 		if key not in GIFTS or not data.levels[key] is int or data.levels[key]<1:
 			return false
-	for batch in data.offers:
+	if not data.get("drops",[]) is Array or not data.get("reviewed",false) is bool:
+		return false
+	var batches: Array = data.offers.duplicate()
+	for entry in data.get("drops",[]):
+		if not entry is Dictionary or not entry.get("point") is Vector2 or not entry.has("cards"):
+			return false
+		batches.append(entry.cards)
+	for batch in batches:
 		if not batch is Array or batch.size()!=3:
 			return false
 		for key in batch:
@@ -67,6 +145,8 @@ static func valid(data: Variant) -> bool:
 	return not data.active or not data.route.is_empty()
 
 func restore(data: Dictionary,trophies: Array) -> void:
+	drops = data.get("drops",[]).duplicate(true)
+	reviewed = data.get("reviewed",false)
 	rng.state = data.get("rng",rng.state)
 	levels = data.get("levels",{}).duplicate()
 	offers = data.get("offers",[]).duplicate(true)
@@ -157,6 +237,7 @@ func celebrate(arena: Node2D,text: String) -> void:
 
 func won(arena: Node2D,index: int,trophies: Array) -> void:
 	roll()
+	drop(arena.get_node(Atlas.BOSSES[index]).position)
 	celebrate(arena,"Congratulations!   •   "+SITES[index]+" defeated")
 	if not trophies.has(false):
 		new_route(index)
@@ -183,6 +264,7 @@ func tick(arena: Node2D,delta: float) -> void:
 			active = false
 			route.pop_front()
 			roll(3 if cleared%3==0 else 2)
+			drop(center)
 			celebrate(arena,"Trial %d cleared   •   %s restored"%[cleared,SITES[site]])
 			if route.is_empty():
 				new_route(site)

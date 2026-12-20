@@ -42,6 +42,13 @@ func _process(_delta: float) -> void:
 	var morning := 0.0 if s.night else 1.0 - smoothstep(0.0,s.duration() * 0.45,s.elapsed)
 	var lights := PackedVector3Array()
 	var radius: float = garden.LIGHT*transform.x.length()
+	var implants = garden.arena.implants
+	if implants.held(garden.arena).get("implant")=="glow":
+		var spot: Vector2 = garden.player.get_global_transform_with_canvas().origin
+		lights.append(Vector3(spot.x,spot.y,radius))
+	if implants.light_left>0:
+		var spot: Vector2 = garden.get_global_transform_with_canvas()*implants.sun
+		lights.append(Vector3(spot.x,spot.y,radius))
 	for pet in garden.allies:
 		if pet.kind in ["flare","light_plant"]:
 			for point in pet.lights():
@@ -135,7 +142,8 @@ func _draw() -> void:
 	var mid := size.x / 2
 	status_dials()
 	if not get_tree().paused and not garden.field.opened and session.speed==1 and session.player.get_node("Avatar").wake<0:
-		guide.paint(self,garden)
+		if not garden.arena.trials.teaching(session.player.position) and garden.arena.trials.celebration<=0:
+			guide.paint(self,garden)
 	var warning: String = $"../../Waves".banner()
 	if not warning.is_empty() and not garden.field.opened:
 		stamp(mid-165,size.y-135,warning,GOLD,330)
@@ -203,7 +211,12 @@ func _draw() -> void:
 	if not finds.is_empty() and not garden.field.opened:
 		pickup_banner(mid)
 	if not garden.field.opened and not get_tree().paused:
+		var w: Dictionary = garden.arena.implants.held(garden.arena)
+		if garden.arena.implants.ACTIVE.has(w.get("implant","")):
+			var rest: int = ceili(w.get("implant_rest",0))
+			stamp(12,size.y-112,"G   •   "+("Ready" if rest==0 else "%d s"%rest),MINT,112)
 		garden.arena.trials.paint(self)
+		garden.arena.trials.hint(self,garden.arena)
 	if get_tree().paused:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("211713bc"))
 		var text := "PAUSED     /     P to resume     /     F5 to save or restart"

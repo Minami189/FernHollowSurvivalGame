@@ -84,7 +84,7 @@ func begin_attack(point: Vector2,obstacle := false) -> void:
 func aim_locked() -> bool:
 	if species=="quiller":
 		return windup<=QUILL_FLIGHT+0.000001
-	return species=="frost_maw" and windup<=Atlas.AIM_LOCK_SECONDS+0.000001
+	return species=="frost_maw" and windup<=1.5+0.000001
 
 var barrier := false
 var windup := 0.0

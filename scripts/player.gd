@@ -5,7 +5,7 @@ const MotionSettings = preload("res://scripts/motion_settings.gd")
 @export var settings: MotionSettings
 const Atlas = preload("res://scripts/atlas.gd")
 var stun_time := 0.0
-const SHIELD_SECONDS := 2.0
+const SHIELD_SECONDS := 5.0
 const HART_COOLDOWN := 20.0
 var hart_cooldown := 0.0
 var shield_time := 0.0

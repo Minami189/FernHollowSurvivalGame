@@ -48,6 +48,53 @@ func run() -> void:
 	var ui := world.get_node("Overlay/Guide")
 	var base: Dictionary = j.snapshot()
 	var start: Vector2 = p.position
+	var weapon := Pack.make("sword")
+	f.bag.slots[0] = weapon
+	var panel = ui.get_node("../PackUI")
+	click(panel.box(0,false).get_center(),MOUSE_BUTTON_RIGHT)
+	check(ui.page==6 and paused,"weapon popup")
+	await capture("Weapon")
+	key(KEY_ESCAPE)
+	for i in 750:
+		c.implants.hit(c,weapon,start,10)
+	check(c.implants.level(weapon)==4,"weapon mastery")
+	f.bag.insert(Pack.make("dew"))
+	f.bag.insert(Pack.make("wing",3))
+	c.implants.install(weapon,"dew",f.bag)
+	for i in 3:
+		c.implants.install(weapon,"wing",f.bag)
+	check(weapon.mods.size()==3 and not c.implants.allows("dew","husk"),"compatible mods only")
+	c.survival.health = 20
+	key(KEY_G)
+	check(c.survival.health==70 and is_equal_approx(weapon.implant_rest,39.5),"glass reed modified cooldown")
+	click(panel.box(0,false).get_center(),MOUSE_BUTTON_RIGHT)
+	await capture("Modifiers")
+	key(KEY_ESCAPE)
+	j.restore(j.snapshot())
+	check(f.bag.slots[0].mods.size()==3,"weapon save")
+	for gun in ["seed_shot","flare_gun","caster"]:
+		f.bag.slots[0] = Pack.make(gun)
+		f.bag.slots[0].ammo = 0
+		f.bag.slots[12] = Pack.make("fire_gill" if gun=="flare_gun" else "pulp")
+		key(KEY_R)
+		check(f.bag.slots[0].ammo>0 and f.bag.slots[12].is_empty(),"R reload "+gun)
+	j.restore(base)
+	f.bag.slots[0] = Pack.make("sword")
+	var dummy = c._spawn("Dummy",start+Vector2.RIGHT*50,"briar")
+	c.weapon_hit(dummy,1,f.bag.slots[0])
+	check(f.bag.slots[0].xp==1,"enemy hit earns XP")
+	for id in c.implants.PLANTS:
+		var test := Pack.make("caster")
+		test.xp = 750
+		f.bag.slots[0] = test
+		f.bag.slots[12] = Pack.make(id)
+		c.implants.install(test,id,f.bag)
+		check(test.get("implant")==id,"install "+id)
+		c.implants.activate(c)
+		c.implants.tick(c,0.01)
+		if id=="glow":
+			check(g.in_light(start),"light implant")
+	j.restore(base)
 	var old := base.duplicate(true)
 	old.life.items[0] = Pack.make("core",2)
 	old.field.chest[0] = Pack.make("plate")
@@ -153,6 +200,12 @@ func run() -> void:
 		foe.advance(0.02,c)
 		check(foe.hit_stop==0 and foe.push==Vector2.ZERO and foe.boss.volleys[0].distance>0,id+" projectiles continue through damage")
 		c.strike(foe,99999)
+		check(t.offers.is_empty() and t.drops.size()==1,"locked until pickup")
+		p.position = foe.position+Vector2.DOWN*60
+		if id=="stag":
+			await capture("Shiny")
+		key(KEY_F)
+		check(t.drops.is_empty(),"collect physical boss drop with F")
 		check(t.celebration>0 and t.offers.size()==1 and t.offers[0].size()==3,"boss offers three blessings")
 		if id=="stag":
 			p.get_node("Camera").reset_smoothing()

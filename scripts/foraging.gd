@@ -135,7 +135,7 @@ func discover(pickup_recipes: PackedStringArray = [], picking := false) -> void:
 		return
 	materials = current
 	for recipe in Crafting.RECIPES:
-		if learned.has(recipe.id) or not crafting.unlocked(recipe):
+		if recipe.refill or learned.has(recipe.id) or not crafting.unlocked(recipe):
 			continue
 		learned[recipe.id] = true
 		if picking:
@@ -454,6 +454,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key >= KEY_1 and key <= KEY_8:
 		selected = key-KEY_1
 	elif key == KEY_F:
+		if not opened and $"../Combat".trials.pickup(player.position):
+			processed.emit("discover")
+			tell("Augment collected   •   Press Y")
+			return
 		var target := closest_building(true)
 		if target=="Cook meat":
 			cook()
@@ -486,7 +490,22 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif key == KEY_X:
 		eat()
 	elif key == KEY_R:
-		tell("Tool repaired" if bag.repair(selected) else bag.repair_hint(selected))
+		var slot := bag.slots[selected]
+		if not slot.is_empty() and Pack.CATALOG[slot.id].ammo_capacity>0:
+			for recipe in Crafting.RECIPES:
+				if recipe.refill and recipe.output==slot.id:
+					var material: String = recipe.costs.keys()[0]
+					var cap: int = Pack.CATALOG[slot.id].ammo_capacity
+					if slot.ammo>=cap:
+						tell("Already full")
+					elif bag.spend(material,recipe.costs[material]):
+						slot.ammo = mini(cap,slot.ammo+recipe.amount)
+						tell("Reloaded   %d / %d"%[slot.ammo,cap])
+					else:
+						tell("Need "+Pack.CATALOG[material].title)
+					return
+		else:
+			tell("Tool repaired" if bag.repair(selected) else bag.repair_hint(selected))
 
 func recover_core() -> void:
 	if core_taken or player.position.distance_to(ruin_position)>station_reach:

@@ -137,7 +137,7 @@ func run() -> void:
 	press(KEY_F)
 	check(not field.opened,"out of range F ignored")
 	press(KEY_C)
-	check(ui.rows.has(ids.cord) and ui.rows.has(ids.refill) and ui.rows.all(func(i: int) -> bool: return Book.RECIPES[i].station=="Pack") and field.crafting_open,"C limits recipes to portable materials")
+	check(ui.rows.has(ids.cord) and not ui.rows.has(ids.refill) and ui.rows.all(func(i: int) -> bool: return Book.RECIPES[i].station=="Pack") and field.crafting_open,"C limits recipes to portable materials")
 	world.queue_free()
 	await create_timer(0.2).timeout
 	quit(1 if failed else 0)

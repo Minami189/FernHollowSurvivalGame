@@ -355,3 +355,7 @@ Each guardian tracks ability cooldowns in gameplay seconds across both phases an
 ## Augment update
 
 Added tiered den, boss and trial drafts and the L augment viewer. Restored Frost Maw’s ice field and changed Quillback to a five-shot burst. Existing Quickstep stacks still apply.
+
+## Weapon implants and rewards
+
+Added physical augment drops, first-time guidance, per-weapon XP and implant sockets. R reloads the selected ranged weapon. Frost Maw now locks aim 1.5 seconds before impact. Orchard Hart immunity lasts five seconds.

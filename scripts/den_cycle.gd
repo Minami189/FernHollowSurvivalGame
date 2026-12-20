@@ -23,6 +23,7 @@ static func damage(world: Node2D,index: int,amount: float) -> void:
 	den.awake = true
 	if den.hp<=0:
 		world.arena.trials.den_reward()
+		world.arena.trials.drop(den.shore)
 		world.arena.attacked.emit("discover")
 		world.arena.field.spawn_drop(world.Pack.make("wood",3),den.shore)
 		for actor in world.arena.enemies:

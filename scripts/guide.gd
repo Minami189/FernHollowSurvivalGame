@@ -18,6 +18,7 @@ var entries := Atlas.FLORA.keys()+Atlas.FAUNA.keys()+Atlas.KITS.keys()+["post"]+
 var index := 0
 var first := 0
 var page := 0
+var sockets := preload("res://scripts/socket_panel.gd").new()
 var inspected: Node2D
 const RECALL := Rect2(-180,51,360,36)
 var status := ""
@@ -29,7 +30,7 @@ func origin() -> Vector2:
 func show_page(value: int) -> void:
 	if value==2 and not get_node("../..").testing_enabled():
 		return
-	if page==0 and (get_tree().paused or field.opened):
+	if page==0 and (get_tree().paused or (field.opened and value!=6)):
 		return
 	if value!=3:
 		inspected = null
@@ -61,6 +62,10 @@ func _unhandled_input(event: InputEvent) -> void:
 var offset_cards := 0
 
 func _input(event: InputEvent) -> void:
+	if page==6:
+		sockets.input(self,event)
+		get_viewport().set_input_as_handled()
+		return
 	if page==5:
 		if event is InputEventKey and event.pressed:
 			if event.keycode in [KEY_ESCAPE,KEY_L]:
@@ -109,6 +114,8 @@ func _input(event: InputEvent) -> void:
 			return
 		if key==KEY_L and page==0 and not field.opened:
 			show_page(5)
+			if not arena.trials.levels.is_empty():
+				arena.trials.reviewed = true
 		elif key==KEY_Y and page==0 and not field.opened and not arena.trials.offers.is_empty():
 			show_page(4)
 		elif key==KEY_V:
@@ -373,8 +380,8 @@ func draw_guide() -> void:
 					y += 23
 		var tips := {"pumpkin_armor":"X equips • 35% less combat damage",
 			"patch":"X restores 25 HP","tonic":"X restores 45 HP",
-			"seed_shot":"50 shots • C with Pulp reloads 25",
-			"flare_gun":"18 shots • C with Spark reloads 9"}
+			"seed_shot":"50 shots • R with Pulp reloads 25",
+			"flare_gun":"18 shots • R with Fire Gill reloads 9"}
 		text_at(307,310,tips.get(id,"Click to attack" if id in GEAR else "Equip and click to place. U fuels a post."))
 	for i in 4:
 		draw_rect(Rect2(302+i*112,364,108,38),Color("645035"))
@@ -395,6 +402,9 @@ func draw_blessings() -> void:
 		var info: Array = trials.GIFTS[key]
 		var box := blessing_box(i)
 		var center := box.get_center()
+		if trials.levels.is_empty():
+			var tip := center-Vector2(0,box.size.y/2+3)
+			draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(-8,-10),tip+Vector2(8,-10)]),GOLD)
 		Art.panel(self,box,15,Color("694831") if box.has_point(get_local_mouse_position()) else PAPER)
 		draw_set_transform(center-Vector2(0,52),0,Vector2.ONE*2)
 		Icons.paint(self,info[0])
@@ -430,6 +440,9 @@ func _draw() -> void:
 	if page==0:
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("231813ce"))
+	if page==6:
+		sockets.paint(self)
+		return
 	if page==5:
 		var t = arena.trials
 		var keys: Array = t.levels.keys()

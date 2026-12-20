@@ -235,6 +235,8 @@ func shines(plant: Plant) -> bool:
 	return not plant.wild and (plant.traits.get("light",false) or (plant.kind=="post" and session.state.night and plant.fuel>0))
 
 func in_light(point: Vector2, include_lantern := true) -> bool:
+	if arena.implants.lit(arena,point):
+		return true
 	for pet in allies:
 		if pet.kind=="flare" or (include_lantern and pet.kind=="light_plant"):
 			for center in pet.lights():

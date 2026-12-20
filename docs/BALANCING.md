@@ -83,3 +83,7 @@ Hostile instant ranged hits lock their target 0.30 seconds before release. This 
 ## Augment update
 
 Base stamina refills at 40% of the original rate. Wind multiplies refill by 1.25 per card. Endurance increases capacity by three segments without changing refill per segment. Dashes still cost three. Card pools and effect values live in scripts/trials.gd. HP upgrades raise current and maximum HP by the same amount.
+
+## Weapon implants and rewards
+
+Chance modifiers multiply the base probability. Potency multiplies the effect strength. Cooldown reductions add before scaling the base duration. The weapon panel lists the supported materials. Honeyhazel, Burr Crown, Glass Reed and Coalroot recharge in 25, 30, 50 and 25 seconds respectively while carried.

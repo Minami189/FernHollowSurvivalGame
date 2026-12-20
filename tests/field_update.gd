@@ -94,7 +94,7 @@ func run() -> void:
 		var ranged = c._spawn("Ranged",start+Vector2.RIGHT*90,species)
 		ranged.advance(0.01,c)
 		p.position = ranged.position+Vector2(40,24)
-		var lock := 0.36 if species=="quiller" else 0.30
+		var lock := 0.36 if species=="quiller" else 1.50
 		ranged.advance(ranged.stats.windup-lock,c)
 		var mark: Vector2 = p.position
 		check(ranged.target==mark and ranged.aim_locked(),species+" follows movement until commitment")

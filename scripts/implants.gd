@@ -1,0 +1,176 @@
+extends RefCounted
+
+const Pack = preload("res://scripts/pack.gd")
+const XP := [0,50,150,350,750]
+const TINT := ["ad9986","94dd83","87ceff","ce99ff","ffca56"]
+const PLANTS := {
+	"glow":"Light Plant   •   Light while held",
+	"shell":"Pumpkin   •   20% shockwave on hit",
+	"pulp":"Melon   •   20% double shot, ranged only",
+	"nectar":"Rosebalm   •   Steal 7% HP (3% ranged)",
+	"silk":"Loomfern   •   12% chance to reflect a hit",
+	"chime":"Stormbell   •   10% lightning on hit",
+	"ray":"Sunspire   •   15% sun burst, heal and light",
+	"sap":"Honeyhazel   •   G turns foes to grass / 25s",
+	"barb":"Burr Crown   •   G rolls for 7s / 30s",
+	"dew":"Glass Reed   •   G heals 50% HP / 50s",
+	"ember":"Coalroot   •   G fire wave / 25s"
+}
+const MODS := {"husk":["Chance",10],"spines":["Potency",7],"leech_sac":["Chance",15],"frost_eye":["Potency",15],"fire_gill":["Cooldown",12],"wing":["Cooldown",7],"carapace":["Potency",10]}
+const ACTIVE := {"sap":25,"barb":30,"dew":50,"ember":25}
+var roll_left := 0.0
+var roll_damage := 0.0
+var contact := {}
+var arcs := []
+var sun := Vector2.ZERO
+var light_left := 0.0
+
+static func level(w: Dictionary) -> int:
+	for i in range(4,0,-1):
+		if w.get("xp",0)>=XP[i]:
+			return i
+	return 0
+
+static func allows(main: String,id: String) -> bool:
+	if not MODS.has(id) or not PLANTS.has(main):
+		return false
+	match MODS[id][0]:
+		"Chance": return main in ["shell","pulp","silk","chime","ray"]
+		"Cooldown": return ACTIVE.has(main)
+		_: return main not in ["glow","pulp"]
+
+static func scale(w: Dictionary,kind: String) -> float:
+	var result := 1.0
+	for id in w.get("mods",[]):
+		if MODS[id][0]==kind:
+			result += MODS[id][1]*(-0.01 if kind=="Cooldown" else 0.01)
+	return result
+
+static func install(w: Dictionary,id: String,bag: RefCounted) -> String:
+	var main: String = w.get("implant","")
+	var mods: Array = w.get("mods",[]).duplicate()
+	if main=="":
+		if level(w)<1:
+			return "Reach level 1 first"
+		if not PLANTS.has(id) or (id=="pulp" and Pack.CATALOG[w.id].ammo_capacity==0):
+			return "Incompatible weapon"
+	elif not allows(main,id):
+		return "This modifier cannot improve that implant"
+	elif level(w)<=mods.size()+1:
+		return "No open sockets"
+	if not bag.spend(id,1):
+		return "Missing "+Pack.CATALOG[id].title
+	if main=="":
+		w.implant = id
+	else:
+		mods.append(id)
+		w.mods = mods
+	return "Installed "+Pack.CATALOG[id].title
+
+static func held(c: Node) -> Dictionary:
+	return c.field.bag.slots[c.field.selected]
+
+func lit(c: Node,p: Vector2) -> bool:
+	return (held(c).get("implant")=="glow" and p.distance_to(c.player.position)<c.garden.LIGHT) or (light_left>0 and p.distance_to(sun)<c.garden.LIGHT)
+
+func burst(c: Node,p: Vector2,radius: float,damage: float) -> void:
+	for foe in c.enemies.duplicate():
+		if foe.position.distance_to(p)<=radius and c.clear_path(p,foe.position):
+			c.strike(foe,damage)
+
+func hit(c: Node,w: Dictionary,point: Vector2,damage: float) -> void:
+	if damage<=0 or w.is_empty():
+		return
+	var old := level(w)
+	w.xp = mini(750,w.get("xp",0)+1)
+	if level(w)>old:
+		c.field.tell(Pack.CATALOG[w.id].title+"   •   Level "+str(level(w))+"   •   Right-click to implant")
+		c.attacked.emit("discover")
+	var power := scale(w,"Potency")
+	var chance := randf()/scale(w,"Chance")
+	match w.get("implant",""):
+		"nectar":
+			c.survival.heal(roundf(damage*power*(0.03 if Pack.CATALOG[w.id].ammo_capacity>0 else 0.07)))
+		"shell":
+			if chance<0.2:
+				c.garden.plant_effect.emit("thump",point,Color("ffa34e"))
+				burst(c,point,94,12*power)
+		"chime":
+			if chance<0.1:
+				arcs.append([point,0.24])
+				c.garden.plant_effect.emit("thunder",point,Color("a2edff"))
+				burst(c,point,42,25*power)
+		"ray":
+			if chance<0.15:
+				sun = point
+				light_left = 4.0
+				c.garden.plant_effect.emit("seed_pop",point,Color("ffda59"))
+				burst(c,point,110,15*power)
+				c.garden.heal_circle(point,110,8*power)
+
+func activate(c: Node) -> void:
+	var w := held(c)
+	var id: String = w.get("implant","")
+	if not ACTIVE.has(id):
+		return
+	if w.get("implant_rest",0)>0:
+		c.field.tell("Ready in %d s"%ceili(w.implant_rest))
+		return
+	var p: Vector2 = c.player.position
+	var power := scale(w,"Potency")
+	match id:
+		"dew":
+			if c.survival.health>=c.survival.life.maximum:
+				return
+			c.survival.heal(c.survival.life.maximum*0.5*power)
+		"sap":
+			for foe in c.enemies:
+				if not foe.boss and p.distance_to(foe.position)<185 and c.clear_path(p,foe.position):
+					foe.grass_time = 4*power
+					foe.windup = 0
+					c.garden.plant_effect.emit("grass_spell",foe.position,Color("95eb73"))
+		"barb":
+			roll_left = 7
+			roll_damage = 18*power
+			contact.clear()
+		"ember":
+			for i in 9:
+				c.garden.plant_effect.emit("fire",p+c.player.aim.rotated((i-4)*0.23)*102,Color("ff7432"))
+			for foe in c.enemies.duplicate():
+				if p.distance_to(foe.position)<190 and c.player.aim.dot(p.direction_to(foe.position))>0.45 and c.clear_path(p,foe.position):
+					c.strike(foe,40*power)
+	w.implant_rest = ACTIVE[id]*scale(w,"Cooldown")
+
+func tick(c: Node,delta: float) -> void:
+	for w in c.field.bag.slots:
+		if w.has("implant_rest"):
+			w.implant_rest = maxf(0,w.implant_rest-delta)
+	for arc in arcs.duplicate():
+		arc[1] -= delta
+		if arc[1]<=0:
+			arcs.erase(arc)
+	light_left = maxf(0,light_left-delta)
+	roll_left = maxf(0,roll_left-delta)
+	if roll_left>0:
+		for foe in c.enemies.duplicate():
+			if c.player.position.distance_to(foe.position)>46:
+				contact.erase(foe)
+			elif not contact.has(foe):
+				contact[foe] = true
+				c.strike(foe,roll_damage)
+
+func paint(c: Node2D) -> void:
+	for arc in arcs:
+		var p: Vector2 = arc[0]
+		var bolt := PackedVector2Array([p,p+Vector2(14,-42),p+Vector2(-6,-38),p+Vector2(10,-93)])
+		c.draw_polyline(bolt,Color("78caff"),6)
+		c.draw_polyline(bolt,Color.WHITE,2)
+	if light_left>0:
+		c.draw_circle(sun,21,Color("ffbb4455"))
+		c.draw_circle(sun,10,Color("ffec79"))
+	if roll_left>0:
+		var p: Vector2 = c.player.position
+		c.draw_circle(p,29,Color("955134aa"))
+		for i in 15:
+			var d := Vector2.RIGHT.rotated(roll_left*6+i*TAU/15)
+			c.draw_line(p+d*22,p+d*33,Color("ffd28c"),4)

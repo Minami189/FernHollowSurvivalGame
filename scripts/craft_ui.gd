@@ -43,7 +43,7 @@ func _filter(station: String) -> void:
 	first = 0
 	for i in Book.RECIPES.size():
 		var recipe: Book.Recipe = Book.RECIPES[i]
-		if not field.crafting.unlocked(recipe):
+		if recipe.refill or not field.crafting.unlocked(recipe):
 			continue
 		var words: String = recipe.title
 		for id in recipe.costs:

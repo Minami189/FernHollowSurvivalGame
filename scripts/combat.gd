@@ -20,6 +20,27 @@ var enemies: Array[CharacterBody2D] = []
 var trials := preload("res://scripts/trials.gd").new()
 var barrage := preload("res://scripts/barrage.gd").new()
 var bursts: Array[Dictionary] = []
+var implants := preload("res://scripts/implants.gd").new()
+
+func weapon_hit(foe: CharacterBody2D,amount: float,weapon: Dictionary) -> void:
+	if foe not in enemies:
+		return
+	var before: float = foe.life.current
+	var point := foe.position
+	strike(foe,amount)
+	implants.hit(self,weapon,point,before-foe.life.current)
+
+func shot_weapon(uid: int) -> Dictionary:
+	if uid!=0:
+		for bag in [field.bag,field.chest]:
+			for w in bag.slots:
+				if w.get("serial",0)==uid:
+					return w
+		for drop in field.drops.values():
+			if drop.item.get("serial",0)==uid:
+				return drop.item
+	return {}
+
 var spores: Array[Dictionary] = []
 var grid := AStarGrid2D.new()
 var dirty := true
@@ -51,7 +72,7 @@ func _spawn(id: String, point: Vector2, species := "briar") -> CharacterBody2D:
 	creature.stats.reach = info[6]
 	creature.stats.impact_radius = info[7]
 	if species in ["quiller","frost_maw"]:
-		creature.stats.windup = 1.4 if species=="frost_maw" else 0.88
+		creature.stats.windup = 2.6 if species=="frost_maw" else 0.88
 		creature.stats.recovery = 2.4 if species=="frost_maw" else 5.0
 		creature.stats.detection = 295
 	if species in Atlas.BOSSES:
@@ -80,7 +101,7 @@ func snapshot() -> Dictionary:
 			actors[str(creature.name)].launch_point = creature.launch_point
 	var shots := []
 	for shot in spores:
-		shots.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"id":shot.item.id})
+		shots.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"id":shot.item.id,"weapon":shot.get("weapon",0)})
 	var data := {"wild":$"../Wilderness".snapshot(),"waves":$"../Waves".snapshot(),"actors":actors,"shots":shots,"recovery":recovery}
 	if not barrage.fans.is_empty():
 		data.fans = barrage.fans.duplicate(true)
@@ -117,7 +138,7 @@ func restore(data: Dictionary) -> void:
 				actor.stats.roam_radius = 80
 		actor.retreat = record.retreat
 		actor.stats.reach = record.reach
-		actor.stats.windup = record.warning
+		actor.stats.windup = 2.6 if actor.species=="frost_maw" else record.warning
 		actor.stats.recovery = 5.0 if actor.species=="quiller" else record.recovery
 		actor.hit_stop = record.get("hit_stop",0.0)
 		actor.push = record.get("push",Vector2.ZERO)
@@ -140,8 +161,9 @@ func restore(data: Dictionary) -> void:
 	player.get_node("Avatar").material = null
 	bursts.clear()
 	spores.clear()
+	implants = preload("res://scripts/implants.gd").new()
 	for shot in data.shots:
-		spores.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"item":Pack.CATALOG[shot.id]})
+		spores.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"item":Pack.CATALOG[shot.id],"weapon":shot.get("weapon",0)})
 	attack_time = 0.0
 	recovery = data.recovery
 	held = false
@@ -211,6 +233,19 @@ func clear_path(start: Vector2, end: Vector2) -> bool:
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
 func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knockback := true) -> void:
+	var w := implants.held(self)
+	if w.get("implant")=="silk" and amount>0 and source.is_finite() and randf()<0.12*implants.scale(w,"Chance"):
+		var nearest: Node2D
+		var best := INF
+		for foe in enemies:
+			var dist := source.distance_squared_to(foe.position)
+			if dist<best:
+				best = dist
+				nearest = foe
+		if nearest:
+			garden.plant_effect.emit("grass_spell",nearest.position,Color("a2f074"))
+			strike(nearest,amount*implants.scale(w,"Potency"))
+			return
 	var armored: bool = field.armor>0
 	if not survival.damage(amount*pow(0.88,trials.levels.get("Bark",0))*garden.damage_factor(player.position)*(0.65 if armored else 1.0),"Overcome by "+attacker):
 		return
@@ -301,10 +336,14 @@ func attack() -> void:
 		return
 	if item.ammo_capacity > 0:
 		if slot.ammo <= 0:
-			field.tell("Empty   /   Reload in crafting")
+			field.tell("Empty   /   Press R to reload")
 			return
 		slot.ammo -= 1
-		spores.append({"point":player.position,"direction":player.aim,"left":item.reach,"item":item})
+		if not slot.has("serial"):
+			slot.serial = Time.get_ticks_usec()+randi()
+		var double: bool = slot.get("implant")=="pulp" and randf()<0.2*implants.scale(slot,"Chance")
+		for i in (2 if double else 1):
+			spores.append({"point":player.position,"direction":player.aim.rotated(0.035*i),"left":item.reach,"item":item,"weapon":slot.serial})
 	else:
 		if item.durability>0:
 			field.wear_tool()
@@ -315,7 +354,9 @@ func attack() -> void:
 		blade = item.id
 		for plant in garden.plants.duplicate():
 			if plant.wild and in_melee(plant.position,12.0,false) and garden.visible_target(player,plant):
-				garden.damage(plant,trials.damage(item.damage) if plant.wild else item.damage)
+				var prev: float = plant.hp
+				garden.damage(plant,trials.damage(item.damage))
+				implants.hit(self,slot,plant.position,prev-maxf(plant.hp,0))
 		var targets: Array[CharacterBody2D] = []
 		for creature in enemies:
 			if creature.life.current<=0 or (creature.boss and creature.boss.hidden()):
@@ -325,7 +366,7 @@ func attack() -> void:
 					targets.append(creature)
 		var cleave := item.id in Pack.SWORDS and targets.size()>1
 		for creature in targets:
-			strike(creature,item.damage*(0.6 if cleave else 1.0))
+			weapon_hit(creature,item.damage*(0.6 if cleave else 1.0),slot)
 		for i in wild.dens.size():
 			if wild.dens[i].species!="leech" and in_melee(wild.dens[i].pos,30.0) and clear_path(player.position,wild.dens[i].pos):
 				wild.Den.damage(wild,i,trials.damage(item.damage))
@@ -334,6 +375,8 @@ func attack() -> void:
 	attacked.emit("spore" if item.ammo_capacity>0 else "swing")
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.keycode==KEY_G and event.pressed and not event.echo and not field.opened and player.stun_time<=0 and survival.health>0:
+		implants.activate(self)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		held = false
 		if event.pressed and not field.opened:
@@ -355,6 +398,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		requested = requested or held
 
 func _physics_process(delta: float) -> void:
+	implants.tick(self,delta)
 	trials.tick(self,delta)
 	barrage.tick(self,delta)
 	recovery = maxf(0,recovery-delta)
@@ -392,9 +436,11 @@ func _physics_process(delta: float) -> void:
 			spores.remove_at(i)
 			continue
 		if not hit.is_empty() and hit.collider is CharacterBody2D and hit.collider in enemies:
-			strike(hit.collider,shot.item.damage)
+			weapon_hit(hit.collider,shot.item.damage,shot_weapon(shot.get("weapon",0)))
 		if not hit.is_empty() and hit.collider is Plant and hit.collider.wild:
-			garden.damage(hit.collider,trials.damage(shot.item.damage) if hit.collider.wild else shot.item.damage)
+			var prev: float = hit.collider.hp
+			garden.damage(hit.collider,trials.damage(shot.item.damage))
+			implants.hit(self,shot_weapon(shot.get("weapon",0)),hit.collider.position,prev-maxf(0,hit.collider.hp))
 		shot.left -= step
 		shot.point = end
 		if not hit.is_empty() or shot.left <= 0:
@@ -416,6 +462,8 @@ func _physics_process(delta: float) -> void:
 			bursts.erase(burst)
 
 func _draw() -> void:
+	trials.draw_drops(self)
+	implants.paint(self)
 	if not trials.route.is_empty():
 		var seal: Vector2 = Atlas.LAIRS[trials.route[0]]
 		var spin := Time.get_ticks_msec()*0.001

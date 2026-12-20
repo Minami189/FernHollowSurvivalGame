@@ -23,6 +23,18 @@ static func matches_row(row: Variant,types: Array) -> bool:
 	return true
 
 static func item(stack: Variant) -> bool:
+	const I = preload("res://scripts/implants.gd")
+	if not stack is Dictionary or not stack.get("xp",0) is int or not stack.get("mods",[]) is Array or not stack.get("serial",0) is int:
+		return false
+	if typeof(stack.get("implant_rest",0)) not in [TYPE_INT,TYPE_FLOAT]:
+		return false
+	if stack.has("implant") and (not I.PLANTS.has(stack.implant) or I.level(stack)<1):
+		return false
+	if stack.get("mods",[]).size()>maxi(0,I.level(stack)-1):
+		return false
+	for id in stack.get("mods",[]):
+		if not id is String or not I.allows(stack.get("implant",""),id):
+			return false
 	if stack is Dictionary and stack.has("ally_hp"):
 		if not like(stack,{"ally_hp":0.0,"ally_max":0.0,"ally_rest":0.0}) or not (stack.ally_hp>0 and stack.ally_hp<=stack.ally_max and stack.ally_rest>=0):
 			return false

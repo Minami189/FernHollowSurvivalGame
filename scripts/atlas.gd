@@ -42,7 +42,7 @@ const SKILLS := {
 	"melon":"Fires seeds from a distance",
 	"balm":"Heals 5 HP every 2 seconds",
 	"loom":"Reduces incoming damage by 25%",
-	"hazel":"Grass shield • 2 s immunity, 20 s cooldown",
+	"hazel":"Grass shield • 5 s immunity, 20 s cooldown",
 	"burr":"Rolls and stuns every 10 s",
 	"reed":"Heals the player and nearby allies",
 	"bell":"Lightning jumps between up to 3 foes",

@@ -8,6 +8,7 @@ const INK := Art.INK
 const MINT := Art.SAGE
 const GOLD := Color("ffcb82")
 @onready var field: Field = $"../../Foraging"
+const Implants = preload("res://scripts/implants.gd")
 var toast := ""
 var toast_left := 0.0
 var last_selected := 0
@@ -166,6 +167,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if excluded(bag.slots[i]):
 			return
+		if event.button_index==MOUSE_BUTTON_RIGHT and not bag.slots[i].is_empty() and Pack.CATALOG[bag.slots[i].id].damage>0:
+			source = null
+			$"../Guide".sockets.open(bag.slots[i])
+			$"../Guide".show_page(6)
+			return
 		if event.button_index==MOUSE_BUTTON_LEFT and not (field.storing and event.shift_pressed) and not bag.slots[i].is_empty():
 			# Wait for release before resolving a click, even with a previous selection.
 			drag_bag = bag
@@ -225,6 +231,10 @@ func slots(bag: Pack, count: int) -> void:
 			draw_rect(rect.grow(-3),Color("241918ed"))
 			Art.label(self,rect.get_center(),"•",Color("aa9077"))
 			continue
+		if stack.get("xp",0)>=50:
+			var shade := Color(Implants.TINT[Implants.level(stack)])
+			draw_circle(rect.get_center(),21,Color(shade,0.22))
+			draw_circle(rect.get_center(),21,shade,false,1.5)
 		draw_set_transform(rect.get_center()+Vector2(1,-2),0,slot_scale(stack.id))
 		Icons.paint(self,stack.id)
 		draw_set_transform(Vector2.ZERO)
@@ -270,6 +280,8 @@ func tooltip() -> void:
 		var stack := bag.slots[i]
 		var item: Resource = Pack.CATALOG[stack.id]
 		var title: String = item.title
+		if item.damage>0:
+			title += "   Lv %d   •   RMB"%Implants.level(stack)
 		if item.ammo_capacity>0:
 			title += "    %d / %d ammo"%[stack.ammo,item.ammo_capacity]
 		if stack.has("ally_hp"):
