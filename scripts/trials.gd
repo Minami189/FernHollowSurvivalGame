@@ -6,8 +6,8 @@ const TIERS := ["Common","Uncommon","Rare","Legendary"]
 const COLORS := ["e8debd","99de8a","91cdff","ffbf52"]
 const POOLS := [
 	["Vitality","Stride","Edge","Roots"],
-	["Wind","Fangs","Grove","Spikes","Harvest"],
-	["Pack","Heart","Endurance","Briars","Forest","Bark"],
+	["Wind","Fangs","Grove","Spikes","Harvest","Tempo"],
+	["Pack","Heart","Endurance","Briars","Forest","Bark","Frenzy"],
 	["Colony","Titan","Wildfire","Thorns","Overgrowth"]
 ]
 const GIFTS := {
@@ -29,7 +29,9 @@ const GIFTS := {
 	"Wildfire":["flare","+8 ally damage and +4 speed"],
 	"Thorns":["thorn","Your hits deal 15% more damage."],
 	"Bark":["pumpkin_armor","Take 12% less damage from attacks."],
-	"Harvest":["balm","Defeating a hostile restores 3 HP."],
+	"Harvest":["balm","Defeating a hostile restores 1 HP."],
+	"Tempo":["wing","+10% attack speed"],
+	"Frenzy":["sword","+20% attack speed"],
 	"Quickstep":["wing","Your dash bars refill 20% faster."],
 	"Overgrowth":["melon","Allies deal 20% more damage."]
 }
@@ -176,6 +178,9 @@ func count(key: String) -> int:
 
 func ally_hp() -> int:
 	return 5*count("Roots")+20*count("Grove")+35*count("Forest")
+
+func attack_rate() -> float:
+	return 1.0+0.1*count("Tempo")+0.2*count("Frenzy")
 
 func power(player_hit: bool) -> int:
 	if player_hit:

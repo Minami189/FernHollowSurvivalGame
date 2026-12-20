@@ -32,6 +32,8 @@ func show_page(value: int) -> void:
 		return
 	if page==0 and (get_tree().paused or (field.opened and value!=6)):
 		return
+	if page==6 and value==0:
+		sockets.weapon.erase("socket_tip")
 	if value!=3:
 		inspected = null
 	page = value
@@ -130,7 +132,7 @@ func _input(event: InputEvent) -> void:
 			match key:
 				KEY_UP,KEY_LEFT: index = posmod(index-1,entries.size())
 				KEY_DOWN,KEY_RIGHT: index = (index+1)%entries.size()
-				KEY_ENTER,KEY_I,KEY_R,KEY_A: perform(key)
+				KEY_ENTER,KEY_I,KEY_R,KEY_A,KEY_L: perform(key)
 				KEY_X:
 					garden.restore_party({})
 					status = "Test party cleared"
@@ -144,7 +146,7 @@ func _input(event: InputEvent) -> void:
 			elif Rect2(20,59,262,374).has_point(pos):
 				index = mini(entries.size()-1,first+floori((pos.y-59)/17))
 			elif Rect2(302,364,448,38).has_point(pos):
-				perform([KEY_ENTER,KEY_I,KEY_R,KEY_A][floori((pos.x-302)/112)])
+				perform([KEY_ENTER,KEY_I,KEY_R,KEY_A,KEY_L][floori((pos.x-302)/90)])
 		if page==1 and get_node("../..").testing_enabled() and event.shift_pressed and MAP.has_point(pos):
 			var p: Vector2 = Atlas.BOUNDS.position+(pos-MAP.position)/MAP.size*Atlas.BOUNDS.size
 			var dest: Vector2 = garden.find_space(p,100,rng)
@@ -172,6 +174,19 @@ func perform(key: int) -> void:
 	var id: String = entries[index]
 	var flora := id in Atlas.FLORA
 	var foe := id in Atlas.FAUNA
+	if key==KEY_L:
+		var w: Dictionary = field.bag.slots[field.selected]
+		if w.is_empty() or Pack.CATALOG[w.id].damage<=0:
+			status = "Hold a weapon first"
+			return
+		var lv: int = arena.implants.level(w)
+		if lv>=4:
+			status = "Already mastered"
+			return
+		w.xp = arena.implants.XP[lv+1]
+		w.socket_tip = true
+		status = "Held weapon   •   Level %d"%(lv+1)
+		return
 	if key==KEY_ENTER:
 		if id in GEAR:
 			grant(id)
@@ -383,9 +398,9 @@ func draw_guide() -> void:
 			"seed_shot":"50 shots • R with Pulp reloads 25",
 			"flare_gun":"18 shots • R with Fire Gill reloads 9"}
 		text_at(307,310,tips.get(id,"Click to attack" if id in GEAR else "Equip and click to place. U fuels a post."))
-	for i in 4:
-		draw_rect(Rect2(302+i*112,364,108,38),Color("645035"))
-		text_at(309+i*112,388,["Enter Spawn","I  Get item","R  Materials","A  Get ally"][i],MINT,13)
+	for i in 5:
+		draw_rect(Rect2(302+i*90,364,86,38),Color("645035"))
+		text_at(307+i*90,388,["Enter Spawn","I  Get item","R  Materials","A  Get ally","L  +1 level"][i],MINT,13)
 	text_at(307,432,status,GOLD)
 	text_at(24,463,"Debug only   •   I grants the drop or kit.   R grants ingredients.   X clears active allies.",DIM,13)
 

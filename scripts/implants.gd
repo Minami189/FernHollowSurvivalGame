@@ -42,29 +42,57 @@ static func allows(main: String,id: String) -> bool:
 static func scale(w: Dictionary,kind: String) -> float:
 	var result := 1.0
 	for id in w.get("mods",[]):
-		if MODS[id][0]==kind:
+		if id!="" and MODS[id][0]==kind:
 			result += MODS[id][1]*(-0.01 if kind=="Cooldown" else 0.01)
 	return result
 
-static func install(w: Dictionary,id: String,bag: RefCounted) -> String:
+static func install(w: Dictionary,id: String,bag: RefCounted,socket := -1) -> String:
 	var main: String = w.get("implant","")
 	var mods: Array = w.get("mods",[]).duplicate()
-	if main=="":
-		if level(w)<1:
-			return "Reach level 1 first"
+	if socket<0:
+		socket = 0 if main=="" else (mods.find("")+1 if mods.has("") else mods.size()+1)
+	if socket>=level(w):
+		return "Reach level %d first"%(socket+1) if socket<4 else "Choose a socket to replace"
+	var refund := []
+	if socket==0:
 		if not PLANTS.has(id) or (id=="pulp" and Pack.CATALOG[w.id].ammo_capacity==0):
 			return "Incompatible weapon"
+		if id==main:
+			return "Already installed"
+		if main!="":
+			refund.append(main)
+		main = id
+		for i in mods.size():
+			if mods[i]!="" and not allows(main,mods[i]):
+				refund.append(mods[i])
+				mods[i] = ""
+		while not mods.is_empty() and mods.back()=="":
+			mods.pop_back()
 	elif not allows(main,id):
 		return "This modifier cannot improve that implant"
-	elif level(w)<=mods.size()+1:
-		return "No open sockets"
-	if not bag.spend(id,1):
-		return "Missing "+Pack.CATALOG[id].title
-	if main=="":
-		w.implant = id
-	else:
+	elif socket>mods.size():
+		while mods.size()<socket-1:
+			mods.append("")
 		mods.append(id)
-		w.mods = mods
+	else:
+		if mods[socket-1]==id:
+			return "Already installed"
+		if mods[socket-1]!="":
+			refund.append(mods[socket-1])
+		mods[socket-1] = id
+	var preview := Pack.new(0)
+	preview.slots = bag.snapshot()
+	if not preview.spend(id,1):
+		return "Missing "+Pack.CATALOG[id].title
+	for old in refund:
+		if not preview.insert(Pack.make(old)):
+			return "Make space for returned materials"
+	bag.spend(id,1)
+	for old in refund:
+		bag.insert(Pack.make(old))
+	w.implant = main
+	w.mods = mods
+	w.erase("socket_tip")
 	return "Installed "+Pack.CATALOG[id].title
 
 static func held(c: Node) -> Dictionary:
@@ -84,6 +112,7 @@ func hit(c: Node,w: Dictionary,point: Vector2,damage: float) -> void:
 	var old := level(w)
 	w.xp = mini(750,w.get("xp",0)+1)
 	if level(w)>old:
+		w.socket_tip = true
 		c.field.tell(Pack.CATALOG[w.id].title+"   •   Level "+str(level(w))+"   •   Right-click to implant")
 		c.attacked.emit("discover")
 	var power := scale(w,"Potency")

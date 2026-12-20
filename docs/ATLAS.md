@@ -16,7 +16,7 @@ Guided recipes have gold borders and arrows. Until the first mobile ally joins, 
 
 F interacts with the closest available building, bridge or fire. With no interaction in reach, F picks up the nearest loose item or gathers a resource if the right tool is equipped. Select raw meat and press F by a lit fire to cook one serving. X eats food, applies medicine or equips armor. X on an empty slot removes armor. R repairs the selected tool before it breaks. Use one flint for a sword, one Shell for a Thorn Blade or one set of spines for a pike.
 
-C opens the workbench in range and hand crafting elsewhere. Discover ingredients over separate trips. Hold a gun and press R to spend one compatible material from the hotbar or backpack. Pulp restores 15 Caster shots or 25 Seed Shots. Fire Gill restores 9 Flare Gun shots. Click the search box or press / to type. Crafting searches both ingredients and products. Press Enter to finish typing. Use Ready to see affordable recipes. Inventory and chest filters keep existing slot positions so hidden stacks cannot be overwritten.
+C opens the workbench in range and hand crafting elsewhere. Discover ingredients over separate trips. Hold a gun and press R to reload for two seconds. Switching items or getting stunned cancels the reload. A completed reload consumes one compatible material from the hotbar or backpack. Pulp restores 15 Caster shots or 25 Seed Shots. Fire Gill restores 9 Flare Gun shots. Click the search box or press / to type. Crafting searches both ingredients and products. Press Enter to finish typing. Use Ready to see affordable recipes. Inventory and chest filters keep existing slot positions so hidden stacks cannot be overwritten.
 
 | Workbench product | Materials | Use |
 | --- | --- | --- |
@@ -231,4 +231,4 @@ Orange outlines mark additional attacks. Overlapping attacks have separate damag
 
 ## Weapon implants and rewards
 
-Right-click a weapon in your hotbar, backpack or chest. Each enemy hit earns one XP on that weapon. The four levels cost 50, 100, 200 and 400 additional XP. At level one, click a plant material to spend it permanently. Each additional level opens one socket for a compatible enemy drop. Duplicate modifiers stack. Broken weapons lose their implants. Press G to trigger the held weapon’s active implant. Orchard Hart now guards you for five seconds per activation.
+Right-click a weapon in your hotbar, backpack or chest. Each enemy hit earns one XP on that weapon. The four levels cost 50, 100, 200 and 400 additional XP. At level one, select the socket and click an owned plant material. Replacing an implant returns the old material and incompatible modifiers to your backpack. Each additional level opens one socket for a compatible enemy drop. Duplicate modifiers stack. Broken weapons lose their implants. Press G to trigger the held weapon’s active implant. Orchard Hart now guards you for five seconds per activation.

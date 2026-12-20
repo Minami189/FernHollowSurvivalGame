@@ -34,6 +34,10 @@ func capture(title: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://"+title+".png")
 
+func tune(c: Node) -> void:
+	c.trials.levels = {"Tempo":1,"Frenzy":1}
+	check(is_equal_approx(c.trials.attack_rate(),1.3),"stack attack speed")
+
 func run() -> void:
 	var world := preload("res://tests/fixture.gd").world()
 	world.get_node("Foraging").layout_seed = 407
@@ -48,6 +52,12 @@ func run() -> void:
 	var ui := world.get_node("Overlay/Guide")
 	var base: Dictionary = j.snapshot()
 	var start: Vector2 = p.position
+	for site in f.sites.values():
+		if site.id in ["stick","flint","vine"]:
+			site.wait = 100
+	f.guide.make(g,"bench_kit")
+	check(f.guide.goal.is_finite() and f.guide.accessible(g,f.guide.goal) and f.drops.size()>0,"missing starter supply has reachable fallback")
+	j.restore(base)
 	var weapon := Pack.make("sword")
 	f.bag.slots[0] = weapon
 	var panel = ui.get_node("../PackUI")
@@ -55,6 +65,11 @@ func run() -> void:
 	check(ui.page==6 and paused,"weapon popup")
 	await capture("Weapon")
 	key(KEY_ESCAPE)
+	key(KEY_F6)
+	key(KEY_L)
+	check(ui.page==2 and c.implants.level(weapon)==1 and weapon.get("socket_tip",false),"debug weapon level and socket lesson")
+	key(KEY_ESCAPE)
+	weapon.xp = 0
 	for i in 750:
 		c.implants.hit(c,weapon,start,10)
 	check(c.implants.level(weapon)==4,"weapon mastery")
@@ -72,11 +87,28 @@ func run() -> void:
 	key(KEY_ESCAPE)
 	j.restore(j.snapshot())
 	check(f.bag.slots[0].mods.size()==3,"weapon save")
+	weapon = f.bag.slots[0]
+	f.bag.insert(Pack.make("fire_gill"))
+	click(panel.box(0,false).get_center(),MOUSE_BUTTON_RIGHT)
+	click(ui.size*0.5+ui.sockets.CENTERS[2],MOUSE_BUTTON_LEFT)
+	check(ui.sockets.options()[0]=="fire_gill","owned modifier sorted first")
+	await capture("Swap")
+	click(ui.size*0.5+Vector2(110,-150),MOUSE_BUTTON_LEFT)
+	key(KEY_ESCAPE)
+	check(weapon.mods[1]=="fire_gill" and f.bag.total("wing")==1,"replace modifier and refund")
+	f.bag.insert(Pack.make("glow"))
+	c.implants.install(weapon,"glow",f.bag,0)
+	check(weapon.mods.is_empty() and f.bag.total("wing")==3 and f.bag.total("dew")==1,"swap main and refund incompatible mods")
+	tune(c)
+	j.restore(base)
 	for gun in ["seed_shot","flare_gun","caster"]:
 		f.bag.slots[0] = Pack.make(gun)
 		f.bag.slots[0].ammo = 0
 		f.bag.slots[12] = Pack.make("fire_gill" if gun=="flare_gun" else "pulp")
 		key(KEY_R)
+		f.advance_use(1.99)
+		check(f.bag.slots[0].ammo==0 and f.use_left>0,"reload waits "+gun)
+		f.advance_use(0.01)
 		check(f.bag.slots[0].ammo>0 and f.bag.slots[12].is_empty(),"R reload "+gun)
 	j.restore(base)
 	f.bag.slots[0] = Pack.make("sword")

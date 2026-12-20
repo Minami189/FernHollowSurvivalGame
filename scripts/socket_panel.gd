@@ -9,14 +9,26 @@ const CENTERS := [Vector2(-108,76),Vector2(-144,-12),Vector2(-104,-82),Vector2(-
 var weapon := {}
 var status := ""
 var modifiers := false
+var selected := -1
+var bag: RefCounted
 
-func open(stack: Dictionary) -> void:
+func open(stack: Dictionary,inventory: RefCounted) -> void:
 	weapon = stack
-	modifiers = stack.has("implant")
-	status = ""
+	bag = inventory
+	selected = -1
+	modifiers = stack.has("implant") and stack.get("implant")!="glow"
+	status = "Select the glowing socket, then a compatible drop" if stack.get("socket_tip",false) else ""
 
 func options() -> Array:
-	return I.MODS.keys() if modifiers else I.PLANTS.keys()
+	var rows := I.MODS.keys() if modifiers else I.PLANTS.keys()
+	var have := []
+	var missing := []
+	for id in rows:
+		if bag.total(id)>0:
+			have.append(id)
+		else:
+			missing.append(id)
+	return have+missing
 
 func input(ui: Control,event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_E]:
@@ -29,13 +41,26 @@ func input(ui: Control,event: InputEvent) -> void:
 		return
 	if event.button_index!=MOUSE_BUTTON_LEFT:
 		return
+	for i in 4:
+		if p.distance_to(CENTERS[i])<=(43 if i==0 else 25):
+			if i>=I.level(weapon):
+				status = "Unlocks at level %d"%(i+1)
+			else:
+				selected = i
+				modifiers = i>0
+				status = "Choose a drop for the highlighted socket" if i==0 or weapon.has("implant") else "Install a plant in the level 1 socket first"
+			ui.queue_redraw()
+			return
 	if Rect2(26,-207,350,35).has_point(p):
+		selected = -1
 		modifiers = p.x>201
 		status = ""
 	for i in options().size():
 		if Rect2(28,-165+i*31,377,30).has_point(p):
 			var id: String = options()[i]
-			status = I.install(weapon,id,ui.field.bag)
+			status = I.install(weapon,id,ui.field.bag,selected)
+			if status.begins_with("Installed"):
+				selected = -1
 			if weapon.get("implant")==id:
 				modifiers = true
 	ui.queue_redraw()
@@ -66,6 +91,8 @@ func paint(ui: Control) -> void:
 		var tint := hue if lv>i else Color("886951")
 		var id: String = main if i==0 else mods[i-1] if i<=mods.size() else ""
 		var radius := 43 if i==0 else 25
+		if selected==i or (selected<0 and weapon.get("socket_tip",false) and i==(I.level(weapon)-1 if main!="" else 0)):
+			ui.draw_circle(p,radius+5,GOLD,false,2)
 		ui.draw_circle(p,radius,Art.INK)
 		ui.draw_circle(p,radius,tint,false,3)
 		if id!="":
@@ -89,12 +116,14 @@ func paint(ui: Control) -> void:
 		if hover or main==id:
 			ui.draw_rect(Rect2(pos,Vector2(377,30)),Color("785336"))
 		icon(ui,id,pos+Vector2(14,15),1.1)
+		if have==0:
+			ui.draw_rect(Rect2(pos,Vector2(30,30)),Color("43372bcc"))
 		var title: String = Pack.CATALOG[id].title+"   •   %s %d%%"%I.MODS[id] if modifiers else I.PLANTS[id]
-		ui.draw_string(ThemeDB.fallback_font,pos+Vector2(32,20),title,HORIZONTAL_ALIGNMENT_LEFT,317,14,Art.CREAM if ok or main==id else Color("bca38a"))
+		ui.draw_string(ThemeDB.fallback_font,pos+Vector2(32,20),title,HORIZONTAL_ALIGNMENT_LEFT,317,14,Art.CREAM if have and ok else Color("98918c"))
 		Art.label(ui,pos+Vector2(361,15),str(have),Art.SAGE if have else Color("bb937c"),13)
 	if modifiers:
 		Art.label(ui,Vector2(212,83),I.PLANTS.get(main,"Choose a plant at level 1"),GOLD,14)
 		for i in 3:
 			var k: String = ["Chance","Potency","Cooldown"][i]
 			Art.label(ui,Vector2(212,110+i*23),"%s   %+.0f%%"%[k,100*(I.scale(weapon,k)-1)],Art.CREAM,13)
-	Art.label(ui,Vector2(0,211),status if status!="" else "Click a row to spend one drop permanently   •   G activates abilities   •   Esc closes",GOLD,14)
+	Art.label(ui,Vector2(0,211),status if status!="" else "Select a socket, then a drop   •   Replaced drops return to your pack   •   G activates abilities",GOLD,14)

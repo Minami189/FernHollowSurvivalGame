@@ -169,7 +169,7 @@ func _input(event: InputEvent) -> void:
 			return
 		if event.button_index==MOUSE_BUTTON_RIGHT and not bag.slots[i].is_empty() and Pack.CATALOG[bag.slots[i].id].damage>0:
 			source = null
-			$"../Guide".sockets.open(bag.slots[i])
+			$"../Guide".sockets.open(bag.slots[i],field.bag)
 			$"../Guide".show_page(6)
 			return
 		if event.button_index==MOUSE_BUTTON_LEFT and not (field.storing and event.shift_pressed) and not bag.slots[i].is_empty():

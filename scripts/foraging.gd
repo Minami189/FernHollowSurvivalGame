@@ -28,6 +28,7 @@ var armor := 0.0
 var chest := Pack.new(Pack.STORAGE)
 const USE_TIME := 0.45
 var use_left := 0.0
+var reload_recipe: Resource
 var using_stack := {}
 var selected := 0:
 	set(value):
@@ -365,6 +366,7 @@ func eat(finish := false) -> void:
 	bag.take(selected,1)
 
 func cancel_use() -> void:
+	reload_recipe = null
 	use_left = 0
 	using_stack = {}
 
@@ -376,8 +378,17 @@ func advance_use(delta: float) -> void:
 		return
 	use_left = maxf(0,use_left-delta)
 	if use_left<0.000001:
+		var recipe := reload_recipe
 		cancel_use()
-		eat(true)
+		if recipe==null:
+			eat(true)
+			return
+		var slot := bag.slots[selected]
+		var cap: int = Pack.CATALOG[slot.id].ammo_capacity
+		var material: String = recipe.costs.keys()[0]
+		if slot.ammo<cap and bag.spend(material,recipe.costs[material]):
+			slot.ammo = mini(cap,slot.ammo+recipe.amount)
+			tell("Reloaded   %d / %d"%[slot.ammo,cap])
 
 func tick(seconds: float) -> void:
 	for key in sites:
@@ -490,6 +501,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif key == KEY_X:
 		eat()
 	elif key == KEY_R:
+		if use_left>0 or player.stun_time>0:
+			return
 		var slot := bag.slots[selected]
 		if not slot.is_empty() and Pack.CATALOG[slot.id].ammo_capacity>0:
 			for recipe in Crafting.RECIPES:
@@ -498,9 +511,11 @@ func _unhandled_input(event: InputEvent) -> void:
 					var cap: int = Pack.CATALOG[slot.id].ammo_capacity
 					if slot.ammo>=cap:
 						tell("Already full")
-					elif bag.spend(material,recipe.costs[material]):
-						slot.ammo = mini(cap,slot.ammo+recipe.amount)
-						tell("Reloaded   %d / %d"%[slot.ammo,cap])
+					elif bag.total(material)>=recipe.costs[material]:
+						using_stack = slot
+						reload_recipe = recipe
+						use_left = 2.0
+						player.dash_left = 0
 					else:
 						tell("Need "+Pack.CATALOG[material].title)
 					return
@@ -558,6 +573,7 @@ func snapshot() -> Dictionary:
 		"selected":selected,"chest":chest.snapshot(),"cooldown":cooldown}
 
 func restore(data: Dictionary) -> void:
+	guide.checked.clear()
 	cancel_use()
 	$"../Garden".restore_party(data.get("party",{}))
 	if data.has("bridges"):

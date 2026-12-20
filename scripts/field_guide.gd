@@ -20,18 +20,43 @@ func point(text: String,destination := Vector2.INF) -> void:
 	message = text
 	goal = destination
 
+var checked := {}
+func accessible(g: Node,p: Vector2) -> bool:
+	if g.field.summoned_once:
+		return true
+	var camp: Vector2 = g.session.fire.position
+	if not p.is_finite() or Atlas.region(p)!=0 or p.distance_to(camp)>1300:
+		return false
+	if not checked.has(p) or g.arena.dirty:
+		if g.arena.dirty:
+			checked.clear()
+		var route: PackedVector2Array = g.arena.path(camp,p)
+		checked[p] = camp.distance_to(p)<70 or (not route.is_empty() and route[-1].distance_to(p)<78)
+	return checked[p]
+
+func fallback(g: Node,id: String,amount := 1) -> Vector2:
+	if g.field.summoned_once or id not in ["stick","flint","vine","wood","stone","light_plant","husk"]:
+		return Vector2.INF
+	var camp: Vector2 = g.session.fire.position
+	for i in 6:
+		var at: Vector2 = g.find_space(camp,360,g.field.scatter.rng)
+		if accessible(g,at):
+			g.field.spawn_drop(Pack.make(id,amount),at)
+			return at
+	return Vector2.INF
+
 func locate(g: Node,id: String) -> Vector2:
 	var p: Vector2 = g.player.position
 	var closest := Vector2.INF
 	for drop in g.field.drops.values():
-		if drop.item.id==id and p.distance_squared_to(drop.pos)<p.distance_squared_to(closest):
+		if drop.item.id==id and accessible(g,drop.pos) and p.distance_squared_to(drop.pos)<p.distance_squared_to(closest):
 			closest = drop.pos
 	if closest.is_finite():
 		return closest
 	for site in g.field.sites.values():
 		if site.id!=id or site.wait>0 or (id=="stone" and not site.get("loose",false) and g.field.bag.total("pick")==0):
 			continue
-		if p.distance_squared_to(site.pos)<p.distance_squared_to(closest):
+		if accessible(g,site.pos) and p.distance_squared_to(site.pos)<p.distance_squared_to(closest):
 			closest = site.pos
 	return closest
 
@@ -39,9 +64,9 @@ func plant_spot(g: Node,id: String) -> Vector2:
 	var p: Vector2 = g.player.position
 	var best := Vector2.INF
 	for plant in g.plants:
-		if plant.wild and (id=="" or plant.kind==id) and p.distance_squared_to(plant.position)<p.distance_squared_to(best):
+		if plant.wild and (id=="" or plant.kind==id) and accessible(g,plant.position) and p.distance_squared_to(plant.position)<p.distance_squared_to(best):
 			best = plant.position
-	return best
+	return best if best.is_finite() else fallback(g,"light_plant")
 
 func gather(g: Node,id: String,dest: Vector2,missing: int,title: String) -> void:
 	var f: Node = g.field
@@ -84,6 +109,8 @@ func make(g: Node,id: String) -> void:
 			if not dest.is_finite() and cost=="stone" and f.bag.total("pick")==0:
 				make(g,"pick")
 				return
+			if not dest.is_finite():
+				dest = fallback(g,cost,missing)
 			gather(g,cost,dest,missing,title)
 			return
 		point("C  •  Craft "+title+(" at the workbench" if r.station=="Workbench" else ""),f.bench_position if r.station=="Workbench" else g.player.position)
@@ -115,6 +142,13 @@ func refresh(g: Node) -> void:
 		tutorial(g)
 	if not g.arena.trials.route.is_empty():
 		point(g.arena.trials.objective(),Atlas.LAIRS[g.arena.trials.route[0]])
+	for i in bag.slots.size():
+		if bag.slots[i].get("socket_tip",false):
+			if i<Pack.BAR:
+				point("%d  •  Right-click the leveled weapon and fit a drop into the glowing socket"%(i+1))
+			else:
+				point("E  •  Right-click your leveled weapon to fit an implant")
+			break
 	if s.night or s.duration()-s.elapsed<55:
 		if p.distance_to(fire)>s.tuning.reach:
 			point("Return to the campfire   •   F to stoke",fire)
@@ -155,7 +189,7 @@ func tutorial(g: Node) -> void:
 				equip(g,stack.id,"plant")
 				return
 		for drop in f.drops.values():
-			if drop.item.id in Atlas.FLORA:
+			if drop.item.id in Atlas.FLORA and accessible(g,drop.pos):
 				point("Press F or left-click to pick up the plant and grow an ally",drop.pos)
 				return
 		point("Left-click to attack a wild plant, then collect its drop",plant_spot(g,""))
@@ -194,13 +228,13 @@ func tutorial(g: Node) -> void:
 		var closest := locate(g,"husk")
 		if not closest.is_finite():
 			for actor in g.arena.enemies:
-				if actor.species=="briar" and p.distance_to(actor.position)<p.distance_to(closest):
+				if actor.species=="briar" and accessible(g,actor.position) and p.distance_to(actor.position)<p.distance_to(closest):
 					closest = actor.position
 			if not closest.is_finite():
 				for den in g.arena.wild.dens:
-					if den.species=="briar" and den.hp>0 and p.distance_to(den.pos)<p.distance_to(closest):
+					if den.species=="briar" and den.hp>0 and accessible(g,den.pos) and p.distance_to(den.pos)<p.distance_to(closest):
 						closest = den.pos
-		point("Lantern Imp  •  Collect a Briar husk to mix with Light Plant matter",closest)
+		point("Lantern Imp  •  Collect a Briar husk to mix with Light Plant matter",closest if closest.is_finite() else fallback(g,"husk"))
 
 func paint(hud: Control,g: Node) -> void:
 	var teach_dash: bool = not g.player.has_dashed and g.allies.is_empty()

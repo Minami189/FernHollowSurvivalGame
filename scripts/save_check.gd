@@ -33,7 +33,7 @@ static func item(stack: Variant) -> bool:
 	if stack.get("mods",[]).size()>maxi(0,I.level(stack)-1):
 		return false
 	for id in stack.get("mods",[]):
-		if not id is String or not I.allows(stack.get("implant",""),id):
+		if not id is String or (id!="" and not I.allows(stack.get("implant",""),id)):
 			return false
 	if stack is Dictionary and stack.has("ally_hp"):
 		if not like(stack,{"ally_hp":0.0,"ally_max":0.0,"ally_rest":0.0}) or not (stack.ally_hp>0 and stack.ally_hp<=stack.ally_max and stack.ally_rest>=0):

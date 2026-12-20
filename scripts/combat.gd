@@ -289,7 +289,7 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 			other.alerted = true
 	if enemy.life.current <= 0:
 		if enemy.species not in Atlas.GAME and trials.levels.has("Harvest") and survival.health>0:
-			survival.heal(3*trials.levels.Harvest)
+			survival.heal(trials.levels.Harvest)
 		if enemy.boss:
 			var index := Atlas.BOSSES.find(enemy.species)
 			var trophies: Array = $"../Waters".trophies
@@ -371,6 +371,7 @@ func attack() -> void:
 			if wild.dens[i].species!="leech" and in_melee(wild.dens[i].pos,30.0) and clear_path(player.position,wild.dens[i].pos):
 				wild.Den.damage(wild,i,trials.damage(item.damage))
 	recovery = item.interval if item.ammo_capacity>0 or item.id in Pack.SWORDS or item.id=="pike" else 0.75
+	recovery /= trials.attack_rate()
 	attack_time = minf(0.24,recovery)
 	attacked.emit("spore" if item.ammo_capacity>0 else "swing")
 

@@ -359,3 +359,5 @@ Added tiered den, boss and trial drafts and the L augment viewer. Restored Frost
 ## Weapon implants and rewards
 
 Added physical augment drops, first-time guidance, per-weapon XP and implant sockets. R reloads the selected ranged weapon. Frost Maw now locks aim 1.5 seconds before impact. Orchard Hart immunity lasts five seconds.
+
+Starter guidance now checks routes and supplies missing tutorial materials near camp. Weapon levels trigger a socket lesson. Select a socket to replace its drop. R takes two seconds to reload. In the developer menu, L raises the held weapon by one level.

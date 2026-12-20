@@ -128,7 +128,15 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0,-1))
 		preload("res://scripts/botanical_art.gd").draw(self,"pumpkin_armor",Vector2(0,6),Vector2(2.55,2))
 	var slot: Dictionary = field.bag.slots[field.selected]
-	if field.use_left>0 and not slot.is_empty():
+	if field.reload_recipe!=null:
+		var progress: float = 1.0-field.use_left/2.0
+		draw_set_transform(Vector2(12,-10),-0.6+0.22*sin(progress*TAU*3))
+		preload("res://scripts/icons.gd").paint(self,slot.id)
+		draw_set_transform(Vector2(10,6-15*fmod(progress*3,1.0)),0,Vector2.ONE*0.52)
+		preload("res://scripts/icons.gd").paint(self,field.reload_recipe.costs.keys()[0])
+		draw_set_transform(Vector2.ZERO)
+		draw_arc(Vector2(0,-45),7,-PI/2,TAU*progress-PI/2,28,Color("ffe192"),3)
+	elif field.use_left>0 and not slot.is_empty():
 		var t: float = 1.0-field.use_left/field.USE_TIME
 		var bite := sin(PI*t)
 		draw_set_transform(Vector2(17-13*bite,-9-9*bite+sin(t*TAU*3)*2),-bite*0.5,Vector2.ONE*(0.8-0.35*t))
