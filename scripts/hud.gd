@@ -217,7 +217,6 @@ func _draw() -> void:
 		if garden.arena.implants.ACTIVE.has(w.get("implant","")):
 			var rest: int = ceili(w.get("implant_rest",0))
 			stamp(12,size.y-112,"G   •   "+("Ready" if rest==0 else "%d s"%rest),MINT,112)
-		garden.arena.trials.progress.minimap(self,garden.arena)
 		garden.arena.trials.paint(self)
 		garden.arena.trials.hint(self,garden.arena)
 	if get_tree().paused:

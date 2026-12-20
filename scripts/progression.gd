@@ -65,38 +65,3 @@ func markers(ui: Control,exploration: RefCounted) -> void:
 			continue
 		var p: Vector2 = ui.project(sites[i])
 		ui.draw_colored_polygon(PackedVector2Array([p+Vector2(-7,4),p+Vector2(0,-7),p+Vector2(7,4)]),Art.SAGE if state.has(20+i) else Color("ffca66"))
-
-func minimap(h: Control,c: Node) -> void:
-	var origin := Vector2(72,h.size.y-211)
-	var player: Vector2 = c.player.position
-	var cover = c.get_node("../Journal").exploration
-	h.draw_circle(origin,55,Art.INK)
-	if c.dirty:
-		c.update_grid()
-	if not c.dirty:
-		for x in range(-10,11):
-			for y in range(-10,11):
-				var offset := Vector2(x,y)
-				if offset.length_squared()>98:
-					continue
-				var p := player+offset*32
-				if not Atlas.BOUNDS.has_point(p) or not cover.known(p):
-					continue
-				var cell := Vector2i((p/c.CELL).floor())
-				var blocked: bool = c.grid.is_point_solid(cell)
-				h.draw_rect(Rect2(origin+offset*5-Vector2(2,2),Vector2(5,5)),Color("456566") if blocked else Color("888253"))
-	for i in sites.size():
-		var dp: Vector2 = sites[i]-player
-		if dp.length()<300 and cover.known(sites[i]):
-			h.draw_circle(origin+dp*5/32,4,Art.SAGE if state.has(20+i) else Color("ffcb70"))
-	for d in c.wild.dens:
-		if d.hp>0 and player.distance_to(d.pos)<300 and cover.known(d.pos):
-			h.draw_circle(origin+(d.pos-player)*5/32,3,Color("fc6550"))
-	var home: Vector2 = c.field.session.fire.position
-	h.draw_circle(origin+((home-player)*5/32).limit_length(48),4,Color("ffad45"))
-	h.draw_circle(origin,3,Color.WHITE)
-	h.draw_arc(origin,53,0,TAU,48,Color("d0a361"),2)
-	Art.label(h,origin+Vector2(0,68),"V   Map",Art.CREAM,13)
-	var i := near(player)
-	if i>=0 and not state.has(20+i):
-		Art.label(h,Vector2(h.size.x/2,h.size.y-98),"F   Search "+NAMES[i],Color("ffe28e"),16)
