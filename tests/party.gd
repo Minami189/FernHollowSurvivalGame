@@ -25,10 +25,10 @@ func run() -> void:
 	var book := Book.new()
 	for kind in Atlas.FLORA:
 		var plant: Array = Atlas.FLORA[kind]
-		var part: String = Atlas.FAUNA[plant[3]][2]
+		var part: String = Atlas.FAUNA[plant[3]][1]
 		var bag := Pack.new()
 		bag.insert(Pack.make(plant[1],2))
-		bag.insert(Pack.make("quill" if part=="core" else "core"))
+		bag.insert(Pack.make("wing" if part=="husk" else "husk"))
 		book.observe(bag)
 		for recipe in Book.RECIPES:
 			if recipe.output!=Atlas.hybrid(kind) or not recipe.costs.has(part):

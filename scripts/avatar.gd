@@ -140,9 +140,9 @@ func _draw() -> void:
 	elif not slot.is_empty():
 		hold(slot.id,step)
 	draw_set_transform(Vector2.ZERO,0,Vector2(2,2))
-	for i in 7:
+	for i in player.DASH_BARS:
 		var ready := 1.0 - player.cooldown_left / player.settings.cooldown
-		draw_rect(Rect2(i * 3 - 10,9,2,1), PALETTE.g if ready >= (i+1)/7.0 else PALETTE.b)
+		draw_rect(Rect2(i * 3 - 10,9,2,1), PALETTE.g if ready+0.00001 >= float(i+1)/player.DASH_BARS else PALETTE.b)
 	draw_set_transform(Vector2.ZERO)
 	if player.shield_time>0:
 		grass_shield(true)

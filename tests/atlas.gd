@@ -88,7 +88,7 @@ func run() -> void:
 		bag.insert(Pack.make(foe[1]))
 		book.observe(bag)
 		var ok := true
-		for output in [info[1],foe[2],Atlas.hybrid(id)]:
+		for output in [info[1],Atlas.hybrid(id)]:
 			for recipe in Book.RECIPES:
 				if recipe.output==output:
 					ok = ok and book.transact(recipe,bag,null,["Deconstructor"],0,true)==""
@@ -96,7 +96,7 @@ func run() -> void:
 		check(ok and bag.total(Atlas.hybrid(id))==1,"hybrid "+id)
 		paired[info[3]] = true
 	for id in Atlas.ALTERNATES:
-		var part: String = Atlas.FAUNA[id][2]
+		var part: String = Atlas.FAUNA[id][1]
 		var seed: String = Atlas.ALTERNATES[id]
 		var bag := Pack.new()
 		bag.insert(Pack.make(Atlas.FLORA[seed][1],2))

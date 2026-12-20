@@ -42,7 +42,7 @@ const WEARING_BLADES := ["sword","thorn","pike"]
 const SWORDS := ["sword","thorn","ice_sabre"]
 const WEAPONS := {
 	"sword":[8,1.25,98,114,0],"seed_shot":[9,0.25,335,0,50],
-	"pike":[12,0.75,170,0,0],"ice_sabre":[16,0.75,112,125,0],"flare_gun":[24,0.58,410,0,18]
+	"pike":[12,1.1,170,0,0],"ice_sabre":[16,0.75,112,125,0],"flare_gun":[24,0.58,410,0,18]
 }
 
 static func _static_init() -> void:
@@ -77,6 +77,9 @@ static func _static_init() -> void:
 		weapon.travel_speed = 530.0
 	for id in WEARING_BLADES:
 		CATALOG[id].durability = roundi(CATALOG.axe.durability*1.25)
+	CATALOG.sword.repair = {"flint":1}
+	CATALOG.thorn.repair = {"shell":1}
+	CATALOG.pike.repair = {"spines":1}
 	for id in Atlas.KITS:
 		register(id,Atlas.KITS[id]+" kit")
 
@@ -90,12 +93,12 @@ static func make(id: String, count := 1) -> Dictionary:
 	return {"id": id, "count": count, "ammo": CATALOG[id].ammo_capacity, "durability": CATALOG[id].durability}
 
 static func purpose(id: String) -> String:
-	return {"axe":"Chop trees for wood. Doubles as a weak weapon.","pick":"Break boulders to collect stone.","sword":"Close-range blade. Cleaves groups at 60% damage.","pike":"Long, narrow thrust for keeping enemies back.","ice_sabre":"Sweeps a wide arc with a long blade.","seed_shot":"Fires seeds. Reload with Spittermelon matter.","flare_gun":"Fires heavy shots. Reload with Spark.","caster":"Shoots spores. Refill with Spittermelon matter.","thorn":"A quick blade grown from Hardened Pumpkin."}.get(id,description(id))
+	return {"axe":"Chop trees for wood. Doubles as a weak weapon.","pick":"Break boulders to collect stone.","sword":"Close-range blade. Cleaves groups at 60% damage.","pike":"Long, narrow thrust for keeping enemies back.","ice_sabre":"Sweeps a wide arc with a long blade.","seed_shot":"Fires seeds. Reload with Spittermelon matter.","flare_gun":"Fires heavy shots. Reload with a fire gill.","caster":"Shoots spores. Refill with Spittermelon matter.","thorn":"A quick blade grown from Hardened Pumpkin."}.get(id,description(id))
 
 static func description(id: String) -> String:
 	var item: Item = CATALOG[id]
 	if item.damage>0:
-		var seconds := item.interval if item.ammo_capacity>0 or id in SWORDS else 0.75
+		var seconds := item.interval if item.ammo_capacity>0 or id in SWORDS or id=="pike" else 0.75
 		return "%.0f damage   •   %.2f attacks/s   •   %.0f reach"%[item.damage,1.0/seconds,item.reach]
 	if id in HEAL or item.nutrition>0:
 		var parts := PackedStringArray()
@@ -191,6 +194,18 @@ func move(index: int, other: RefCounted, target: int, half := false) -> bool:
 	else:
 		return false
 	return true
+
+func repair_hint(index: int) -> String:
+	var slot := slots[index]
+	if slot.is_empty() or CATALOG[slot.id].repair.is_empty():
+		return "Select a repairable tool"
+	var item: Item = CATALOG[slot.id]
+	if slot.durability>=item.durability:
+		return "Already at full durability"
+	var need := PackedStringArray()
+	for id in item.repair:
+		need.append("%d %s"%[item.repair[id],CATALOG[id].title])
+	return "R   Repair with "+" + ".join(need)
 
 func repair(index: int) -> bool:
 	var slot := slots[index]

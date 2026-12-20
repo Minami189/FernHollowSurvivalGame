@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION := 7
+const VERSION := 8
 const MAGIC := 0x46535231
 const LIMIT := 16777216
 var folder := "user://journeys"
@@ -95,9 +95,26 @@ func read(path: String) -> Dictionary:
 	if version<5:
 		for state in [data.dawn,data.resume]:
 			migrate_v4(state)
+	if version<8:
+		for state in [data.dawn,data.resume]:
+			migrate_v7(state)
 	if data.dawn.life.night or data.dawn.life.day!=data.resume.life.day:
 		return {}
 	return data
+
+func migrate_v7(state: Dictionary) -> void:
+	const Atlas = preload("res://scripts/atlas.gd")
+	var stacks: Array = state.life.items+state.field.chest
+	for drop in state.field.drops.values():
+		stacks.append(drop.item)
+	for enemy in Atlas.FAUNA.values():
+		if enemy[2]=="":
+			continue
+		for stack in stacks:
+			if stack.get("id")==enemy[2]:
+				stack.id = enemy[1]
+		if state.field.discovery.has(enemy[2]):
+			state.field.discovery[enemy[1]] = true
 
 func migrate_v6(state: Dictionary) -> void:
 	const Pack = preload("res://scripts/pack.gd")

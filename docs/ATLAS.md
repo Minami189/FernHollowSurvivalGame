@@ -2,9 +2,19 @@
 
 The following rules replace older encounter and equipment notes.
 
+## Boss rewards and arena trials
+
+Each biome boss starts a blessing draft. Press Y, then click a card or press 1, 2 or 3. Esc leaves the choice pending. Blessings stack for that journey and follow the dawn checkpoint. A new journey starts fresh.
+
+After defeating all three bosses, follow the gold ring on the map back to a cleared arena. Approach the center to start its trial. Move between projectile lanes and defeat the wardens to earn another blessing. Each circuit visits all three arenas in shuffled order. Later trials add more enemies and fire more often.
+
 ## Field controls
 
-F interacts with the closest available building, bridge or fire. With no interaction in reach, F picks up the nearest loose item or gathers a resource if the right tool is equipped. Select raw meat and press F by a lit fire to cook one serving. X eats food, applies medicine or equips armor. X on an empty slot removes armor. R repairs tools before they break.
+Each dash costs three of seven bars. Space can dash twice in succession. Right-click an ally to see its role and health. Pick it up to move it or free a party slot. Its HP travels with it in the pack, chest and world. The bar below the item shows remaining health.
+
+Guided recipes have gold borders and arrows. Until the first mobile ally joins, only the current guide recipe can spend materials. For the Lantern Imp, process one Light Plant and mix two units of its matter with a Briar husk.
+
+F interacts with the closest available building, bridge or fire. With no interaction in reach, F picks up the nearest loose item or gathers a resource if the right tool is equipped. Select raw meat and press F by a lit fire to cook one serving. X eats food, applies medicine or equips armor. X on an empty slot removes armor. R repairs the selected tool before it breaks. Use one flint for a sword, one Shell for a Thorn Blade or one set of spines for a pike.
 
 C opens the workbench in range and hand crafting elsewhere. Discover ingredients over separate trips. Select a gun before using a reload recipe. Click the search box or press / to type. Crafting searches both ingredients and products. Press Enter to finish typing. Use Ready to see affordable recipes. Inventory and chest filters keep existing slot positions so hidden stacks cannot be overwritten.
 
@@ -14,23 +24,23 @@ C opens the workbench in range and hand crafting elsewhere. Discover ingredients
 | Sword | 2 Flint, 1 Vine, 1 Stick | 8 damage, 98 reach |
 | Seed Shot | 3 Pulp, 2 Wood, 1 Cord | Starts at 50. One Pulp reloads 25. |
 | Healing Patch | 1 Nectar, 1 Vine | Heals 25 HP |
-| Pike | 2 Needle, 2 Sticks, 1 Cord | 12 damage, 170 reach, linear spear thrust, 135 uses |
-| Bloodroot Tonic | 1 Ichor, 2 Nectar | Heals 45 HP |
-| Ice Sabre | 2 Rime, 1 Sword, 1 Cord | 16 damage, 112 reach |
-| Flare Gun | 2 Spark, 2 Stone, 2 Wood | Starts at 18. One Spark reloads 9. |
+| Pike | 1 Spines, 2 Sticks, 1 Cord | 12 damage, 170 reach, linear spear thrust, 135 uses |
+| Bloodroot Tonic | 1 Leech Sac, 2 Nectar | Heals 45 HP |
+| Ice Sabre | 1 Frost Eye, 1 Sword, 1 Cord | 16 damage, 112 reach |
+| Flare Gun | 1 Fire Gill, 2 Stone, 2 Wood | Starts at 18. One Fire Gill reloads 9. |
 
-The normal sword recovers in 1.25 seconds. Other melee weapons recover in 0.75 seconds. The axe deals 2 damage and the pumpkin-derived Thorn Blade deals 12. Tools break after their last use.
+The normal sword recovers in 1.25 seconds and the pike recovers in 1.1 seconds. Other melee weapons recover in 0.75 seconds. The axe deals 2 damage and the pumpkin-derived Thorn Blade deals 12. Tools break after their last use.
 
 ## New wildlife and hostiles
 
 - Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
-- The Quillback tracks for 0.52 seconds. The gold cross marks where the quill will land 0.36 seconds later. Process its spines into Needle. Combine one Needle and two Pulp for a Pip Archer.
-- Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. One Ichor and two Nectar make a Rose Sprite at the lab.
-- Frost Maws channel a slowing field for 25 damage. One Rime and two Chime make a Thunder Finch.
-- Burning Axolotls flank in threes around fire pits and explode on death. One Spark and two Ray make a Sun Wisp. Its mark heals 18 without damaging enemies.
+- The Quillback fires five traveling quills. Combine one set of spines and two Pulp for a Pip Archer.
+- Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. One Leech Sac and two Nectar make a Rose Sprite at the lab.
+- Frost Maws launch seven slowing ice shards for 25 damage. One Frost Eye and two Chime make a Thunder Finch.
+- Burning Axolotls flank in threes around fire pits and explode on death. One Fire Gill and two Ray make a Sun Wisp. Its mark heals 18 without damaging enemies.
 - Building a bridge adds that region’s special species to the rotation for night waves. Pit packs keep their own casualties until dawn.
 
-A normal den has 200 HP. Two residents emerge on approach and attacking calls three additional defenders. Overextended residents return on foot. Killed defenders remain absent until dawn. After three full days a surviving den can produce a giant with twice the HP and damage. Only one giant per species can be alive. A giant wanders until night, then claims an available site and guards it.
+A normal den has 200 HP. Two residents emerge on approach and attacking calls three additional defenders. Overextended residents return on foot. Killed defenders remain absent until dawn. Starting on day five, a den that survived three full days can produce a giant with twice the HP and damage. Only one giant per species can be alive. A giant wanders until night, then claims an available site and guards it.
 
 # Forest atlas and field lab
 
@@ -58,7 +68,7 @@ Select an item in hotbar slots 1–8 to equip it. Drag between visible pack, hot
 
 Press C for hand crafting. You can make basic single-material recipes and the workbench kit. F opens the nearest station. The workbench also lists hand recipes. Each menu shows a recipe once you have at least one of every required material type in your pack or a nearby chest. The first match triggers an unlock message. Red quantities show shortages. The recipe leaves the list if you run out of an ingredient. Scroll or use arrows to select and press Enter to craft.
 
-Follow the white flask signs north of camp. Either branch around the lake leads to the abandoned lab under a sandstone ridge. Approach the entrance and press F or click the core. Bring it and the other materials to the workbench, craft a Deconstructor kit, equip it and place it on a green tile. Press F there to process plants and enemy remains. The Deconstructor Core is separate from the biological component you get from a husk. Salvaging a placed deconstructor returns its core.
+Follow the white flask signs north of camp. Either branch around the lake leads to the abandoned lab under a sandstone ridge. Approach the entrance and press F or click the core. Bring it and the other materials to the workbench, craft a Deconstructor kit, equip it and place it on a green tile. Press F there to process plants and combine their matter with raw enemy drops. Salvaging a placed deconstructor returns its core.
 
 Placed chests access one shared camp inventory. Placed stations provide the same recipes as the originals. Hover the base of a structure to manage it. M moves, H repairs plants, U fuels posts and Delete salvages. Escape cancels a move. Original camp fixtures cannot be moved.
 
@@ -87,21 +97,21 @@ The debug lab and Shift-click travel bypass normal exploration. Only defeating t
 
 ## Combinations
 
-Click the drop from a defeated organism. Place whole plants from the hotbar or process them at a deconstructor. Each plant yields three matter. Processing enemy remains yields two components. Combine two plant matter with one matching enemy component at the deconstructor. Equip the resulting ally and click to summon. J cycles Follow, Guard at the player's current position and Passive. The initial limit is two companions. Allies move around the player, or around their assigned guard point. Ranged and support allies back away while attacking and try to avoid marked strikes. Armored allies stay closer and can engage in melee. Allies can be hit by enemy area attacks and heal in light.
+Click the drop from a defeated organism. Place whole plants from the hotbar or process them at a deconstructor. Each plant yields three matter. Combine two units of plant matter with one matching enemy drop at the deconstructor. Equip the resulting ally and click to summon. J cycles Follow, Guard at the player's current position and Passive. The initial limit is two companions. Allies move around the player, or around their assigned guard point. Ranged and support allies back away while attacking and try to avoid marked strikes. Armored allies stay closer and can engage in melee. Allies can be hit by enemy area attacks and heal in light.
 
-| Plant | Placed use | Matter | Enemy → component | Ally |
+| Plant | Placed use | Matter | Enemy → drop | Ally |
 |---|---|---|---|---|
-| Light Plant | Light | Glow | Briar → core | Lantern Imp |
-| Hardened Pumpkin | Wall | Shell | Mottle → plate | Shellback |
-| Spittermelon | Lit turret | Pulp | Skipper → quill | Pip Archer |
-| Rosebalm | Healing | Nectar | Briar → core | Rose Sprite |
-| Loomfern | Nearby plant effects +5% | Silk | Skipper → quill | Silk Runner |
-| Honeyhazel | Turns ordinary foes into grass | Sap | Swamp Puppy → crown | Orchard Hart |
-| Burr Crown | Four orbiting burrs | Barb | Mottle → plate | Spine Hound |
-| Glass Reed | Healing | Dew | Rimefang → pearl | Glasswing |
-| Stormbell | Lightning in light or darkness | Chime | Skipper → quill | Thunder Finch |
-| Coalroot | Cinder stream and flint | Ember | Cinder Maw → cinder | Ash Cub |
-| Sunspire | Permanent light and reactive aura | Ray | Briar → core | Sun Wisp |
+| Light Plant | Light | Glow | Briar → husk | Lantern Imp |
+| Hardened Pumpkin | Wall | Shell | Mottle → carapace | Shellback |
+| Spittermelon | Lit turret | Pulp | Skipper → wing | Pip Archer |
+| Rosebalm | Healing | Nectar | Briar → husk | Rose Sprite |
+| Loomfern | Nearby plant effects +5% | Silk | Skipper → wing | Silk Runner |
+| Honeyhazel | Turns ordinary foes into grass | Sap | Swamp Puppy → antler | Orchard Hart |
+| Burr Crown | Four orbiting burrs | Barb | Mottle → carapace | Spine Hound |
+| Glass Reed | Healing | Dew | Rimefang → veil | Glasswing |
+| Stormbell | Lightning in light or darkness | Chime | Skipper → wing | Thunder Finch |
+| Coalroot | Cinder stream and flint | Ember | Cinder Maw → fang | Ash Cub |
+| Sunspire | Permanent light and reactive aura | Ray | Briar → husk | Sun Wisp |
 
 ### Companion field notes
 
@@ -125,7 +135,7 @@ Mint crosses rise from the player, companions and planted allies when they regai
 
 Wild and planted Coalroots breathe cinders for five seconds, steering slowly toward targets. Both forms of Sunspire respond to a hit with a five-second damaging aura. It grows from 36 to 144 units and further hits refresh its duration. Planted versions retain flint production and permanent light respectively.
 
-Released attacks spend their cooldown even on a miss. Canceling a windup leaves the plant ready. Spittermelon fires black seeds at a fixed point. Once the seeds are in flight, losing the target or light cannot recall them. Wild Rosebalm blows a fan of petals. A wild Hardened Pumpkin jumps and stomps within 86 units. Planted roses still heal and pumpkins still act as barriers. Healing, growth and Burr Crown attacks require daylight or local illumination. Coalroot produces flint every 55 seconds while active.
+Released attacks spend their cooldown even on a miss. Canceling a windup leaves the plant ready. Wild Spittermelons and Rosebalms fire traveling fans. Wild plants can target nearby allies if you are out of reach. Once the seeds are in flight, losing the target or light cannot recall them. Wild Rosebalm blows a fan of petals. A wild Hardened Pumpkin jumps and stomps within 86 units of its own roots. Planted roses still heal and pumpkins still act as barriers. Healing, growth and Burr Crown attacks require daylight or local illumination. Coalroot produces flint every 55 seconds while active.
 
 Loomfern boosts plants within 160 units once, even where several ferns overlap. It increases healing, damage, light radius, grass duration, Coalroot production rate and Pumpkin effective health. A green plus marks affected plants. Wild ferns slow walking by 45% for 2.5 seconds.
 

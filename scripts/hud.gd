@@ -202,6 +202,8 @@ func _draw() -> void:
 		stamp(mid-150,143,rivers.hint(dock),GOLD,300)
 	if not finds.is_empty() and not garden.field.opened:
 		pickup_banner(mid)
+	if not garden.field.opened and not get_tree().paused:
+		garden.arena.trials.paint(self)
 	if get_tree().paused:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("211713bc"))
 		var text := "PAUSED     /     P to resume     /     F5 to save or restart"

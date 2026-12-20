@@ -19,6 +19,7 @@ var index := 0
 var first := 0
 var page := 0
 var inspected: Node2D
+const RECALL := Rect2(-180,51,360,36)
 var status := ""
 var rng := RandomNumberGenerator.new()
 
@@ -58,8 +59,33 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _input(event: InputEvent) -> void:
+	if page==4:
+		if event is InputEventMouseMotion:
+			queue_redraw()
+		var selection := -1
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_ESCAPE,KEY_Y]:
+				show_page(0)
+			elif event.keycode in [KEY_1,KEY_2,KEY_3]:
+				selection = event.keycode-KEY_1
+		elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			for i in 3:
+				if blessing_box(i).has_point(event.position):
+					selection = i
+		if selection>=0:
+			arena.trials.choose(selection)
+			show_page(0)
+			arena.attacked.emit("discover")
+		get_viewport().set_input_as_handled()
+		return
 	if page==3:
-		if event.is_pressed() and (event is InputEventMouseButton or (event is InputEventKey and event.keycode==KEY_ESCAPE)):
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and RECALL.has_point(event.position-size*0.5):
+			if garden.recall(inspected):
+				show_page(0)
+			else:
+				status = "Make room in your pack first"
+				queue_redraw()
+		elif event.is_pressed() and (event is InputEventMouseButton or (event is InputEventKey and event.keycode==KEY_ESCAPE)):
 			show_page(0)
 		get_viewport().set_input_as_handled()
 		return
@@ -67,7 +93,9 @@ func _input(event: InputEvent) -> void:
 		var key: int = event.keycode
 		if field.opened and page==0 and key==KEY_V:
 			return
-		if key==KEY_V:
+		if key==KEY_Y and page==0 and not field.opened and not arena.trials.offers.is_empty():
+			show_page(4)
+		elif key==KEY_V:
 			show_page(0 if page==1 else 1)
 		elif key==KEY_F6 and get_node("../..").testing_enabled():
 			show_page(0 if page==2 else 2)
@@ -140,10 +168,10 @@ func perform(key: int) -> void:
 	elif key==KEY_I:
 		grant(Atlas.FAUNA[id][1] if foe else id)
 	elif key==KEY_R:
-		if id in Atlas.GAME:
+		if foe:
 			grant(Atlas.FAUNA[id][1])
 			return
-		var output: String = Atlas.hybrid(id) if flora else (Atlas.FAUNA[id][2] if foe else id)
+		var output: String = Atlas.hybrid(id) if flora else id
 		for recipe in field.Crafting.RECIPES:
 			if recipe.output==output:
 				for cost in recipe.costs:
@@ -249,7 +277,11 @@ func draw_map() -> void:
 		draw_circle(project(garden.session.fire.position),7,GOLD)
 	draw_circle(project(garden.player.position),6,Color.WHITE)
 	text_at(30,439,"Gold  Repair    Grey  Shortcut    Diamond  Grove    Ring  Den    Red  Boss    White  Player",GOLD)
-	text_at(30,464,water.objective(),MINT)
+	var trials = arena.trials
+	if not trials.route.is_empty():
+		var marker := project(Atlas.LAIRS[trials.route[0]])
+		draw_arc(marker,14,0,TAU,24,GOLD,3)
+	text_at(30,464,water.objective() if trials.route.is_empty() else trials.objective(),MINT)
 	if get_node("../..").testing_enabled():
 		text_at(548,464,"Debug • Shift-click travel",DIM,13)
 
@@ -290,18 +322,18 @@ func draw_guide() -> void:
 			text_at(307,201,"F at a lit fire cooks the meat. X eats it.")
 			text_at(307,230,"Drops 1 chicken meat" if id=="chicken" else "Fights back • drops 2–3 boar meat",MINT)
 		else:
-			text_at(307,201,"Deconstruct "+Pack.CATALOG[item].title+" → 2 "+Pack.CATALOG[f[2]].title)
+			text_at(307,201,"Mix "+Pack.CATALOG[item].title+" directly with plant matter")
 		var notes := {
-			"leech":"Latches on • 5 HP per second • Ichor makes tonic",
-			"frost_maw":"Ice field • 25 damage and slow • Rime makes a sabre",
-			"axolotl":"Hunts in threes • explodes • Spark fuels flare guns",
-			"quiller":"Ranged quills • Needle makes a pike"}
+			"leech":"Latches on • 5 HP per second • Sac makes tonic",
+			"frost_maw":"Ice shards • 25 damage and slow • Eye makes a sabre",
+			"axolotl":"Hunts in threes • explodes • Fire gill fuels flare guns",
+			"quiller":"Ranged quills • Spines make a pike"}
 		if notes.has(id):
 			text_at(307,236,notes[id],MINT)
 		var y := 260
 		for p in Atlas.FLORA.values():
 			if p[3]==id or Atlas.FLORA.get(Atlas.ALTERNATES.get(id,""))==p:
-				text_at(307,y,"1 "+Pack.CATALOG[f[2]].title+" + 2 "+Pack.CATALOG[p[1]].title+" → "+p[4],MINT)
+				text_at(307,y,"1 "+Pack.CATALOG[f[1]].title+" + 2 "+Pack.CATALOG[p[1]].title+" → "+p[4],MINT)
 				y += 23
 	elif id in Atlas.FLORA:
 		var p: Array = Atlas.FLORA[id]
@@ -309,7 +341,7 @@ func draw_guide() -> void:
 		text_at(307,168,"Placed • "+p[2])
 		text_at(307,201,"Deconstruct → 3 "+Pack.CATALOG[p[1]].title)
 		text_at(307,234,"Partner • "+f[0]+"  /  "+Pack.CATALOG[f[1]].title)
-		text_at(307,267,"2 "+Pack.CATALOG[p[1]].title+" + 1 "+Pack.CATALOG[f[2]].title+" → "+p[4],MINT)
+		text_at(307,267,"2 "+Pack.CATALOG[p[1]].title+" + 1 "+Pack.CATALOG[f[1]].title+" → "+p[4],MINT)
 		text_at(307,298,Atlas.SKILLS[id],MINT)
 		text_at(307,326,"Craft at the lab, equip and click to summon.")
 		draw_set_transform(origin()+Vector2(722,263))
@@ -334,6 +366,28 @@ func draw_guide() -> void:
 	text_at(307,432,status,GOLD)
 	text_at(24,463,"Debug only   •   I grants the drop or kit.   R grants ingredients.   X clears active allies.",DIM,13)
 
+func blessing_box(i: int) -> Rect2:
+	return Rect2(size*0.5+Vector2((i-1)*226-106,-96),Vector2(212,196))
+
+func draw_blessings() -> void:
+	var trials = arena.trials
+	var mid := size*0.5
+	Art.label(self,mid-Vector2(0,152),"Choose a blessing",GOLD,26)
+	Art.label(self,mid-Vector2(0,119),"Choose one for this journey. Repeated blessings stack.",Art.CREAM,14)
+	for i in 3:
+		var key: String = trials.offers[0][i]
+		var info: Array = trials.GIFTS[key]
+		var box := blessing_box(i)
+		var center := box.get_center()
+		Art.panel(self,box,15,Color("694831") if box.has_point(get_local_mouse_position()) else PAPER)
+		draw_set_transform(center-Vector2(0,52),0,Vector2.ONE*2)
+		Icons.paint(self,info[0])
+		draw_set_transform(Vector2.ZERO)
+		Art.label(self,center-Vector2(0,8),"%d   %s"%[i+1,key],GOLD,17)
+		Art.paragraph(self,center+Vector2(0,22),info[1],186,14)
+		Art.label(self,center+Vector2(0,76),"Level %d"%[trials.levels.get(key,0)+1],MINT,13)
+	Art.label(self,mid+Vector2(0,136),"Click a card or press 1–3    •    Esc to choose later",Art.CREAM,14)
+
 func draw_ally() -> void:
 	var planted := inspected is StaticBody2D
 	var id: String = inspected.kind
@@ -342,22 +396,27 @@ func draw_ally() -> void:
 	var heading: String = "Planted ally" if planted else "Mobile ally   •   "+Atlas.ROLES[id]
 	var center := (size*0.5).round()
 	draw_set_transform(center)
-	Art.panel(self,Rect2(-210,-119,420,238),18)
-	draw_circle(Vector2(-158,-65),36,Art.INK)
-	draw_set_transform(center+Vector2(-158,-65),0,Vector2.ONE*2.3)
+	Art.panel(self,Rect2(-210,-138,420,276),18)
+	draw_circle(Vector2(-158,-78),36,Art.INK)
+	draw_set_transform(center+Vector2(-158,-78),0,Vector2.ONE*2.3)
 	Icons.paint(self,item)
 	draw_set_transform(center)
-	text_at(-103,-84,heading,GOLD,13)
-	text_at(-103,-59,Pack.CATALOG[item].title,Art.CREAM,20)
-	text_at(-103,-38,"%d / %d HP"%[ceili(inspected.hp),maximum],MINT,14)
-	draw_line(Vector2(-182,-15),Vector2(182,-15),Art.BRASS)
-	Art.paragraph(self,Vector2(0,9),Atlas.PLANTED[id] if planted else Atlas.SKILLS[id],362,15)
-	Art.label(self,Vector2(0,93),"Esc or click to return",GOLD,13)
+	text_at(-103,-97,heading,GOLD,13)
+	text_at(-103,-72,Pack.CATALOG[item].title,Art.CREAM,20)
+	text_at(-103,-51,"%d / %d HP"%[ceili(inspected.hp),maximum],MINT,14)
+	draw_line(Vector2(-182,-31),Vector2(182,-31),Art.BRASS)
+	Art.paragraph(self,Vector2(0,-12),Atlas.PLANTED[id] if planted else Atlas.SKILLS[id],362,15)
+	Art.panel(self,RECALL,11,Color("634633"))
+	Art.label(self,RECALL.get_center(),"Pick up plant" if planted else "Return companion to pack",MINT,15)
+	Art.label(self,Vector2(0,111),status if status!="" else "Keeps current HP   •   Esc to close",GOLD,13)
 
 func _draw() -> void:
 	if page==0:
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("231813ce"))
+	if page==4:
+		draw_blessings()
+		return
 	if page==3:
 		draw_ally()
 		return

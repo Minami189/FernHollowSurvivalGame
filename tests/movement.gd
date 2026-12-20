@@ -58,12 +58,17 @@ func run() -> void:
 		player.advance(dt, Vector2.ZERO, Vector2.RIGHT, i == 0)
 		await physics_frame
 	check(absf(player.position.x - 890) < 0.1, "idle dash toward aim")
-	for i in 63:
-		player.advance(dt, Vector2.ZERO, Vector2.UP, true)
+	for i in 9:
+		player.advance(dt,Vector2.ZERO,Vector2.LEFT,i==0)
 		await physics_frame
-	check(player.position.distance_to(Vector2(890,480)) < 0.1, "cooldown blocks repeated requests")
+	check(player.position.distance_to(origin)<0.1,"second dash ready immediately")
+	player.advance(dt,Vector2.ZERO,Vector2.UP,true)
+	check(player.dash_left<=0.00001,"third dash blocked until three bars refill")
+	for i in 23:
+		player.advance(dt,Vector2.ZERO,Vector2.UP,false)
+		await physics_frame
 	player.advance(dt, Vector2.RIGHT, Vector2.UP, true)
-	check(player.velocity.x > 500 and player.aim == Vector2.UP, "dash ready at 1.2s and independent aim")
+	check(player.velocity.x > 500 and player.aim == Vector2.UP, "three bars ready and independent aim")
 	await physics_frame
 	player.position = Vector2(1000,520)
 	for i in 45:
@@ -78,5 +83,3 @@ func run() -> void:
 	world.queue_free()
 	await create_timer(0.2).timeout
 	quit(1 if failed else 0)
-
-

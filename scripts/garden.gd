@@ -89,7 +89,32 @@ func find_space(center: Vector2, radius: int, rng: RandomNumberGenerator, keep_l
 			return p
 	return Vector2.INF
 
-func summon(id: String) -> bool:
+func recall(unit: Node2D) -> bool:
+	var mobile := unit in allies
+	if not mobile and (unit not in plants or unit.wild or unit.kind not in Atlas.FLORA):
+		return false
+	var stack := Pack.make(Atlas.hybrid(unit.kind) if mobile else unit.kind)
+	stack.ally_hp = unit.hp
+	stack.ally_max = unit.maximum if mobile else Plant.HP[unit.kind]
+	stack.ally_rest = maxf(0,unit.cooldown)
+	if not field.bag.insert(stack):
+		return false
+	if mobile:
+		allies.erase(unit)
+		remove_child(unit)
+		unit.queue_free()
+	else:
+		remove(unit)
+	field.discover()
+	field.tell(Pack.CATALOG[stack.id].title+" returned to pack")
+	return true
+
+func restore_ally(unit: Node2D,stack: Dictionary) -> void:
+	if stack.has("ally_hp"):
+		unit.hp = minf(unit.hp,stack.ally_hp)
+		unit.cooldown = stack.ally_rest
+
+func summon(id: String,stack := {}) -> bool:
 	if not Atlas.ROLES.has(id):
 		return false
 	if allies.size()>=ally_limit:
@@ -99,7 +124,8 @@ func summon(id: String) -> bool:
 	if not point.is_finite():
 		field.tell("Need open ground")
 		return false
-	add_pet(id,point)
+	var ally := add_pet(id,point)
+	restore_ally(ally,stack)
 	field.summoned_once = true
 	field.tell(Atlas.FLORA[id][4]+" joined • "+Atlas.ROLES[id])
 	return true
@@ -311,7 +337,12 @@ func tend_party(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	tend_party(delta)
 	var ferns: Array[Plant] = []
+	var defense_points := PackedVector2Array()
+	for ally in allies:
+		defense_points.append(ally.position)
 	for source in plants:
+		if breakable(source):
+			defense_points.append(source.position)
 		if source.kind=="loom" and not source.wild:
 			ferns.append(source)
 	for plant in plants:
@@ -327,7 +358,7 @@ func _physics_process(delta: float) -> void:
 	for plant in plants.duplicate():
 		if not plants.has(plant):
 			continue
-		if plant.wild and plant.position.distance_squared_to(player.position)>1100000:
+		if plant.wild and plant.position.distance_squared_to(player.position)>1100000 and not near_defense(plant.position,defense_points):
 			continue
 		if plant.kind in Atlas.FLORA:
 			plant.animate(delta)
@@ -382,55 +413,93 @@ func release(plant: Plant) -> void:
 	plant.beam = 0.32 if plant.kind=="pumpkin" else 0.24 if plant.kind=="bell" else 0.13
 	plant_effect.emit(cue,plant.aim,Color(Atlas.FLORA[plant.kind][5]))
 
+func near_defense(point: Vector2,defense_points: PackedVector2Array) -> bool:
+	for ally in defense_points:
+		if point.distance_squared_to(ally)<44100:
+			return true
+	return false
+
+func plant_target(plant: Plant,reach: float) -> Node2D:
+	var nearest: Node2D
+	var best := reach
+	for unit in [player]+allies+plants:
+		if unit is Plant and not breakable(unit):
+			continue
+		var distance := plant.position.distance_to(unit.position)
+		if distance>best or (plant.kind=="burr" and not touches_burr(plant,unit.position)):
+			continue
+		if visible_target(plant,unit):
+			if unit==player:
+				return unit
+			best = distance
+			nearest = unit
+	return nearest
+
 func hostile(plant: Plant, delta: float) -> void:
+	if plant.cooldown>0 and plant.warning<=0:
+		return
+	var reach: float = plant.traits.get("hex",plant.traits.get("aura",180 if plant.traits.get("range",0)>100 else 86))
+	var victim := plant_target(plant,reach)
 	if plant.kind=="burr":
-		var touching := touches_burr(plant,player.position) and visible_target(plant,player)
-		if not touching:
+		if not victim:
 			plant.warning = 0
 		elif plant.warning>0:
 			plant.warning = maxf(0,plant.warning-delta)
 			if plant.warning<=0:
-				plant.aim = player.position
+				plant.aim = victim.position
 				release(plant)
-				arena.hurt_player(9,plant.position,"Burr Crown")
+				if victim==player:
+					arena.hurt_player(9,plant.position,"Burr Crown")
+				elif victim is Plant:
+					damage(victim,9)
+				else:
+					hit_ally(victim,9)
 				plant.cooldown = 1.2-plant.windup()
-		elif plant.cooldown<=0:
-			begin_cast(plant,player.position)
+		else:
+			begin_cast(plant,victim.position)
 		return
 	if plant.traits.get("needs_light",false) and not plant.in_flight() and not illuminated(plant.position):
 		plant.warning = 0
 		return
-	if plant.warning>0:
-		var tracking_range: float = plant.traits.get("hex",plant.traits.get("aura",180 if plant.traits.get("range",0)>100 else 86))
-		if not plant.aim_locked():
-			plant.aim = plant.position+(player.position-plant.position).limit_length(tracking_range)
-		plant.warning = maxf(0,plant.warning-delta)
-		if plant.warning<=0:
-			if plant.kind not in ["hazel","loom"]:
-				release(plant)
-			var radius := 86.0 if plant.kind=="pumpkin" else 24.0
-			hit_allies(plant.aim,radius,9,plant)
-			var caught: bool = player.position.distance_to(plant.aim)<radius and visible_target(plant,player)
-			plant.cooldown = 20.0 if plant.kind=="hazel" and caught else 1.65
-			if caught and player.shield_time<=0:
-				if plant.kind=="hazel":
-					release(plant)
-					player.grass_time = 2.0
-					field.tell("Turned to grass!")
-				elif plant.kind=="loom":
-					release(plant)
-					player.slow_time = 2.5
-					field.tell("Entangled")
-				else:
-					arena.hurt_player(9,plant.position,"mutated plants")
+	if plant.warning<=0:
+		if victim:
+			begin_cast(plant,victim.position)
 		return
-	var reach := 180 if plant.traits.get("range",0)>100 else 86
-	if plant.kind=="hazel":
-		reach = plant.traits.hex
-	elif plant.kind=="loom":
-		reach = plant.traits.aura
-	if plant.cooldown<=0 and player.position.distance_to(plant.position)<=reach and visible_target(plant,player):
-		begin_cast(plant,player.position)
+	if plant.kind=="pumpkin":
+		plant.aim = plant.position
+	elif not plant.aim_locked() and victim:
+		plant.aim = victim.position
+	var firing := plant.kind in ["melon","balm"]
+	var flying := plant.in_flight()
+	plant.warning = maxf(0,plant.warning-delta)
+	if firing and not flying and (plant.in_flight() or plant.warning<=0):
+		arena.barrage.launch(plant.kind,plant.position,plant.aim,9.0)
+		release(plant)
+	if plant.warning>0:
+		return
+	plant.cooldown = 1.65
+	if firing:
+		return
+	var radius := 86.0 if plant.kind=="pumpkin" else 24.0
+	var struck := hit_allies(plant.aim,radius,9,plant)
+	for ally in plants.duplicate():
+		if breakable(ally) and ally.position.distance_to(plant.aim)<=radius and visible_target(plant,ally):
+			damage(ally,9)
+			struck = true
+	var caught: bool = player.position.distance_to(plant.aim)<=radius and visible_target(plant,player)
+	if caught or struck or plant.kind not in ["hazel","loom"]:
+		release(plant)
+	if plant.kind=="hazel" and (caught or struck):
+		plant.cooldown = 20.0
+	if caught and player.shield_time<=0:
+		if plant.kind=="hazel":
+			player.grass_time = 2.0
+			field.tell("Turned to grass!")
+		elif plant.kind=="loom":
+			player.slow_time = 2.5
+			field.tell("Entangled")
+		else:
+			arena.hurt_player(9,plant.position,"mutated plants")
 
 func hit_allies(point: Vector2,radius: float,amount: float,source: CollisionObject2D) -> bool:
 	var hit := false
@@ -547,8 +616,8 @@ func place(p: Vector2) -> bool:
 		moving = null
 		changed()
 	elif field.bag.slots[field.selected].get("id")==TYPES[choice]:
-		field.bag.take(field.selected,1)
-		spawn(TYPES[choice],p,false)
+		var stack: Dictionary = field.bag.take(field.selected,1)
+		restore_ally(spawn(TYPES[choice],p,false),stack)
 		if TYPES[choice] in Atlas.FLORA:
 			field.planted_once = true
 	else:
@@ -626,7 +695,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var id: String = field.bag.slots[field.selected].get("id","")
 		if id.begins_with("ally_"):
-			if summon(id.trim_prefix("ally_")):
+			if summon(id.trim_prefix("ally_"),field.bag.slots[field.selected]):
 				field.bag.take(field.selected,1)
 		elif active:
 			if not place(cursor()):

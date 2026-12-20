@@ -1,6 +1,27 @@
 extends Node2D
 
-const SOUNDS := {
+static func fanfare() -> AudioStreamWAV:
+	var music := AudioStreamWAV.new()
+	music.format = AudioStreamWAV.FORMAT_16_BITS
+	music.mix_rate = 22050
+	var notes := [392.0,493.88,587.33,783.99,987.77,1174.66]
+	var pcm := PackedByteArray()
+	pcm.resize(2*music.mix_rate*2)
+	for sample in music.mix_rate*2:
+		var t := float(sample)/music.mix_rate
+		var value := 0.0
+		for i in notes.size():
+			var age := t-i*0.118
+			if age<0:
+				break
+			var angle: float = age*TAU*notes[i]
+			value += (sin(angle)+0.22*sin(angle*2)+0.12*sin(angle*3))*minf(1,age*120)*exp(-age*4.6)
+		pcm.encode_s16(sample*2,roundi(clampf(value*6300,-32767,32767)))
+	music.data = pcm
+	return music
+
+static var SOUNDS := {
+	"victory":fanfare(),
 	"wave_call": preload("res://assets/music/wave_call.wav"),
 	"fire": preload("res://assets/sounds/fire.wav"),
 	"eat": preload("res://assets/sounds/eat.wav"),
@@ -29,7 +50,7 @@ const SOUNDS := {
 	"vine": preload("res://assets/sounds/vine.wav"),
 	"berries": preload("res://assets/sounds/berries.wav")
 }
-const GRASS_STEPS := [
+static var GRASS_STEPS := [
 	SOUNDS.grass,
 	preload("res://assets/sounds/grass1.wav"),
 	preload("res://assets/sounds/grass2.wav"),

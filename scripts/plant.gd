@@ -96,6 +96,9 @@ func charge_particles() -> void:
 	if kind=="hazel" and not wild:
 		target = Vector2.ZERO
 		draw_arc(target,traits.hex,0,TAU,48,Color(hue,0.36),1.5)
+	elif wild and kind in ["melon","balm"]:
+		if not in_flight():
+			preload("res://scripts/barrage.gd").warn(self,kind,target.angle(),maxf(65,target.length()),false)
 	elif kind!="burr":
 		draw_arc(target,86 if kind=="pumpkin" else 24,0,TAU,28,Color(color,0.55),2)
 		draw_arc(target,86 if kind=="pumpkin" else 24,-PI/2,TAU*progress-PI/2,28,color,3)
@@ -221,13 +224,13 @@ func _draw() -> void:
 		draw_rect(Rect2(-16,10,32*hp/HP[kind],3),Color("ff8869" if wild else "adec94"))
 	if warning>0:
 		charge_particles()
-	if kind in ["balm","melon"] and (warning>0 or beam>0):
+	if not wild and kind in ["balm","melon"] and (warning>0 or beam>0):
 		volley()
 	elif kind=="pumpkin" and beam>0:
 		shockwave()
 	elif beam>0 and kind=="bell":
 		lightning()
-	elif beam>0 and kind not in ["burr","hazel","loom"]:
+	elif beam>0 and kind not in ["burr","hazel","loom","melon","balm"]:
 		draw_line(Vector2(0,-18),aim-position,Color("ff9770" if wild else "e2ff93"),3)
 	if flash>0:
 		draw_arc(Vector2(0,-10),18,0,TAU,20,Color.WHITE,2)

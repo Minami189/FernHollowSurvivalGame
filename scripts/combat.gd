@@ -17,6 +17,8 @@ const PIKE_HALF_WIDTH := 10.0
 @onready var garden := $"../Garden"
 var enemies: Array[CharacterBody2D] = []
 @onready var wild := $"../Wilderness"
+var trials := preload("res://scripts/trials.gd").new()
+var barrage := preload("res://scripts/barrage.gd").new()
 var bursts: Array[Dictionary] = []
 var spores: Array[Dictionary] = []
 var grid := AStarGrid2D.new()
@@ -79,9 +81,13 @@ func snapshot() -> Dictionary:
 	var shots := []
 	for shot in spores:
 		shots.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"id":shot.item.id})
-	return {"wild":$"../Wilderness".snapshot(),"waves":$"../Waves".snapshot(),"actors":actors,"shots":shots,"recovery":recovery}
+	var data := {"wild":$"../Wilderness".snapshot(),"waves":$"../Waves".snapshot(),"actors":actors,"shots":shots,"recovery":recovery}
+	if not barrage.fans.is_empty():
+		data.fans = barrage.fans.duplicate(true)
+	return data
 
 func restore(data: Dictionary) -> void:
+	barrage.fans.assign(data.get("fans",[]).duplicate(true))
 	for creature in enemies:
 		remove_child(creature)
 		creature.queue_free()
@@ -206,7 +212,7 @@ func clear_path(start: Vector2, end: Vector2) -> bool:
 
 func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knockback := true) -> void:
 	var armored: bool = field.armor>0
-	if not survival.damage(amount*garden.damage_factor(player.position)*(0.65 if armored else 1.0),"Overcome by "+attacker):
+	if not survival.damage(amount*pow(0.88,trials.levels.get("Bark",0))*garden.damage_factor(player.position)*(0.65 if armored else 1.0),"Overcome by "+attacker):
 		return
 	if armored:
 		field.armor = maxf(0,field.armor-amount)
@@ -220,6 +226,7 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF) -> void:
 	if enemy not in enemies or (enemy.boss and enemy.boss.hidden()):
 		return
+	amount *= 1.0+0.15*trials.levels.get("Thorns",0) if player_hit else 1.0+0.2*trials.levels.get("Overgrowth",0)
 	if not enemy.life.hit(Vitality.Team.PLAYER,amount):
 		return
 	if enemy.boss:
@@ -229,9 +236,9 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		enemy.going_home = false
 		enemy.route.clear()
 		enemy.repath = 0.0
-	enemy.hit_stop = 0.2
+	enemy.hit_stop = 0.0 if enemy.boss else 0.2
 	var away := (source if source.is_finite() else player.position).direction_to(enemy.position)
-	enemy.push = (away if not away.is_zero_approx() else player.aim)*(150 if enemy.boss else 320)
+	enemy.push = Vector2.ZERO if enemy.boss else (away if not away.is_zero_approx() else player.aim)*320
 	enemy.flash = 0.5
 	enemy.calm = 0
 	preload("res://scripts/hit_flash.gd").show(enemy.get_node("View"))
@@ -246,8 +253,16 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		if not other.neutral() and enemy.position.distance_to(other.position) <= enemy.stats.alert_radius:
 			other.alerted = true
 	if enemy.life.current <= 0:
-		if str(enemy.name) in Atlas.BOSSES:
-			$"../Waters".trophies[Atlas.BOSSES.find(str(enemy.name))] = true
+		if enemy.species not in Atlas.GAME and trials.levels.has("Harvest") and survival.health>0:
+			survival.heal(3*trials.levels.Harvest)
+		if enemy.boss:
+			var index := Atlas.BOSSES.find(enemy.species)
+			var trophies: Array = $"../Waters".trophies
+			if str(enemy.name) in Atlas.BOSSES and not trophies[index]:
+				trophies[index] = true
+				trials.won(self,index,trophies)
+			else:
+				trials.celebrate(self,"Congratulations!   •   "+Atlas.FAUNA[enemy.species][0]+" defeated")
 		if enemy.origin=="resident_den":
 			wild.dens[enemy.den_id].lost |= 1<<enemy.slot_id
 		var count: int = enemy.wander_rng.randi_range(2,3) if enemy.species=="boar" else 1
@@ -314,7 +329,7 @@ func attack() -> void:
 		for i in wild.dens.size():
 			if wild.dens[i].species!="leech" and in_melee(wild.dens[i].pos,30.0) and clear_path(player.position,wild.dens[i].pos):
 				wild.Den.damage(wild,i,item.damage)
-	recovery = item.interval if item.ammo_capacity>0 or item.id in Pack.SWORDS else 0.75
+	recovery = item.interval if item.ammo_capacity>0 or item.id in Pack.SWORDS or item.id=="pike" else 0.75
 	attack_time = minf(0.24,recovery)
 	attacked.emit("spore" if item.ammo_capacity>0 else "swing")
 
@@ -340,6 +355,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		requested = requested or held
 
 func _physics_process(delta: float) -> void:
+	trials.tick(self,delta)
+	barrage.tick(self,delta)
 	recovery = maxf(0,recovery-delta)
 	attack_time = maxf(0,attack_time-delta)
 	slash = maxf(0,slash-delta)
@@ -399,6 +416,14 @@ func _physics_process(delta: float) -> void:
 			bursts.erase(burst)
 
 func _draw() -> void:
+	if not trials.route.is_empty():
+		var seal: Vector2 = Atlas.LAIRS[trials.route[0]]
+		var spin := Time.get_ticks_msec()*0.001
+		for i in 12:
+			var phase := spin+i*TAU/12
+			draw_arc(seal,36,phase,phase+0.34,6,Color("ffdb74"),3)
+			draw_rect(Rect2(seal+Vector2.RIGHT.rotated(-phase)*(22+sin(spin*4)*4),Vector2(4,4)),Color("dbff9a"))
+	barrage.paint(self)
 	for burst in bursts:
 		var t: float = burst.time/0.36
 		draw_arc(burst.pos,90*(1-t*t),0,TAU,36,Color(1,0.48,0.12,t),14*t)

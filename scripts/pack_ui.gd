@@ -229,7 +229,12 @@ func slots(bag: Pack, count: int) -> void:
 		Icons.paint(self,stack.id)
 		draw_set_transform(Vector2.ZERO)
 		var cap: int = Pack.CATALOG[stack.id].durability
-		if cap > 0:
+		if stack.has("ally_hp"):
+			draw_rect(Rect2(rect.position+Vector2(7,41),Vector2(36,4)),Color("913d36"))
+			draw_rect(Rect2(rect.position+Vector2(7,41),Vector2(36.0*stack.ally_hp/stack.ally_max,4)),MINT)
+			if stack.count>1:
+				Art.label(self,rect.position+Vector2(38,34),str(stack.count),Art.CREAM,12)
+		elif cap > 0:
 			draw_rect(Rect2(rect.position+Vector2(11,40),Vector2(28,3)),Color("ce4259"))
 			draw_rect(Rect2(rect.position+Vector2(11,40),Vector2(28.0*stack.durability/cap,3)),MINT)
 		else:
@@ -267,6 +272,8 @@ func tooltip() -> void:
 		var title: String = item.title
 		if item.ammo_capacity>0:
 			title += "    %d / %d ammo"%[stack.ammo,item.ammo_capacity]
+		if stack.has("ally_hp"):
+			title += "    %d / %d HP"%[ceili(stack.ally_hp),stack.ally_max]
 		if item.durability>0:
 			title += "    %d / %d durability"%[stack.durability,item.durability]
 		var pos := (point+Vector2(14,-75)).clamp(Vector2(5,5),size-Vector2(356,78))
@@ -339,7 +346,9 @@ func draw_pack() -> void:
 			var labels := {"wood":"Chop tree","stone":"Mine rock","berries":"Pick berries","vine":"Pull vines"}
 			hint = "Click  %s   %d/%d" % [labels[item.id],entry.hits,item.strikes]
 	elif not held.is_empty():
-		if held.id.begins_with("ally_"):
+		if not Pack.CATALOG[held.id].repair.is_empty() and held.durability<Pack.CATALOG[held.id].durability:
+			hint = field.bag.repair_hint(field.selected)
+		elif held.id.begins_with("ally_"):
 			hint = "Click to summon"
 		elif held.id=="pumpkin_armor":
 			hint = "X   Equip armor"

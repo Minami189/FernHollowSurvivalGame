@@ -147,6 +147,9 @@ func run() -> void:
 	p.position = start
 	life.day = 4
 	w.Den.tick(w)
+	check(not c.enemies.any(func(a): return a.giant),"no giant before day five")
+	life.day = 5
+	w.Den.tick(w)
 	var founders: Array = c.enemies.filter(func(a): return a.origin=="founder")
 	var types := {}
 	for nest in w.dens:
@@ -186,6 +189,8 @@ func run() -> void:
 	var frost = w.spawn("frost_maw",start+Vector2.LEFT*80,"wild")
 	frost.advance(0.01,c)
 	frost.advance(1.5,c)
+	check(life.health==90 and c.barrage.fans.size()==1,"ice shards need time to travel")
+	c.barrage.tick(c,0.46)
 	check(life.health==65 and p.slow_time==3,"ice field")
 	check(w.pack_at(start,"pit"),"create trio")
 	var pack: Array = c.enemies.filter(func(a): return a.species=="axolotl")

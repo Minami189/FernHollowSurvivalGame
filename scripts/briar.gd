@@ -139,6 +139,11 @@ func disengage(delta: float,arena: Node2D) -> bool:
 func advance(delta: float, arena: Node2D) -> void:
 	swing = maxf(0,swing-delta)
 	flash = maxf(0,flash-delta)
+	if boss:
+		hit_stop = 0
+		push = Vector2.ZERO
+		stunned = 0
+		boss.advance_volleys(self,arena,delta)
 	if hit_stop>0:
 		hit_stop = maxf(0,hit_stop-delta)
 		if hit_stop<0.000001:
@@ -195,7 +200,6 @@ func advance(delta: float, arena: Node2D) -> void:
 	repath -= delta
 	velocity = Vector2.ZERO
 	if boss:
-		boss.advance_volleys(self,arena,delta)
 		boss.advance_extras(self,arena,delta)
 		if boss.move.is_empty() and not boss.extras.is_empty():
 			return
@@ -208,12 +212,17 @@ func advance(delta: float, arena: Node2D) -> void:
 				target = position+(player_pos-position).limit_length(stats.reach)
 			if species=="quiller":
 				launch_point = position
+		var release_quills := species=="quiller" and not barrier and not aim_locked()
 		windup = maxf(0,windup-attack_delta)
+		if release_quills and aim_locked():
+			arena.barrage.launch(species,launch_point,target,stats.damage)
+			if position.distance_to(arena.player.position)<520:
+				arena.attacked.emit("quill")
 		if windup <= 0:
 			rest = Guardian.ICE_RECOVERY if species=="queen" else stats.recovery
 			swing = 0.24
-			if position.distance_to(arena.player.position)<520:
-				arena.attacked.emit("ice_hit" if species=="frost_maw" else "quill" if species=="quiller" else "claw")
+			if species!="quiller" and position.distance_to(arena.player.position)<520:
+				arena.attacked.emit("ice_hit" if species=="frost_maw" else "claw")
 			if barrier:
 				barrier = false
 				for plant in arena.garden.plants:
@@ -232,7 +241,7 @@ func advance(delta: float, arena: Node2D) -> void:
 		velocity = position.direction_to(home)*stats.speed*1.5
 		move_and_slide()
 		return
-	var guardian := species in Plant.Atlas.BOSSES or origin in ["guard","keeper"]
+	var guardian := species in Plant.Atlas.BOSSES or origin in ["guard","keeper","trial"]
 	var pursuit: float = stats.detection
 	if origin=="wild":
 		# Outside camp, roaming packs hear a traveller from farther away.
@@ -339,13 +348,13 @@ func resolve_attack(arena: Node2D) -> void:
 		if charge==Vector2.ZERO:
 			charge = Vector2.RIGHT*stats.reach
 		return
+	if species=="quiller":
+		return
+	if species=="frost_maw":
+		arena.barrage.launch(species,position,target,stats.damage)
+		return
 	if stats.reach>100:
-		arena.garden.hit_allies(target,stats.impact_radius,stats.damage,self)
-		var source := launch_point if species=="quiller" else position
-		if hero.distance_to(target)<=stats.impact_radius and arena.clear_path(source,hero):
-			arena.hurt_player(stats.damage,source,species)
-			if species=="frost_maw" and arena.player.shield_time<=0:
-				arena.player.slow_time = 3.0
+		arena.barrage.launch("quiller",position,target,stats.damage)
 		return
 	for pet in arena.garden.allies.duplicate():
 		if in_slash(pet.position) and arena.garden.visible_target(self,pet):

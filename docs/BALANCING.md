@@ -2,7 +2,7 @@
 
 Each 600-second cycle starts with daylight. Day 1 has seven minutes of daylight and three minutes of night. Each new day shifts 12 seconds from daylight to night through day 11, when both last five minutes. Nights 1–5 have two waves. From night 6 there are three. The final early wave can flank the player.
 
-Ordinary hits cause 0.2 seconds of stun and a 320-unit/s initial shove. Bosses receive reduced knockback. Chickens have 16 HP. The Mottle thrusts along a straight lane. The Skipper commits to its charge at release. With all moves available, Swamp Puppy weights bite, smack and gurgle at 48, 28 and 24. Its 10% double uses a 0.3-second second windup.
+Ordinary hits cause 0.2 seconds of stun and a 320-unit/s initial shove. Bosses ignore both knockback and stun. Taking a hit never pauses their projectiles. Chickens have 16 HP. The Mottle thrusts along a straight lane. The Skipper commits to its charge at release. With all moves available, Swamp Puppy weights bite, smack and gurgle at 48, 28 and 24. Its 10% double uses a 0.3-second second windup.
 
 The Rose Sprite heals the party for 5 HP every two seconds within 148 units. The Lantern Imp provides light only. Wild Rosebalm, Loomfern, Glass Reed, Stormbell, Honeyhazel and Sunspire regrow after three dawns. Other wild plants return after one. Regrowth waits until the player leaves the immediate area.
 
@@ -39,7 +39,7 @@ Stage 2 uses data/survival.tres. The cycle_seconds setting controls the full cyc
 
 ## Stage 3 defaults
 
-Item resources in data set maximum stacks, strikes, yields, regrowth in game days, nutrition and tool wear capacity. Each tool starts with 36 uses. Axe repair costs one wood and one flint. Pickaxe repair costs one stone and one vine. Berries restore 18 hunger. The player starts with two berries, both tools and six wood. The chest holds eight stacks. Foraging exports 74 px reach, 0.32 s strike interval and 180 simulated seconds before drop expiry.
+Item resources in data set maximum stacks, strikes, yields, regrowth in game days, nutrition and tool wear capacity. Axes and pickaxes start with 108 uses. Axe repair costs one wood and one flint. Pickaxe repair costs one stone and one vine. Berries restore 18 hunger. The player starts with two berries, both tools and six wood. The chest holds eight stacks. Foraging exports 74 px reach, 0.32 s strike interval and 180 simulated seconds before drop expiry.
 
 ## Stage 4 defaults
 
@@ -47,7 +47,7 @@ data/caster.tres gives 30 charges, 16 damage every 0.32 s and 360 px range. data
 
 ## Stage 5 provisional defaults
 
-data/recipe_*.tres holds all eleven recipes. Station reach is 88 px and chest supply reach 145 px. Three Spittermelons, one Hardened Pumpkin and one Light Plant start in the chest. One plant yields three matching matter. One husk yields two cores. A caster costs four Spittermelon matter, one core and one cord. A refill uses one matter for up to 15 charges. A blade costs two pumpkin matter and one core. Rations restore 45 hunger.
+Crafting uses resource recipes and definitions from scripts/crafting.gd. Station reach is 88 px and chest supply reach is 145 px. One plant yields three matching matter. A caster costs four Spittermelon matter, one Briar husk and one cord. A refill uses one matter for up to 15 charges. A Thorn Blade costs two pumpkin matter and one husk. Old enemy components convert one for one to raw drops.
 
 Foraging building_clearance defaults to 200 world pixels from the centers of campfire, chest, workbench and deconstructor. Fixed trees are exempt. Non-tree sites use a 76 px minimum separation. layout_seed zero randomizes a run. Ambience exposes a -27 dB bird ceiling with up to 7 dB of random attenuation and 2.5 to 7.5 seconds between calls.
 
@@ -78,4 +78,4 @@ Companions choose points within 118 units of the player, 68 for armored allies, 
 
 ## Ranged warnings
 
-Hostile instant ranged hits lock their target 0.30 seconds before release. This includes Frost Maw, wild plant beams and hexes. For bosses, only Swamp Puppy's Gurgle and Rimefang's Screech track during windup, locking 0.50 seconds before release; all other boss attack telegraphs stay locked where they started (Ferocious Appetite remains clamped within 214 units of its lair). Each parallel cast uses its own attack speed. Coalroot locks its opening direction and can steer slowly again during the stream. Quillback commits for the last 0.36 of its 0.88 seconds. Seeds and petals commit when their flight starts, 74% of the cast duration before impact.
+Hostile instant ranged hits lock their target 0.30 seconds before release. This includes wild plant beams and hexes. Frost Maw locks its heading 0.30 seconds before firing. For bosses, only Swamp Puppy's Gurgle and Rimefang's Screech track during windup, locking 0.50 seconds before release; all other boss attack telegraphs stay locked where they started (Ferocious Appetite remains clamped within 214 units of its lair). Each parallel cast uses its own attack speed. Coalroot locks its opening direction and can steer slowly again during the stream. Quillback commits for the last 0.36 of its 0.88 seconds. Seeds and petals commit when their flight starts, after 26% of the cast duration. Gurgle alternates five and four moving bubbles per pulse. Each fan can damage the same unit once.

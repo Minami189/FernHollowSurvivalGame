@@ -23,6 +23,9 @@ static func matches_row(row: Variant,types: Array) -> bool:
 	return true
 
 static func item(stack: Variant) -> bool:
+	if stack is Dictionary and stack.has("ally_hp"):
+		if not like(stack,{"ally_hp":0.0,"ally_max":0.0,"ally_rest":0.0}) or not (stack.ally_hp>0 and stack.ally_hp<=stack.ally_max and stack.ally_rest>=0):
+			return false
 	return like(stack,Pack.make("stick")) and stack.id in Pack.CATALOG and stack.count>0 and stack.count<=Pack.CATALOG[stack.id].stack_limit and stack.ammo>=0 and stack.durability>=0
 
 static func cast_valid(record: Variant,depth := 0) -> bool:
@@ -50,9 +53,12 @@ func valid(data: Variant) -> bool:
 	var required := initial.duplicate()
 	required.erase("map_cover")
 	required.erase("has_dashed")
+	required.erase("trials")
 	if not data is Dictionary or not data.get("has_dashed",false) is bool:
 		return false
 	if not like(data,required) or data.area!="forest":
+		return false
+	if data.has("trials") and not preload("res://scripts/trials.gd").valid(data.trials):
 		return false
 	if data.has("map_cover") and (not data.map_cover is PackedByteArray or data.map_cover.size()!=preload("res://scripts/exploration.gd").COUNT):
 		return false
@@ -62,6 +68,8 @@ func valid(data: Variant) -> bool:
 	var life: Dictionary = data.life
 	var field: Dictionary = data.field
 	var combat: Dictionary = data.combat
+	if not preload("res://scripts/barrage.gd").valid(combat.get("fans",[])):
+		return false
 	if not life.health>0 or life.day<1 or not is_finite(life.elapsed) or life.elapsed<0 or not Atlas.BOUNDS.has_point(data.hero.position):
 		return false
 	if life.items.size()!=initial.life.items.size() or field.chest.size()!=initial.field.chest.size() or field.selected<0 or field.selected>=Pack.BAR:

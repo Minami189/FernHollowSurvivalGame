@@ -211,7 +211,7 @@ func _draw() -> void:
 		if field.active_station=="Workbench":
 			hint = "Bring sticks, flint and vines for tools."
 		elif field.active_station=="Deconstructor":
-			hint = "Bring intact plants or creature remains to process."
+			hint = "Process plants, then mix their matter with enemy drops."
 		label(26,168,hint)
 		if timer>0:
 			label(26,305,status,MINT)

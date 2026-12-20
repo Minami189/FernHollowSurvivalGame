@@ -77,7 +77,7 @@ func make(g: Node,id: String) -> void:
 			var missing: int = r.costs[cost]-f.bag.total(cost)-(f.chest.total(cost) if f.reserve()!=null else 0)
 			if missing<=0:
 				continue
-			if f.chest.total(cost)>=missing:
+			if f.reserve()==null and f.chest.total(cost)>=missing:
 				point("F  •  Take "+Pack.CATALOG[cost].title+" from storage",f.nearest_station("chest_kit",f.chest_position))
 				return
 			var dest := locate(g,cost)
@@ -113,6 +113,8 @@ func refresh(g: Node) -> void:
 	recipe_index = -1
 	if not f.summoned_once:
 		tutorial(g)
+	if not g.arena.trials.route.is_empty():
+		point(g.arena.trials.objective(),Atlas.LAIRS[g.arena.trials.route[0]])
 	if s.night or s.duration()-s.elapsed<55:
 		if p.distance_to(fire)>s.tuning.reach:
 			point("Return to the campfire   •   F to stoke",fire)
@@ -183,15 +185,12 @@ func tutorial(g: Node) -> void:
 	if bag.total("glow")+(storage.total("glow") if storage else 0)<2:
 		request("glow")
 		if bag.total("light_plant")>0 or (storage and storage.total("light_plant")>0):
-			point("F  •  Process Light Plant into Glow",f.lab_position)
+			point("F  •  Process a Light Plant for its matter",f.lab_position)
 		else:
 			var drop := locate(g,"light_plant")
 			point("Lantern Imp  •  Collect a Light Plant",drop if drop.is_finite() else plant_spot(g,"light_plant"))
-	elif bag.total("husk")>0 or (storage and storage.total("husk")>0):
-		request("core")
-		point("F  •  Process Briar husk into a core",f.lab_position)
 	else:
-		request("core")
+		request(Atlas.hybrid("light_plant"))
 		var closest := locate(g,"husk")
 		if not closest.is_finite():
 			for actor in g.arena.enemies:
@@ -201,7 +200,7 @@ func tutorial(g: Node) -> void:
 				for den in g.arena.wild.dens:
 					if den.species=="briar" and den.hp>0 and p.distance_to(den.pos)<p.distance_to(closest):
 						closest = den.pos
-		point("Lantern Imp  •  Collect a Briar husk",closest)
+		point("Lantern Imp  •  Collect a Briar husk to mix with Light Plant matter",closest)
 
 func paint(hud: Control,g: Node) -> void:
 	var teach_dash: bool = not g.player.has_dashed and g.allies.is_empty()

@@ -116,6 +116,7 @@ func run() -> void:
 		ranged.rest = 0
 		ranged.advance(0.01,c)
 		ranged.advance(ranged.stats.windup+0.01,c)
+		c.barrage.tick(c,0.45)
 		check(s.health<100,species+" hits stationary target")
 		j.restore(base)
 	for kind in ["melon","balm","bell"]:

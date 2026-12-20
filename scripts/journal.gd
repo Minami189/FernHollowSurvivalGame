@@ -48,7 +48,7 @@ func snapshot() -> Dictionary:
 	for key in HERO:
 		motion[key] = hero.get(key)
 	exploration.visit(hero.position)
-	return {"has_dashed":hero.has_dashed,"map_cover":exploration.cover.duplicate(),"area":"forest","life":session.state.snapshot(),"hero":motion,
+	return {"trials":$"../Combat".trials.snapshot(),"has_dashed":hero.has_dashed,"map_cover":exploration.cover.duplicate(),"area":"forest","life":session.state.snapshot(),"hero":motion,
 		"field":field.snapshot(),"combat":$"../Combat".snapshot()}.duplicate(true)
 
 func restore(record: Dictionary) -> void:
@@ -79,6 +79,7 @@ func restore(record: Dictionary) -> void:
 	effects.queue_redraw()
 	field.restore(data.field)
 	$"../Combat".restore(data.combat)
+	$"../Combat".trials.restore(data.get("trials",{}),data.field.bosses)
 	$"../Garden".equip()
 	dead = false
 	get_tree().paused = false

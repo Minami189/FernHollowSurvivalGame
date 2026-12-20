@@ -82,28 +82,9 @@ func _draw() -> void:
 				draw_line(Vector2.ZERO,tip,Color.WHITE,2)
 			else:
 				draw_line(-direction*25,Vector2.ZERO,hue,5)
-		elif c.species=="frost_maw":
-			var radius: float = c.stats.impact_radius/unit_scale
-			draw_circle(p,radius,Color("47aff844"))
-			draw_arc(p,radius,0,TAU,44,Color("ffe28c" if c.aim_locked() else "b9f9ff"),2)
-			for i in 12:
-				var ray := Vector2.RIGHT.rotated(i*TAU/12)
-				var rim := p+ray*radius*(1.0-progress)
-				draw_line(rim,rim+ray*radius*0.26,Color("e6ffff"),3)
-				if c.swing>0:
-					var foot := p+ray*radius*0.8
-					draw_colored_polygon(PackedVector2Array([foot+Vector2(-6,0),foot+Vector2(6,0),foot-Vector2(0,38*(1-release))]),Color("98e9ff"))
-		elif c.species=="quiller":
-			var marker := Color("ffe28c" if c.aim_locked() else "f77a56")
-			draw_line(p-Vector2(5,5),p+Vector2(5,5),marker,2)
-			draw_line(p-Vector2(-5,5),p+Vector2(-5,5),marker,2)
-			if c.windup>0 and c.aim_locked():
-				var t := clampf(1.0-c.windup/c.QUILL_FLIGHT,0,1)
-				var start: Vector2 = (c.launch_point-c.position)/unit_scale+Vector2(0,-8)
-				var bolt := start.lerp(p,t)-Vector2(0,25*sin(t*PI))
-				var heading := (p-start-Vector2(0,25*PI*cos(t*PI))).normalized()
-				draw_line(bolt-heading*17,bolt,Color("763b3b"),5)
-				draw_line(bolt-heading*11,bolt,Color("fff4af"),3)
+		elif c.species in ["quiller","frost_maw"]:
+			if c.windup>0 and (c.species!="quiller" or not c.aim_locked()):
+				preload("res://scripts/barrage.gd").warn(self,c.species,p.angle(),c.stats.reach/unit_scale,c.aim_locked())
 		else:
 			var radius: float = c.stats.reach/unit_scale
 			var begin := p.angle()-1.1

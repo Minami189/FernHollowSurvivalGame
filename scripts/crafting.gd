@@ -12,7 +12,6 @@ static var RECIPES := [
 	preload("res://data/recipe_melon.tres"),
 	preload("res://data/recipe_pumpkin.tres"),
 	preload("res://data/recipe_light.tres"),
-	preload("res://data/recipe_husk.tres"),
 	preload("res://data/recipe_caster.tres"),
 	preload("res://data/recipe_thorn.tres"),
 	preload("res://data/recipe_post.tres"),
@@ -36,18 +35,14 @@ static func _static_init() -> void:
 	add("lab_kit",{"lab_core":1,"stone":4,"stick":2,"flint":2},"Workbench")
 	for id in Atlas.EXTRA:
 		add(Atlas.FLORA[id][1],{id:1},"Deconstructor",3)
-	for id in Atlas.FAUNA:
-		var foe: Array = Atlas.FAUNA[id]
-		if id!="briar" and id not in Atlas.GAME:
-			add(foe[2],{foe[1]:1},"Deconstructor",2)
 	for id in Atlas.FLORA:
 		var plant: Array = Atlas.FLORA[id]
-		var part: String = Atlas.FAUNA[plant[3]][2]
+		var part: String = Atlas.FAUNA[plant[3]][1]
 		add(Atlas.hybrid(id),{plant[1]:2,part:1},"Deconstructor")
 
 	for id in Atlas.ALTERNATES:
 		var seed: String = Atlas.ALTERNATES[id]
-		var part: String = Atlas.FAUNA[id][2]
+		var part: String = Atlas.FAUNA[id][1]
 		add(Atlas.hybrid(seed),{Atlas.FLORA[seed][1]:2,part:1},"Deconstructor")
 		var alternate: Recipe = RECIPES.back()
 		alternate.id += "_"+part
@@ -56,12 +51,12 @@ static func _static_init() -> void:
 	add("sword",{"flint":2,"vine":1,"stick":1},"Workbench")
 	add("seed_shot",{"pulp":3,"wood":2,"cord":1},"Workbench")
 	add("patch",{"nectar":1,"vine":1},"Workbench")
-	add("pike",{"needle":2,"stick":2,"cord":1},"Workbench")
-	add("tonic",{"ichor":1,"nectar":2},"Workbench")
-	add("ice_sabre",{"rime":2,"sword":1,"cord":1},"Workbench")
-	add("flare_gun",{"spark":2,"stone":2,"wood":2},"Workbench")
+	add("pike",{"spines":1,"stick":2,"cord":1},"Workbench")
+	add("tonic",{"leech_sac":1,"nectar":2},"Workbench")
+	add("ice_sabre",{"frost_eye":1,"sword":1,"cord":1},"Workbench")
+	add("flare_gun",{"fire_gill":1,"stone":2,"wood":2},"Workbench")
 	for id in ["seed_shot","flare_gun"]:
-		add(id,{"pulp" if id=="seed_shot" else "spark":1},"Pack",25 if id=="seed_shot" else 9)
+		add(id,{"pulp" if id=="seed_shot" else "fire_gill":1},"Pack",25 if id=="seed_shot" else 9)
 		var reload_recipe: Recipe = RECIPES.back()
 		reload_recipe.id = "reload_"+id
 		reload_recipe.title = "Reload "+Pack.CATALOG[id].title

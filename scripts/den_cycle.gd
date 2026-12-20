@@ -75,7 +75,7 @@ static func tick(world: Node2D) -> void:
 			den.awake = false
 		if den.awake:
 			call_residents(world,i)
-		if pit or den.matured or day-den.born<MATURITY:
+		if day<5 or pit or den.matured or day-den.born<MATURITY:
 			continue
 		var claimed := false
 		for actor in world.arena.enemies:

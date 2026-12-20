@@ -46,7 +46,7 @@ func run() -> void:
 		ids[Book.RECIPES[i].id] = i
 	check(ids.size()==Book.RECIPES.size(),"unique recipe IDs")
 	check(field.craft(ids.melon)!="" and chest.total("melon")==3,"station required")
-	check(field.craft(ids.husk)!="","no undiscovered processing")
+	check(not ids.has("husk"),"raw drops never need processing")
 	world.get_node("Garden").spawn("lab_kit",Vector2(873,540),false)
 	player.position = field.lab_position
 	press(KEY_F)
@@ -71,9 +71,8 @@ func run() -> void:
 	var save: Dictionary = field.snapshot()
 	var before := pack.snapshot()
 	check(field.craft(ids.caster)!="" and pack.snapshot()==before,"missing ingredient atomic")
-	pack.insert(Pack.make("husk"))
-	check(field.craft(ids.husk)=="" and pack.total("core")==2 and pack.total("husk")==0,"enemy component conversion")
-	check(field.craft(ids.husk)!="" and pack.total("core")==2,"cannot repeat free conversion")
+	pack.insert(Pack.make("husk",2))
+	check(Book.RECIPES[ids.caster].costs.has("husk") and Book.RECIPES[ids.thorn].costs.has("husk"),"recipes consume raw husks")
 	field.restore(save)
 	check(not field.crafting.discovered.has("husk") and field.crafting.discovered.has("pulp"),"discovery snapshot rollback")
 	field.crafting.discovered.clear()
@@ -86,7 +85,7 @@ func run() -> void:
 	player.position = field.lab_position
 	check(field.craft(ids.cord)=="" and chest.total("vine")==0 and pack.total("vine")==0,"split cost across containers")
 	check(field.craft(ids.caster)=="" and pack.total("caster")==2 and pack.total("pulp")==2,"biological caster")
-	check(field.craft(ids.thorn)=="" and pack.total("thorn")==2 and pack.total("core")==0,"biological blade")
+	check(field.craft(ids.thorn)=="" and pack.total("thorn")==2 and pack.total("husk")==0,"biological blade")
 	player.position = Vector2(400,500)
 	field.selected = 4
 	check(field.craft(ids.refill)!="" and pack.total("pulp")==2,"full weapon protected")

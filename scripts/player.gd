@@ -13,8 +13,12 @@ var grass_time := 0.0
 var slow_time := 0.0
 var recoil := Vector2.ZERO
 var aim := Vector2.RIGHT
+const DASH_BARS := 7
+const DASH_COST := 3
+# Time needed to refill missing segments, stored in the existing save field.
 var cooldown_left := 0.0
 var dash_left := 0.0
+var dash_rate := 1.0
 var has_dashed := false
 var _dash_direction := Vector2.ZERO
 
@@ -44,13 +48,14 @@ func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> vo
 		movement *= 0.55
 	if not facing.is_zero_approx():
 		aim = facing.normalized()
-	cooldown_left = maxf(0.0, cooldown_left - delta)
-	if dash and cooldown_left <= 0.00001 and dash_left <= 0.0:
+	var cost := settings.cooldown*DASH_COST/DASH_BARS
+	if dash and cooldown_left+cost<=settings.cooldown+0.00001 and dash_left<=0.00001:
 		_dash_direction = aim if movement.is_zero_approx() else movement.normalized()
 		has_dashed = true
 		dash_left = settings.dash_duration
-		cooldown_left = settings.cooldown
+		cooldown_left = minf(settings.cooldown,cooldown_left+cost)
 	var burst := minf(delta, dash_left)
+	cooldown_left = maxf(0.0,cooldown_left-(delta-burst)*dash_rate)
 	dash_left = maxf(0.0, dash_left - burst)
 	velocity = movement.limit_length() * settings.walk_speed * (0.9 if Atlas.wading(position) else 1.0)
 	if burst > 0.0:

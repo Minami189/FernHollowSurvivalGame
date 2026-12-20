@@ -45,6 +45,12 @@ func run() -> void:
 		var actor := arena.get_node(id) as CharacterBody2D
 		var b: Guardian = actor.boss
 		check(actor.get_node("Shape").scale==Vector2.ONE*1.5,"larger body "+id)
+		actor.push = Vector2.ZERO
+		arena.strike(actor,1)
+		check(actor.push==Vector2.ZERO,"bosses cannot be knocked back "+id)
+		actor.life.current = actor.stats.health
+		actor.hit_stop = 0.0
+		actor.flash = 0.0
 		if id=="queen":
 			b.pending = "claw"
 			hero.position = actor.home+Vector2.LEFT*210
@@ -150,6 +156,9 @@ func run() -> void:
 					check(absf(heading.angle_to(b.direction))<0.03 and hero.stun_time>0,"limited turn and stun")
 					hero.advance(0.016,Vector2.ONE,Vector2.LEFT,true)
 					check(hero.dash_left==0,"stun blocks dash")
+			if move=="gurgle":
+				check(health.health==health.life.maximum and b.volleys[0].rays.size()==5,"gurgle starts as moving bubbles")
+				b.advance_volleys(actor,arena,0.31)
 			check(health.health<health.life.maximum,"hits "+move)
 			if move=="tail":
 				check(is_equal_approx(timing[0]/rate,0.6),"tail windup in real seconds")

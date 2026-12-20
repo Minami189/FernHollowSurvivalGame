@@ -14,7 +14,7 @@ static func projectiles(v: Node2D,actor: CharacterBody2D) -> void:
 		for ray in wave.rays:
 			var p: Vector2 = (origin+ray*wave.distance).round()
 			match wave.kind:
-				"bubble":
+				"bubble","gurgle":
 					var angle: float = ray.angle()
 					v.draw_arc(origin,maxf(1,wave.distance-9),angle-0.16,angle+0.16,8,Color("b1ffdf99"),2)
 					v.draw_circle(p,9,Color("144954"))
@@ -117,7 +117,10 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 		edge = Color("ffe28c")
 	var progress := 0.0 if move=="" else clampf(1+t/b.windup(),0,1)
 	var spin := b.direction.angle()
-	if move in ["claw","ravage","screech","gurgle"]:
+	if active and move=="gurgle":
+		# The individual bubbles carry damage after the cone warning ends.
+		pass
+	elif move in ["claw","ravage","screech","gurgle"]:
 		var half := b.half_angle()
 		var fan := PackedVector2Array([Vector2.ZERO])
 		for i in 31:
@@ -256,11 +259,11 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 static func mouth(v: Node2D,move: String,spin: float,t: float,b: Guardian) -> void:
 	v.draw_set_transform(Vector2.ZERO,spin)
 	if move=="gurgle":
-		for i in 68:
-			var distance := 52+fposmod(t*465+i*113.1,296)
+		for i in 7:
+			var distance := 37+fposmod(t*115+i*7.1,20)
 			var angle := b.half_angle()*0.91*sin(i*i*0.719+i*1.37+t*0.8)
 			var p := Vector2.RIGHT.rotated(angle)*distance
-			var size := 4+i%4+floori(distance/95)
+			var size := 2+i%3
 			v.draw_circle(p,size,Color("55bfbac0"))
 			v.draw_arc(p,size,0,TAU,12,Color("c3ffeb"),2)
 			v.draw_rect(Rect2(p-Vector2(4,4),Vector2(3,3)),Color.WHITE)

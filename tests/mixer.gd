@@ -80,7 +80,7 @@ func run() -> void:
 	var far_target = w.spawn("boar",start+Vector2(165,0),"game")
 	var side_target = w.spawn("boar",start+Vector2(100,48),"game")
 	c.attack()
-	check(bag.slots[0].durability==134 and c.blade=="pike" and c.reach==170,"pike wears durability and uses 170 reach")
+	check(bag.slots[0].durability==134 and c.blade=="pike" and c.reach==170 and is_equal_approx(c.recovery,1.1),"pike wears durability, uses 170 reach and 1.1s cooldown")
 	check(far_target.life.current==52 and side_target.life.current==64,"pike thrusts long straight line and misses off-axis")
 	for enemy in [far_target,side_target]:
 		c.enemies.erase(enemy)
@@ -123,7 +123,7 @@ func run() -> void:
 	f.advance_use(0.46)
 	check(bag.total("patch")==0 and c.survival.health==85,"click uses patch")
 	for i in 8:
-		bag.slots[i] = Pack.make(["sword","thorn","ice_sabre","shell","core","pulp","cord","melon"][i])
+		bag.slots[i] = Pack.make(["sword","thorn","ice_sabre","shell","husk","pulp","cord","melon"][i])
 	g.spawn("bench_kit",start+Vector2(-74,0),false)
 	var lab = g.spawn("lab_kit",start+Vector2(55,0),false)
 	f.discover()
@@ -136,13 +136,12 @@ func run() -> void:
 	bag.insert(Pack.make("axe"))
 	bag.insert(Pack.make("light_plant"))
 	bag.insert(Pack.make("husk"))
-	bag.spend("core",1)
 	f.discover()
 	var blocked: int = Book.RECIPES.find_custom(func(r: Resource) -> bool: return r.output=="pulp")
 	ui.choice = blocked
 	click(ui.origin()+ui.ACTION.get_center())
 	check(bag.total("melon")==1 and ui.choice==ui.guided,"wrong mix blocked and guide refocused")
-	for output in ["glow","core","ally_light_plant"]:
+	for output in ["glow","ally_light_plant"]:
 		check(ui.choice==ui.guided and Book.RECIPES[ui.choice].output==output,"guide selects "+output)
 		await capture("Guided_"+output)
 		click(ui.origin()+ui.ACTION.get_center())

@@ -486,7 +486,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif key == KEY_X:
 		eat()
 	elif key == KEY_R:
-		tell("Tool repaired" if bag.repair(selected) else "Check repair materials in pack")
+		tell("Tool repaired" if bag.repair(selected) else bag.repair_hint(selected))
 
 func recover_core() -> void:
 	if core_taken or player.position.distance_to(ruin_position)>station_reach:

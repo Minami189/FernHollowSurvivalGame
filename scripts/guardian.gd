@@ -75,6 +75,7 @@ var facing := -1.0
 var trail: Array[Vector2] = []
 
 const SHOTS := {
+	"gurgle":{"count":5,"speed":204.0,"reach":360.0,"size":8.0,"damage":6},
 	"bubble":{"count":16,"speed":156.0,"reach":270.0,"size":8.0,"damage":8},
 	"snow":{"count":5,"speed":248.0,"reach":380.0,"size":9.0,"damage":6},
 	"sand":{"count":10,"speed":196.0,"reach":204.0,"size":6.0,"damage":5}
@@ -83,9 +84,13 @@ var volleys: Array[Dictionary] = []
 
 func launch(kind: String,origin: Vector2,phase := 0.0) -> void:
 	var count: int = SHOTS[kind].count
+	if kind=="gurgle" and pulses%2==0:
+		count -= 1
 	var rays := PackedVector2Array()
 	for i in count:
 		var angle := direction.angle()+(i-2)*0.34 if kind=="snow" else TAU*i/count
+		if kind=="gurgle":
+			angle = direction.angle()+(i-(count-1)*0.5)*0.19
 		rays.append(Vector2.RIGHT.rotated(angle+phase))
 	volleys.append({"kind":kind,"origin":origin,"distance":0.0,"rays":rays,"hit":[]})
 
@@ -394,6 +399,9 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 		elif move in ["claw","ravage"]:
 			launch("snow",actor.position,0.12 if pulses==2 else 0.0)
 		arena.attacked.emit({"gurgle":"boil","rift":"stone","meteor":"thunder","screech":"bud_charge","appetite":"stone"}.get(move,"swing"))
+	if move=="gurgle":
+		launch("gurgle",actor.position)
+		return
 	var amount: float = timing[3]*DAMAGE_SCALE
 	var struck := false
 	if contains(actor.position,hero.position) and arena.clear_path(actor.position,hero.position):

@@ -69,4 +69,12 @@ Prevented mobile plant allies from targeting, focusing, chasing, channeling, or 
 - **`tests/party.gd`**: Added checks confirming `melon`, `pumpkin` (including `slam()`), and `bell` (including `chain()` bounce) will not damage or stay locked onto `stag` while the player is outside the arena, and resume attacking once the player steps inside.
 - **`docs/ATLAS.md`**: Documented the boss arena restriction for mobile allies.
 
+## Boss Knockback Immunity & Pike Cooldown
 
+- **`scripts/combat.gd`**:
+  - Set `enemy.push` to `Vector2.ZERO` when `enemy.boss` is true (previously `150` unit/s shove) so all bosses are immune to knockback.
+  - Included `item.id == "pike"` in the `recovery` interval check so `pike` uses its configured `item.interval` instead of the `0.75 s` fallback.
+- **`scripts/pack.gd`**:
+  - Increased `pike` attack interval from `0.75` to `1.1` seconds in `WEAPONS` and included `"pike"` in `description()`'s interval lookup.
+- **`tests/guardians.gd` & `tests/mixer.gd`**: Added assertions verifying bosses receive zero knockback (`push == Vector2.ZERO`) and `pike` sets `recovery` to `1.1` seconds.
+- **`docs/ATLAS.md` & `docs/BALANCING.md`**: Updated pike recovery and boss knockback documentation.
