@@ -137,6 +137,8 @@ func shortcut(key: String,icon: String,title: String) -> void:
 		Art.label(self,p-Vector2(0,37),title)
 
 func _input(event: InputEvent) -> void:
+	if field.session.state.health<=0 or $"../Guide".page!=0:
+		return
 	if field.opened and not field.crafting_open and filters.input(event,filter_origin()):
 		cancel_drag()
 		source = null

@@ -1,12 +1,11 @@
 extends Node2D
 
 const Hero = preload("res://scenes/player.tscn")
-const Coat = preload("res://scripts/avatar.gd")
+const Pack = preload("res://scripts/pack.gd")
 const Art = preload("res://scripts/hud_art.gd")
-const Plants = preload("res://scripts/botanical_art.gd")
-const Icons = preload("res://scripts/icons.gd")
+const Atlas = preload("res://scripts/atlas.gd")
 const PORT := 28741
-const SAVE := "user://expedition.dat"
+const SAVE := "user://campaign_coop.dat"
 const COLORS := ["ffca73","83efc7","85cbff","ff96aa"]
 @onready var world := get_parent()
 @onready var c := $"../Combat"
@@ -15,53 +14,46 @@ const COLORS := ["ffca73","83efc7","85cbff","ff96aa"]
 var peer := ENetMultiplayerPeer.new()
 var roster := {}
 var bodies := {}
-var commands := {}
-var creatures := {}
+@onready var journal := $"../Journal"
+@onready var hero := $"../Player"
+@onready var f := $"../Foraging"
+@onready var garden := $"../Garden"
 var pending := {}
-var serial := 0
-var timer := 0.0
-var clock := 0.0
-var wave := 0
-var stock := {"wood":0,"pulp":0,"husk":0,"berries":0}
-var supplies := []
-var gardens := []
-var dawn := {}
 var status := "Connecting…"
-var notice := 0.0
 var hud := Control.new()
-var keys := 0
 var code := ""
-var cycle := 600.0
-var saved_positions := {}
+var frame := 0
 var receiving := -1
 var chunks := {}
-var revive_targets := {}
-var frame := 0
+var ready_to_play := false
+var checkpoint := {}
+var revision := 0
+var previous_sites := {}
+var companions := {}
+var missiles := preload("res://scripts/barrage.gd").new()
+var dedicated := false
 
 func _ready() -> void:
-	for child in world.get_children():
-		if child==self or child.name in ["Terrain","Waters","Campfire","Player","Combat"]:
-			continue
-		if child is CanvasLayer or child.name in ["Garden","Wilderness","Foraging"]:
-			child.hide()
-		if child is CanvasLayer or child.name in ["Session","Garden","Wilderness","Foraging","Waves","Score","Effects"]:
-			child.process_mode = Node.PROCESS_MODE_DISABLED
-	world.get_node("Player/Desktop").process_mode = Node.PROCESS_MODE_DISABLED
-	world.get_node("Player/Avatar").hide()
-	world.get_node("Player/Body").disabled = true
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	dedicated = host and not playing_host
 	c.coop = self
-	c.set_physics_process(false)
-	c.set_process_unhandled_input(false)
-	for enemy in c.enemies:
-		enemy.queue_free()
-	c.enemies.clear()
-	for plant in c.garden.plants:
-		plant.process_mode = Node.PROCESS_MODE_DISABLED
-	c.garden.plants.clear()
+	journal.process_mode = Node.PROCESS_MODE_DISABLED
+	checkpoint = journal.snapshot()
+	if not host:
+		c.wild.set_physics_process(false)
+		$"../Waves".set_physics_process(false)
+		get_tree().paused = true
+	if dedicated:
+		hero.hide()
+		hero.get_node("Desktop").process_mode = Node.PROCESS_MODE_DISABLED
+		hero.get_node("Body").disabled = true
+		get_tree().paused = true
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	z_index = 12
 	hud.draw.connect(display)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--code") and args.find("--code")+1<args.size():
@@ -83,16 +75,19 @@ func _ready() -> void:
 			var file := FileAccess.open(SAVE,FileAccess.READ)
 			if file:
 				var record = file.get_var(false)
-				if record is Dictionary and record.has_all(["clock","fuel","stock","gardens","supplies"]):
-					dawn = record
-					reset_day()
-		if dawn.is_empty():
-			checkpoint()
+				if journal.check.valid(record):
+					checkpoint = record
+					journal.restore(record)
+					get_tree().paused = dedicated
+		ready_to_play = true
 	else:
 		multiplayer.connected_to_server.connect(func() -> void: enter.rpc_id(1,code))
 		multiplayer.connection_failed.connect(func() -> void: status = "Connection failed • Check server address and UDP port")
 		multiplayer.server_disconnected.connect(func() -> void:
-			roster.clear()
+			for id in roster.keys():
+				left(id)
+			ready_to_play = false
+			get_tree().paused = true
 			status = "Disconnected • Check room code and server capacity")
 		var i := args.find("--join")+1
 		err = peer.create_client(args[i] if i<args.size() else "127.0.0.1",PORT)
@@ -107,46 +102,6 @@ func _ready() -> void:
 		if playing_host:
 			add_survivor(1)
 
-func checkpoint() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 323+int(clock/cycle)
-	supplies.clear()
-	for i in 36:
-		var p: Vector2 = c.garden.find_space(c.field.session.fire.position,365,rng)
-		if p.is_finite():
-			supplies.append([p,["wood","wood","berries","pulp"][i%4]])
-	dawn = {"clock":clock,"stock":stock,"supplies":supplies,"gardens":gardens,"fuel":c.survival.fuel}.duplicate(true)
-	var file := FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
-	if file:
-		file.store_var(dawn)
-		file.close()
-		if DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))!=OK:
-			push_error("Cannot save co-op dawn")
-
-func reset_day() -> void:
-	var record := dawn.duplicate(true)
-	clock = record.clock
-	c.survival.fuel = record.fuel
-	stock = record.stock
-	gardens = record.gardens
-	supplies = record.supplies
-	wave = 0
-	for foe in c.enemies:
-		foe.queue_free()
-	c.enemies.clear()
-	saved_positions.clear()
-	for id in roster:
-		var a: Dictionary = roster[id]
-		a.hp = 100.0
-		a.revive = 0.0
-		a.pos = Vector2(800,480)+Vector2.DOWN*a.color*22
-		bodies[id].position = a.pos
-		bodies[id].dash_left = 0
-		bodies[id].cooldown_left = 0
-		commands.erase(id)
-	notice = 4.0
-	print("Team returned to dawn")
-
 @rpc("any_peer","call_remote","reliable")
 func enter(pin: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
@@ -158,188 +113,307 @@ func enter(pin: String) -> void:
 		return
 	add_survivor(id)
 
+	var data: Dictionary = journal.snapshot()
+	data.life.health = maxf(1,data.life.health)
+	bootstrap.rpc_id(id,data,revision,roster[id].color)
+	get_tree().paused = false
+
 func add_survivor(id: int) -> void:
 	var slot := 0
-	while roster.values().any(func(a): return a.color==slot):
+	var taken := roster.values().map(func(a): return a.color)
+	while slot in taken:
 		slot += 1
-	var p: Vector2 = Vector2(800,480)+Vector2.DOWN*slot*22
-	var a: Dictionary = saved_positions.get(slot,{"pos":p,"hp":100.0,"color":slot,"rest":0.0,"revive":0.0,"aim":Vector2.RIGHT,"flash":0.0})
-	roster[id] = a
-	var body := Hero.instantiate()
-	body.position = a.pos
+	roster[id] = {"pos":hero.position,"hp":100.0,"color":slot,"aim":Vector2.RIGHT,"help":false,"held":"","swing":0.0,"gear":false,"revive":0.0,"pets":[]}
+	if id==1:
+		bodies[id] = hero
+	else:
+		make_body(id)
+
+func make_body(id: int) -> void:
+	var body = Hero.instantiate()
+	body.position = roster[id].pos
 	body.get_node("Desktop").process_mode = Node.PROCESS_MODE_DISABLED
 	body.get_node("Camera").enabled = false
-	body.hide()
+	body.get_node("Body").disabled = true
+	body.get_node("Avatar").peer_state = roster[id]
 	world.add_child.call_deferred(body,true)
 	bodies[id] = body
-	print("Expedition joined ",id)
 
 func left(id: int) -> void:
 	pending.erase(id)
-	if not roster.has(id):
-		return
-	saved_positions[roster[id].color] = roster[id]
 	roster.erase(id)
-	commands.erase(id)
-	bodies[id].queue_free()
-	bodies.erase(id)
+	for pet in companions.get(id,[]):
+		pet.queue_free()
+	companions.erase(id)
+	if bodies.has(id):
+		bodies[id].queue_free()
+		bodies.erase(id)
+	if dedicated and roster.is_empty():
+		get_tree().paused = true
+
+func reset_local() -> void:
+	missiles.fans.clear()
+	$"../Overlay/Guide".show_page(0)
+	journal.restore(checkpoint)
+	c.player = hero
+	hero.stun_time = 0
+	c.survival.health = c.survival.life.maximum
+	f.tell("Team down   •   Back at dawn")
+
+@rpc("authority","call_remote","reliable")
+func bootstrap(data: Dictionary,epoch: int,slot: int) -> void:
+	if host or not journal.check.valid(data):
+		status = "Could not load the shared forest"
+		return
+	revision = epoch
+	# The arriving player owns their equipment and personal progression.
+	for key in ["items","health","hunger","exposure","cause"]:
+		data.life[key] = checkpoint.life[key]
+	for key in ["party","armor","selected","discovery","learned","planted_once","summoned_once","chest"]:
+		data.field[key] = checkpoint.field[key]
+	data.trials.levels = {}
+	data.trials.offers = []
+	data.hero = checkpoint.hero.duplicate(true)
+	data.hero.position += [Vector2.ZERO,Vector2(0,42),Vector2(-40,42),Vector2(40,42)][slot]
+	data.map_cover = checkpoint.map_cover
+	journal.restore(data)
+	checkpoint = journal.snapshot()
+	ready_to_play = true
+	status = ""
+	print("Campaign connected")
+
+func local_state() -> Dictionary:
+	var shots := PackedVector2Array()
+	for shot in c.spores:
+		shots.append(shot.point)
+	var pets := []
+	for pet in garden.allies:
+		pets.append([pet.kind,pet.position])
+	return {"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots}
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
-func controls(move: Vector2,aim: Vector2,flags: int) -> void:
-	record_input(multiplayer.get_remote_sender_id(),move,aim,flags)
+func update_player(epoch: int,data: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not host or epoch!=revision or not roster.has(id):
+		return
+	if not data.get("pos") is Vector2 or not Atlas.BOUNDS.has_point(data.pos) or not data.get("aim") is Vector2 or not data.aim.is_finite():
+		return
+	if not data.get("hp") is float or not is_finite(data.hp) or not data.get("help") is bool or not data.get("gear") is bool or not data.get("swing") is float:
+		return
+	if not is_finite(data.swing) or not data.get("held") is String or (data.held!="" and not Pack.CATALOG.has(data.held)):
+		return
+	if not data.get("shots") is PackedVector2Array or data.shots.size()>100:
+		return
+	if not data.get("pets") is Array or data.pets.size()>32:
+		return
+	for pet in data.pets:
+		if not pet is Array or pet.size()!=2 or not pet[1] is Vector2 or not pet[0] is String or not Atlas.ROLES.has(pet[0]) or not pet[1].is_finite():
+			return
+	for k in ["pos","hp","aim","held","help","gear","swing","pets","shots"]:
+		roster[id][k] = data[k]
+	bodies[id].position = data.pos
 
-func record_input(id: int,move: Vector2,aim: Vector2,flags: int) -> void:
-	if not host or not roster.has(id) or not move.is_finite() or not aim.is_finite():
-		return
-	var old: int = commands[id][2] if commands.has(id) else 0
-	commands[id] = [move.limit_length(),aim.normalized(),flags|old,Time.get_ticks_msec()]
-
-func damage(body: Node,amount: float) -> void:
-	var id = bodies.find_key(body)
-	if id==null:
-		return
-	var a: Dictionary = roster[id]
-	if a.flash<=0 and a.hp>0 and body.dash_left<=0:
-		a.hp = maxf(0,a.hp-amount)
-		a.flash = 0.45
-		a.revive = 0.0
-
-func strike(foe: Node,amount: float) -> void:
-	if foe not in c.enemies:
-		return
-	c.strike(foe,amount)
-	if foe not in c.enemies:
-		stock.husk += 1
-		c.field.drops.clear()
-
-func run_player(id: int,delta: float) -> void:
-	var a: Dictionary = roster[id]
-	var body = bodies[id]
-	a.flash = maxf(0,a.flash-delta)
-	a.rest = maxf(0,a.rest-delta)
-	if a.hp<=0 or not commands.has(id):
-		return
-	var cmd: Array = commands[id]
-	if Time.get_ticks_msec()-cmd[3]>350:
-		return
-	var flags: int = cmd[2]
-	cmd[2] = 0
-	a.aim = cmd[1]
-	body.advance(delta,cmd[0],a.aim,flags&2!=0)
-	body.position = body.position.clamp(Vector2(70,65),Vector2(1510,900))
-	a.pos = body.position
-	if flags&4:
-		for friend in roster.values():
-			if friend.hp<=0 and friend.pos.distance_to(a.pos)<74:
-				revive_targets[friend.color] = true
-				friend.revive += delta
-				if friend.revive>=2:
-					friend.hp = 50
-					friend.revive = 0.0
-					friend.flash = 2.0
-					print("Revived")
-				return
-		for drop in supplies:
-			if drop[0].distance_to(a.pos)<65:
-				stock[drop[1]] += 1
-				supplies.erase(drop)
-				return
-		if c.field.session.fire.position.distance_to(a.pos)<95 and stock.wood>0 and c.survival.fuel<900:
-			stock.wood -= 1
-			c.survival.fuel += 120
-	if flags&8 and stock.berries>0 and a.hp<100:
-		stock.berries -= 1
-		a.hp = minf(100,a.hp+25)
-	if flags&16 and stock.pulp>=2 and stock.husk>=1 and gardens.size()<8:
-		var spot: Vector2 = (a.pos+a.aim*50).snapped(Vector2.ONE*40)
-		if c.garden.valid(spot) and not gardens.any(func(g): return g[0].distance_to(spot)<42):
-			stock.pulp -= 2
-			stock.husk -= 1
-			gardens.append([spot,0.0,Vector2.ZERO])
-	if flags&1 and a.rest<=0:
-		a.rest = 0.65
-		for foe in c.enemies.duplicate():
-			if a.pos.distance_to(foe.position)<102 and a.aim.dot(a.pos.direction_to(foe.position))>0.2 and c.clear_path(a.pos,foe.position):
-				strike(foe,16)
-
-func tick(delta: float) -> void:
-	for id in pending.keys():
-		if Time.get_ticks_msec()-pending[id]>8000:
-			peer.disconnect_peer(id)
-			pending.erase(id)
-	if roster.is_empty():
-		return
-	clock += delta
-	notice = maxf(0,notice-delta)
-	var day := floori(clock/cycle)+1
-	var elapsed := fmod(clock,cycle)
-	var night: float = c.survival.tuning.night_seconds(day)
-	c.survival.fuel = maxf(0,c.survival.fuel-delta)
-	c.survival.night = elapsed>=cycle-night
-	if day>floori(dawn.clock/cycle)+1:
-		wave = 0
-		checkpoint()
-	revive_targets.clear()
+func nearest(p: Vector2) -> CharacterBody2D:
+	var best := INF
+	var target = hero
 	for id in roster:
-		run_player(id,delta)
-		if c.survival.night and (c.survival.fuel<=0 or bodies[id].position.distance_to(c.field.session.fire.position)>240):
-			damage(bodies[id],1.0)
+		if roster[id].hp<=0 or not bodies.has(id):
+			continue
+		var d := p.distance_squared_to(roster[id].pos)
+		if d<best:
+			best = d
+			target = bodies[id]
+	return target
+
+func damage(body: Node,amount: float,source: Vector2,attacker: String,knockback: bool) -> void:
+	var id = bodies.find_key(body)
+	if id!=null and id!=1:
+		wound.rpc_id(id,amount,source,attacker,knockback)
+
+@rpc("authority","call_remote","reliable")
+func wound(amount: float,source: Vector2,attacker: String,knockback: bool) -> void:
+	if hero.shield_time<=0 and hero.dash_left<=0:
+		c.hurt_player(amount,source,attacker,knockback)
+
+func helping() -> bool:
 	for a in roster.values():
-		if not revive_targets.has(a.color):
+		if a.hp<=0 and hero.position.distance_to(a.pos)<74:
+			return true
+	return false
+
+func team(delta: float) -> void:
+	var alive := false
+	for id in roster:
+		var a: Dictionary = roster[id]
+		if a.hp>0:
+			alive = true
+			continue
+		var assisting := false
+		for other in roster.values():
+			if other.hp>0 and other.help and a.pos.distance_to(other.pos)<74:
+				assisting = true
+		a.revive = a.revive+delta if assisting else 0.0
+		if a.revive>=2:
 			a.revive = 0.0
-	var alive := roster.keys().filter(func(id): return roster[id].hp>0)
-	if alive.is_empty():
-		reset_day()
+			a.hp = 50.0
+			if id==1:
+				raise_player()
+			else:
+				raise_player.rpc_id(id)
+	if not alive and not roster.is_empty():
+		revision += 1
+		reset_local()
+		previous_sites.clear()
+		previous_plants.clear()
+		previous_drops.clear()
+		for id in roster:
+			roster[id].hp = 100.0
+			if id!=1:
+				rewind.rpc_id(id,revision,checkpoint.field.garden,checkpoint.field.drops)
+
+@rpc("authority","call_remote","reliable")
+func raise_player() -> void:
+	c.survival.health = 50
+	hero.shield_time = 2.0
+	c.survival.cause = ""
+	c.survival.exposure = 0.0
+
+@rpc("authority","call_remote","reliable")
+func rewind(epoch: int,plants: Array,drops: Dictionary) -> void:
+	checkpoint.field.garden = plants
+	checkpoint.field.drops = drops
+	revision = epoch
+	receiving = -1
+	reset_local()
+
+func _physics_process(delta: float) -> void:
+	hud.queue_redraw()
+	if host:
+		for id in pending.keys():
+			if Time.get_ticks_msec()-pending[id]>8000:
+				pending.erase(id)
+				peer.disconnect_peer(id)
+	if not ready_to_play:
 		return
-	var rules = world.get_node("Waves").rules
-	var starts := [18.0,cycle-night+10,cycle-night*0.5]
-	if wave<starts.size() and elapsed>=starts[wave]:
-		var count: int = (2 if wave==0 else rules.strength(day,wave-1))+alive.size()-1
-		for i in count:
-			var spot: Vector2 = c.garden.find_space(Vector2(800,460)+Vector2.RIGHT.rotated(TAU*i/count+day)*390,100,c.field.scatter.rng)
-			if not spot.is_finite():
-				continue
-			serial += 1
-			var foe = c._spawn("Raid"+str(serial),spot,["briar","skipper","mottle"][(serial+day)%3])
-			foe.origin = "wave"
-			foe.alerted = true
-		wave += 1
-	var original = c.player
-	for foe in c.enemies.duplicate():
-		var best := INF
-		for id in alive:
-			var dist: float = foe.position.distance_to(bodies[id].position)
-			if dist<best:
-				best = dist
-				c.player = bodies[id]
-		foe.advance(delta,c)
-	c.player = original
-	for plant in gardens:
-		plant[1] -= delta
-		if plant[1]<=0:
-			for foe in c.enemies:
-				if plant[0].distance_to(foe.position)<195 and c.clear_path(plant[0],foe.position):
-					plant[1] = 1.5
-					plant[2] = foe.position
-					strike(foe,10)
-					break
 	frame += 1
-	if frame%3==0:
-		var foes := {}
-		for foe in c.enemies:
-			foes[str(foe.name)] = [foe.species,foe.position,foe.velocity,foe.windup,foe.target,foe.swing,foe.life.current,foe.flash,foe.attack_facing]
-		var full := var_to_bytes([roster,stock,supplies,gardens,foes,clock,c.survival.fuel,c.survival.night,notice,wave])
-		var compressed := full.compress(FileAccess.COMPRESSION_FASTLZ)
-		var count := ceili(compressed.size()/1050.0)
-		for i in count:
-			var part := compressed.slice(i*1050,(i+1)*1050)
+	if c.survival.health<=0:
+		if f.opened:
+			f._menu("")
+		if $"../Overlay/Guide".page!=0:
+			$"../Overlay/Guide".show_page(0)
+	if host:
+		if roster.is_empty():
+			return
+		if playing_host:
+			roster[1].merge(local_state(),true)
+		elif dedicated:
+			hero.position = nearest(hero.position).position
+			c.survival.health = 100
+			c.survival.hunger = 100
+		team(delta)
+		if c.survival.day>checkpoint.life.day:
+			checkpoint = journal.snapshot()
+			checkpoint.life.health = maxf(1,checkpoint.life.health)
+			var file := FileAccess.open(SAVE,FileAccess.WRITE)
+			if file:
+				file.store_var(checkpoint)
 			for id in roster:
 				if id!=1:
-					receive.rpc_id(id,frame,i,count,full.size(),part)
+					dawn.rpc_id(id,c.survival.day)
+		if frame%3==0 and roster.size()>int(playing_host):
+			publish()
+	elif frame%3==0:
+		update_player.rpc_id(1,revision,local_state())
+	draw_team()
+
+@rpc("authority","call_remote","reliable")
+func dawn(day: int) -> void:
+	checkpoint = journal.snapshot()
+	checkpoint.life.day = day
+	checkpoint.life.night = false
+	checkpoint.life.elapsed = 0.0
+
+func draw_team() -> void:
+	var me := multiplayer.get_unique_id()
+	for id in bodies.keys():
+		if not roster.has(id):
+			left(id)
+	for id in roster:
+		if id==me:
+			continue
+		if not bodies.has(id):
+			make_body(id)
+		var body = bodies[id]
+		var a: Dictionary = roster[id]
+		body.velocity = (a.pos-body.position)*20
+		body.position = a.pos
+		body.aim = a.aim
+		body.get_node("Avatar").peer_state = a
+		var views: Array = companions.get(id,[])
+		while views.size()>a.pets.size():
+			views.pop_back().queue_free()
+		for i in a.pets.size():
+			var record: Array = a.pets[i]
+			if views.size()<=i or views[i].kind!=record[0]:
+				var pet = preload("res://scripts/companion.gd").new()
+				pet.kind = record[0]
+				pet.process_mode = Node.PROCESS_MODE_DISABLED
+				garden.add_child(pet)
+				if views.size()>i:
+					views[i].queue_free()
+					views[i] = pet
+				else:
+					views.append(pet)
+			views[i].position = record[1]
+			views[i].clock += 1.0/60.0
+			views[i].queue_redraw()
+		companions[id] = views
+	queue_redraw()
+
+func _draw() -> void:
+	if not host:
+		missiles.paint(self)
+	for id in roster:
+		var a: Dictionary = roster[id]
+		var tint := Color(COLORS[a.color])
+		var p: Vector2 = a.pos
+		if a.hp<=0:
+			draw_string(ThemeDB.fallback_font,p+Vector2(-55,-48),"F  Revive",HORIZONTAL_ALIGNMENT_CENTER,110,14,tint)
+			draw_rect(Rect2(p+Vector2(-20,-42),Vector2(40,4)),Art.INK)
+			draw_rect(Rect2(p+Vector2(-20,-42),Vector2(20*a.revive,4)),tint)
+		elif id!=multiplayer.get_unique_id():
+			for point in a.get("shots",PackedVector2Array()):
+				draw_circle(point,6,Color("326a58"))
+				draw_circle(point,4,Color("ecff97"))
+			draw_colored_polygon(PackedVector2Array([p+Vector2(-5,-47),p+Vector2(5,-47),p+Vector2(0,-41)]),tint)
+
+func display() -> void:
+	var center := hud.size/2
+	if not ready_to_play:
+		Art.panel(hud,Rect2(center-Vector2(235,29),Vector2(470,58)))
+		Art.label(hud,center,status)
+	elif c.survival.health<=0:
+		Art.label(hud,center+Vector2(0,64),"Downed  •  A teammate can hold F to revive you")
+
+func publish() -> void:
+	if frame%12==0:
+		sync_world()
+	var s = c.survival
+	var foes := {}
+	for foe in c.enemies:
+		foes[str(foe.name)] = [foe.species,foe.position,foe.velocity,foe.windup,foe.target,foe.swing,foe.life.current,foe.flash,foe.attack_facing,foe.boss.snapshot() if foe.boss else {},foe.origin,foe.giant,foe.life.maximum,foe.grass_time,foe.charge]
+	var full := var_to_bytes([roster,revision,s.day,s.elapsed,foes,c.barrage.fans.filter(func(fan): return fan.kind in ["quiller","frost_maw"]),s.fuel,s.night])
+	var compressed := full.compress(FileAccess.COMPRESSION_FASTLZ)
+	var count := ceili(compressed.size()/1050.0)
+	for i in count:
+		var part := compressed.slice(i*1050,(i+1)*1050)
+		for id in roster:
+			if id!=1:
+				receive.rpc_id(id,frame,i,count,full.size(),part)
 
 @rpc("authority","call_remote","unreliable",2)
 func receive(seq: int,index: int,count: int,length: int,part: PackedByteArray) -> void:
-	if host or seq<receiving or count<1 or count>64 or length>65536 or length<1 or index<0 or index>=count:
+	if host or seq<receiving or count<1 or count>256 or length>524288 or length<1 or index<0 or index>=count:
 		return
 	if seq>receiving:
 		chunks.clear()
@@ -351,130 +425,228 @@ func receive(seq: int,index: int,count: int,length: int,part: PackedByteArray) -
 	for i in count:
 		bytes.append_array(chunks[i])
 	var decoded = bytes_to_var(bytes.decompress(length,FileAccess.COMPRESSION_FASTLZ))
-	if decoded is Array and decoded.size()==10:
+	if decoded is Array and decoded.size()==8:
 		state(decoded)
 
+
 func state(packet: Array) -> void:
-	if host:
+	if host or not ready_to_play or packet[1]!=revision:
 		return
-	if roster.is_empty():
-		print("Expedition connected")
 	roster = packet[0]
-	stock = packet[1]
-	supplies = packet[2]
-	gardens = packet[3]
-	var foes: Dictionary = packet[4]
-	clock = packet[5]
+	missiles.fans.assign(packet[5])
+	c.survival.day = packet[2]
+	c.survival.elapsed = packet[3]
 	c.survival.fuel = packet[6]
 	c.survival.night = packet[7]
-	notice = packet[8]
-	wave = packet[9]
-	for id in creatures.keys():
-		if not foes.has(id):
-			c.enemies.erase(creatures[id])
-			creatures[id].queue_free()
-			creatures.erase(id)
-	for id in foes:
-		var f: Array = foes[id]
-		if not creatures.has(id):
-			creatures[id] = c._spawn(id,f[1],f[0])
-		var foe = creatures[id]
-		foe.position = f[1]
-		foe.velocity = f[2]
-		foe.windup = f[3]
-		foe.target = f[4]
-		foe.swing = f[5]
-		foe.life.current = f[6]
-		foe.flash = f[7]
-		foe.attack_facing = f[8]
-	var me: int = multiplayer.get_unique_id()
-	if roster.has(me):
-		c.player.position = roster[me].pos
-	queue_redraw()
-	hud.queue_redraw()
-
-func _physics_process(delta: float) -> void:
-	if host:
-		if playing_host:
-			read_controls(delta)
-		tick(delta)
-		if playing_host:
-			c.player.position = roster[1].pos
-			queue_redraw()
-			hud.queue_redraw()
-		return
-	read_controls(delta)
-
-func read_controls(delta: float) -> void:
-	hud.queue_redraw()
-	if peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED:
-		return
-	var move := Input.get_vector("move_left","move_right","move_up","move_down")
-	var aim: Vector2 = c.player.position.direction_to(get_global_mouse_position())
-	if Input.is_action_just_pressed("dash"):
-		keys |= 2
-	if Input.is_key_pressed(KEY_X):
-		keys |= 8
-	if Input.is_key_pressed(KEY_C):
-		keys |= 16
-	timer += delta
-	if timer>=0.032:
-		timer = 0
-		var flags := keys|int(Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))|(4 if Input.is_key_pressed(KEY_F) else 0)
-		if playing_host:
-			record_input(1,move,aim,flags)
+	var foes: Dictionary = packet[4]
+	var creatures := {}
+	for actor in c.enemies.duplicate():
+		var key := str(actor.name)
+		if not foes.has(key) or foes[key][0]!=actor.species:
+			c.enemies.erase(actor)
+			c.remove_child(actor)
+			actor.queue_free()
 		else:
-			controls.rpc_id(1,move,aim,flags)
-		keys = 0
+			creatures[key] = actor
+	for id in foes:
+		var row: Array = foes[id]
+		if not creatures.has(id):
+			creatures[id] = c._spawn(id,row[1],row[0])
+		var foe = creatures[id]
+		foe.position = row[1]
+		foe.velocity = row[2]
+		foe.windup = row[3]
+		foe.target = row[4]
+		foe.swing = row[5]
+		foe.life.current = row[6]
+		foe.flash = row[7]
+		foe.attack_facing = row[8]
+		if foe.boss:
+			foe.boss.restore(row[9],foe)
+		foe.origin = row[10]
+		foe.giant = row[11]
+		foe.life.maximum = row[12]
+		foe.grass_time = row[13]
+		foe.charge = row[14]
+		foe.queue_redraw()
 
-func _draw() -> void:
-	for drop in supplies:
-		draw_set_transform(drop[0],0,Vector2.ONE*1.4)
-		Icons.paint(self,drop[1])
-	draw_set_transform(Vector2.ZERO)
-	for plant in gardens:
-		Plants.draw(self,"melon",plant[0])
-		if plant[1]>1.29:
-			draw_line(plant[0],plant[2],Color("bcfa7c"),3)
+@onready var waters := $"../Waters"
+var previous_plants := {}
+var previous_drops := {}
+
+func sync_world() -> void:
+	var sites := {}
+	for key in f.sites:
+		var site: Dictionary = f.sites[key]
+		var marker := [site.pos,site.wait>0,site.hits]
+		if previous_sites.get(key)!=marker:
+			previous_sites[key] = marker
+			sites[key] = site
+	var plants := {}
+	var changes := {}
+	for plant in garden.plants:
+		plants[plant.position] = [plant.kind,plant.wild,plant.hp,ceili(plant.fuel)]
+		if plants[plant.position]!=previous_plants.get(plant.position):
+			changes[plant.position] = plants[plant.position]
+	for p in previous_plants:
+		if not plants.has(p):
+			changes[p] = []
+	previous_plants = plants
+	var drops := {}
+	for key in f.drops:
+		if not previous_drops.has(key):
+			drops[key] = f.drops[key]
+	for key in previous_drops:
+		if not f.drops.has(key):
+			drops[key] = {}
+	previous_drops = f.drops.duplicate()
+	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity])
+	var data := payload.compress(FileAccess.COMPRESSION_FASTLZ)
 	for id in roster:
-		var a: Dictionary = roster[id]
-		var tint := Color(COLORS[a.color])
-		var p: Vector2 = a.pos
-		var down: bool = a.hp<=0
-		if id==multiplayer.get_unique_id():
-			draw_arc(p,17,0,TAU,20,tint,1.5)
-		draw_set_transform(p,PI/2 if down else 0.0,Vector2(2,2))
-		for y in Coat.COAT.size():
-			for x in Coat.COAT[y].length():
-				var key: String = Coat.COAT[y][x]
-				if key!=".":
-					var col: Color = tint if key in ["r","p"] else Coat.PALETTE[key]
-					draw_rect(Rect2(x-6,y-15,1,1),Color.WHITE if a.flash>0 else col)
-		draw_set_transform(Vector2.ZERO)
-		draw_rect(Rect2(p+Vector2(-20,-41),Vector2(40,5)),Art.INK)
-		draw_rect(Rect2(p+Vector2(-20,-41),Vector2(40*(a.revive/2 if down else a.hp/100),5)),tint)
-		if down:
-			draw_string(ThemeDB.fallback_font,p+Vector2(-35,-47),"F  Revive",HORIZONTAL_ALIGNMENT_CENTER,70,14,tint)
-		elif a.rest>0.4:
-			draw_arc(p,86,a.aim.angle()-1.3,a.aim.angle()+1.3,22,tint,3)
+		if id!=1:
+			apply_changes.rpc_id(id,revision,payload.size(),data)
 
-func display() -> void:
-	var center := hud.size/2
-	if roster.is_empty():
-		Art.panel(hud,Rect2(center-Vector2(235,29),Vector2(470,58)))
-		Art.label(hud,center,status)
+@rpc("authority","call_remote","reliable")
+func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
+	if not ready_to_play or epoch!=revision:
 		return
-	if c.survival.night:
-		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color("12112f55"))
-	Art.panel(hud,Rect2(center.x-355,10,710,38))
-	Art.label(hud,Vector2(center.x,29),"%s %d    •    Fire %ds    •    Wood %d    Berries %d    Pulp %d    Husks %d    •    %d online"%["Night" if c.survival.night else "Day",floori(clock/cycle)+1,ceili(c.survival.fuel),stock.wood,stock.berries,stock.pulp,stock.husk,roster.size()],Art.CREAM,15)
-	Art.panel(hud,Rect2(center.x-411,hud.size.y-49,822,37))
-	Art.label(hud,Vector2(center.x,hud.size.y-30),"Click  Slash     Space  Dash     F  Gather / fuel / revive     X  Eat     C  Grow sentry (2 pulp + 1 husk)",Art.CREAM,15)
-	if c.survival.night:
-		var home: Vector2 = c.field.session.fire.get_global_transform_with_canvas().origin
-		if c.survival.fuel>0:
-			hud.draw_arc(home,240,0,TAU,64,Color("ffcf79aa"),2)
-		if center.distance_to(home)>240 or c.survival.fuel<=0:
-			Art.label(hud,Vector2(center.x,72),"Darkness hurts   •   Return to the fire and hold F",Color("ffcd87"),16)
-	if notice>0:
-		Art.label(hud,center,"Team down   •   Back at dawn",Art.CREAM,22)
+	var rows = bytes_to_var(data.decompress(size,FileAccess.COMPRESSION_FASTLZ))
+	for key in rows[0]:
+		var old: Dictionary = f.sites[key]
+		f.sites[key] = rows[0][key]
+		if old.pos!=f.sites[key].pos or (old.wait>0)!=(f.sites[key].wait>0):
+			f.site_changed.emit(key)
+	var by_point := {}
+	for plant in garden.plants:
+		by_point[plant.position] = plant
+	for p in rows[1]:
+		var info: Array = rows[1][p]
+		var plant = by_point.get(p)
+		if plant and (info.is_empty() or plant.kind!=info[0]):
+			garden.remove(plant)
+			plant = null
+		if not info.is_empty():
+			if not plant:
+				plant = garden.spawn(info[0],p,info[1])
+			plant.hp = info[2]
+			plant.fuel = info[3]
+	for key in rows[2]:
+		if rows[2][key].is_empty():
+			f.drops.erase(key)
+		else:
+			f.drops[key] = rows[2][key]
+	f.queue_redraw()
+	c.wild.dens.assign(rows[3])
+	c.wild.queue_redraw()
+	if waters.opened!=rows[4] or waters.trophies!=rows[5]:
+		waters.opened.assign(rows[4])
+		for i in waters.trophies.size():
+			if rows[5][i] and not waters.trophies[i]:
+				c.trials.celebrate(c,"Congratulations!   •   "+c.trials.SITES[i]+" defeated")
+		waters.trophies.assign(rows[5])
+		waters.sync()
+	$"../Waves".restore(rows[6])
+	c.trials.drops.assign(rows[7])
+	c.trials.route.assign(rows[8])
+	c.trials.active = rows[9]
+	c.trials.cleared = rows[10]
+	c.trials.intensity = rows[11]
+
+func request(action: String,key := "",point := Vector2.ZERO,amount := 0.0,stack := {}) -> void:
+	command.rpc_id(1,revision,action,key,point,float(amount),stack)
+
+@rpc("any_peer","call_remote","reliable")
+func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stack: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not host or revision!=epoch or not roster.has(id) or roster[id].hp<=0 or not p.is_finite() or not is_finite(amount):
+		return
+	var pos: Vector2 = roster[id].pos
+	match action:
+		"loot":
+			if f.drops.has(key) and pos.distance_to(f.drops[key].pos)<=f.reach+30:
+				grant.rpc_id(id,f.drops[key].item)
+				f.drops.erase(key)
+				f.queue_redraw()
+		"drop":
+			if not stack.is_empty() and journal.check.item(stack):
+				f.spawn_drop(stack,pos)
+		"gather":
+			if not f.sites.has(key):
+				return
+			var site: Dictionary = f.sites[key]
+			if site.wait>0 or pos.distance_to(site.pos)>f.reach+30:
+				return
+			var item = Pack.CATALOG[site.id]
+			var loose: bool = site.get("loose",false)
+			if not loose and item.tool!="" and item.tool!=roster[id].held:
+				return
+			site.hits += 1
+			if not loose:
+				f.struck.emit(key)
+			if loose or site.hits>=item.strikes:
+				site.hits = 0
+				site.wait = (f.loose_regrow_days if loose else item.regrow_days)*c.survival.tuning.cycle_seconds
+				if loose:
+					grant.rpc_id(id,Pack.make(site.id))
+				else:
+					f.spawn_drop(Pack.make(site.id,item.yield_count),site.pos+site.pos.direction_to(pos)*30)
+				f.site_changed.emit(key)
+			f.queue_redraw()
+		"fire":
+			if pos.distance_to(f.session.fire.position)<=c.survival.tuning.reach+30:
+				c.survival.fuel = minf(c.survival.tuning.capacity,c.survival.fuel+c.survival.tuning.wood_seconds)
+		"hit":
+			for actor in c.enemies:
+				if str(actor.name)==key and pos.distance_to(actor.position)<1200:
+					c.player = bodies[id]
+					c.strike(actor,clampf(amount,0,1000),true,pos,true)
+					c.player = hero
+					break
+		"den":
+			for i in c.wild.dens.size():
+				if c.wild.dens[i].pos==p and pos.distance_to(p)<1000:
+					c.wild.Den.damage(c.wild,i,clampf(amount,0,1000))
+					break
+		"plant","remove","repair","fuel":
+			for plant in garden.plants:
+				if plant.position==p and pos.distance_to(p)<1000:
+					if action=="plant" and plant.wild:
+						garden.damage(plant,clampf(amount,0,1000))
+					elif not plant.wild and pos.distance_to(p)<250:
+						if action=="remove":
+							garden.remove(plant)
+						elif action=="repair":
+							garden.heal_ally(plant,40)
+						elif action=="fuel" and plant.kind=="post" and plant.fuel<=60:
+							plant.fuel += 60
+					break
+		"place":
+			if key in garden.TYPES and pos.distance_to(p)<250:
+				if garden.valid(p):
+					garden.spawn(key,p,false)
+				else:
+					placement_failed.rpc_id(id,key,p)
+		"bridge":
+			var i := key.to_int()
+			if i>=0 and i<waters.opened.size():
+				waters.opened[i] = true
+				waters.sync()
+		"augment":
+			for entry in c.trials.drops:
+				if entry.point==p and pos.distance_to(p)<125:
+					c.trials.drops.erase(entry)
+					break
+
+@rpc("authority","call_remote","reliable")
+func placement_failed(key: String,p: Vector2) -> void:
+	for plant in garden.plants:
+		if not plant.wild and plant.position==p and plant.kind==key:
+			garden.remove(plant)
+			break
+	grant(Pack.make(key))
+	f.tell("Area occupied • Item returned")
+
+@rpc("authority","call_remote","reliable")
+func grant(stack: Dictionary) -> void:
+	if not f.collect(stack):
+		request("drop","",hero.position,0.0,stack)

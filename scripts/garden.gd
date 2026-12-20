@@ -106,6 +106,8 @@ func recall(unit: Node2D) -> bool:
 		remove_child(unit)
 		unit.queue_free()
 	else:
+		if field.guest():
+			arena.coop.request("remove","",unit.position)
 		remove(unit)
 	field.discover()
 	field.tell(Pack.CATALOG[stack.id].title+" returned to pack")
@@ -207,6 +209,9 @@ func breakable(plant: Plant) -> bool:
 	return not plant.wild and plant.kind not in Atlas.KITS and plant.kind!="post"
 
 func damage(plant: Plant, amount: float) -> void:
+	if field.guest() and plant.wild:
+		arena.coop.request("plant","",plant.position,amount)
+		return
 	if plant.kind in Atlas.KITS or plant.kind=="post" or amount<=0:
 		return
 	if plant.kind=="pumpkin" and plant.boosted:
@@ -620,12 +625,17 @@ func place(p: Vector2) -> bool:
 	if not valid(p) or p.distance_to(player.position)>200:
 		return false
 	if moving:
+		if field.guest():
+			arena.coop.request("remove","",moving.position)
+			arena.coop.request("place",moving.kind,p)
 		moving.position = p
 		moving = null
 		changed()
 	elif field.bag.slots[field.selected].get("id")==TYPES[choice]:
 		var stack: Dictionary = field.bag.take(field.selected,1)
 		restore_ally(spawn(TYPES[choice],p,false),stack)
+		if field.guest():
+			arena.coop.request("place",TYPES[choice],p)
 		if TYPES[choice] in Atlas.FLORA:
 			field.planted_once = true
 	else:
@@ -644,15 +654,21 @@ func manage(plant: Plant, key: int) -> void:
 			select(TYPES.find(plant.kind))
 		KEY_H:
 			if plant.hp<plant.maximum and field.bag.spend(cost,1):
+				if field.guest():
+					arena.coop.request("repair","",plant.position)
 				heal_ally(plant,40)
 			else:
 				field.tell("Full or need "+cost)
 		KEY_U:
 			if plant.kind=="post" and plant.fuel<=60 and field.bag.spend("glow",1):
+				if field.guest():
+					arena.coop.request("fuel","",plant.position)
 				plant.fuel += 60
 			else:
 				field.tell("Check fuel / glow")
 		KEY_DELETE:
+			if field.guest():
+				arena.coop.request("remove","",plant.position)
 			field.spawn_drop(Pack.make("lab_core" if plant.kind=="lab_kit" else cost),plant.position)
 			remove(plant)
 
@@ -679,7 +695,7 @@ func equip() -> void:
 		select(TYPES.find(id))
 
 func _unhandled_input(event: InputEvent) -> void:
-	if field.opened or get_tree().paused:
+	if field.opened or get_tree().paused or session.state.health<=0 or $"../Overlay/Guide".page!=0:
 		return
 	equip()
 	if event is InputEventKey and event.pressed and not event.echo:

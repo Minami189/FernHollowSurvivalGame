@@ -231,7 +231,7 @@ var join_box: ConfirmationDialog
 func join_room() -> void:
 	if not join_box:
 		join_box = ConfirmationDialog.new()
-		join_box.title = "Co-op expedition"
+		join_box.title = "Campaign co-op"
 		join_box.ok_button_text = "Save and join"
 		join_box.exclusive = true
 		add_child(join_box)

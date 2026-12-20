@@ -245,6 +245,9 @@ func collect(stack: Dictionary) -> bool:
 func pickup(key: String) -> bool:
 	if not drops.has(key) or player.position.distance_to(drops[key].pos) > reach:
 		return false
+	if guest():
+		network().request("loot",key)
+		return true
 	if not collect(drops[key].item):
 		return false
 	drops.erase(key)
@@ -257,7 +260,16 @@ func drop(whole: bool) -> void:
 		return
 	spawn_drop(bag.take(selected,slot.count if whole else 1),player.position + player.aim * 22)
 
+func network() -> Node:
+	return $"../Combat".coop
+
+func guest() -> bool:
+	return network()!=null and not network().host
+
 func spawn_drop(stack: Dictionary, point: Vector2) -> void:
+	if guest():
+		network().request("drop","",point,0.0,stack)
+		return
 	var key := str(next_drop)
 	next_drop += 1
 	drops[key] = {"item":stack,
@@ -282,6 +294,14 @@ func gather(key: String) -> void:
 	var loose: bool = site.get("loose",false)
 	var amount := 1 if loose else item.yield_count
 	var last: bool = loose or site.hits + 1 >= item.strikes
+	if guest():
+		network().request("gather",key)
+		cooldown = strike_delay
+		if not loose:
+			struck.emit(key)
+			if item.tool!="":
+				wear_tool()
+		return
 	if loose and not collect(Pack.make(item.id,amount)):
 		return
 	if item.tool != "" and not site.get("loose",false):
@@ -426,7 +446,8 @@ func _creature_at(site: Dictionary) -> bool:
 
 func _physics_process(delta: float) -> void:
 	advance_use(delta)
-	tick(delta * session.speed)
+	if not guest():
+		tick(delta * session.speed)
 	discover()
 	notice_left -= delta
 	cooldown = maxf(0,cooldown-delta)
@@ -452,6 +473,8 @@ func craft_menu() -> void:
 	_menu("" if crafting_open else "Workbench" if stations().has("Workbench") else "Craft")
 
 func _unhandled_input(event: InputEvent) -> void:
+	if session.state.health<=0 or $"../Overlay/Guide".page!=0:
+		return
 	if not event.is_pressed() or event.is_echo():
 		return
 	if event is InputEventMouseButton:
@@ -466,9 +489,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key >= KEY_1 and key <= KEY_8:
 		selected = key-KEY_1
 	elif key == KEY_F:
+		if network()!=null and network().helping():
+			return
 		if not opened and $"../Combat".trials.progress.search($"../Combat"):
 			return
+		var before: Array = $"../Combat".trials.drops.duplicate() if guest() else []
 		if not opened and $"../Combat".trials.pickup(player.position):
+			for entry in before:
+				if entry not in $"../Combat".trials.drops:
+					network().request("augment","",entry.point)
 			processed.emit("discover")
 			tell("Augment collected   •   Press Y")
 			return
@@ -477,6 +506,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			cook()
 		elif target=="Stoke fire":
 			if session.state.refuel(session.distance()):
+				if guest():
+					network().request("fire")
 				processed.emit("fire")
 		elif target=="Bridge":
 			var waters := $"../Waters"

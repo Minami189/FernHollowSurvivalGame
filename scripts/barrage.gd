@@ -30,6 +30,8 @@ func tick(arena: Node2D,delta: float) -> void:
 	if fans.is_empty():
 		return
 	var targets: Array = [arena.player]+arena.garden.allies
+	if arena.coop!=null and arena.coop.host:
+		targets = arena.coop.bodies.values()+arena.garden.allies
 	var space := arena.get_world_2d().direct_space_state
 	for fan in fans.duplicate():
 		var info: Array = PATTERNS[fan.kind]
@@ -52,7 +54,9 @@ func tick(arena: Node2D,delta: float) -> void:
 					contact = unit
 			if contact:
 				fan.hit.append(str(contact.name))
-				if contact==arena.player:
+				if arena.coop!=null and arena.coop.host and contact in arena.coop.bodies.values() and contact!=arena.player:
+					arena.coop.damage(contact,fan.power,fan.origin,fan.kind,true)
+				elif contact==arena.player:
 					arena.hurt_player(fan.power,fan.origin,fan.kind.replace("_"," "))
 					if fan.kind=="frost_maw" and contact.shield_time<=0:
 						contact.slow_time = 3.0

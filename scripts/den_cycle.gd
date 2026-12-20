@@ -14,6 +14,9 @@ static func create(point: Vector2,species: String,day: int) -> Dictionary:
 		"provoked":false,"awake":false,"matured":false,"flash":0.0}
 
 static func damage(world: Node2D,index: int,amount: float) -> void:
+	if world.arena.field.guest():
+		world.arena.coop.request("den","",world.dens[index].pos,amount)
+		return
 	var den: Dictionary = world.dens[index]
 	if den.hp<=0 or amount<=0 or den.species=="axolotl":
 		return
@@ -67,6 +70,8 @@ static func tick(world: Node2D) -> void:
 		if den.hp<=0:
 			continue
 		var pit: bool = den.species=="axolotl"
+		if world.arena.coop!=null:
+			hero = world.arena.coop.nearest(den.shore).position
 		var gap := hero.distance_to(den.shore)
 		if den.day!=day:
 			den.day = day

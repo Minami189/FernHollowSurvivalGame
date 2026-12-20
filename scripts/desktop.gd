@@ -11,7 +11,7 @@ func _input(event: InputEvent) -> void:
 		cursor = event.position
 
 func _physics_process(delta: float) -> void:
-	if $"../Avatar".wake>=0:
+	if $"../Avatar".wake>=0 or $"../../Session".state.health<=0 or $"../../Overlay/Guide".page!=0:
 		return
 	if wait_for_release and not Input.is_action_pressed("dash") and not Input.is_action_just_pressed("dash"):
 		wait_for_release = false

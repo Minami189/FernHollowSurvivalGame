@@ -1,13 +1,12 @@
-# Dedicated expeditions
+# Campaign co-op
 
 DEDICATED CO-OP PLAYTEST • 2–4 players
 
-The separate expedition mode is a camp-defense game in the central forest.
-It uses its own server save. It does not import personal journeys, bosses,
-inventory, workshops or implants. Use the same build on all machines.
+Co-op uses the campaign forest, HUD and controls. Use the same build on
+every computer. Personal solo save slots are separate from the shared world.
 
 Host & Play
-Press F5 then F9, check Host & Play, enter a room code and select Save and host. Friends join with your address and code. The host occupies one of four slots. Closing the host game ends the session. Both hosting modes use the same local expedition dawn save and UDP port.
+Press F5 then F9, check Host & Play, enter a room code and select Save and host. Friends join with your address and code. The host occupies one of four slots. Closing the host game ends the session. Both hosting modes use the same local campaign co-op dawn save and UDP port.
 
 Dedicated server
 On an internet-reachable Windows PC, extract the game. In PowerShell in the
@@ -29,17 +28,23 @@ Alternatively launch directly from PowerShell with the server address.
 
     & ".\Fern Hollow.exe" -- --join 127.0.0.1 --code RoomCode42
 
-WASD moves. Your character has a ring. Aim with the mouse, click to slash
-and press Space to dash. Hold F near a downed friend for two seconds to
-revive them at 50 HP. F also gathers supplies and stokes the campfire.
-X spends a shared berry to heal. C places a sentry with two pulp and one
-husk from the team stash. Defeat enemies for husks. Stay near the fire at
-night. Close the client to disconnect, then rejoin with the same code.
+Move with WASD, aim with the mouse and dash with Space. Left-click to
+use the selected item or attack. Select hotbar slots with 1–8. Use F to
+interact, E for inventory, C to craft, R for reload or repair, V for
+the map and L for augments. Menus leave the world running.
 
-Only a team wipe rolls everyone back to dawn. World time stops with no
-players. A server restart loads the latest dawn from user://expedition.dat.
-Rejoining takes a vacant player slot. Slots have no permanent identity.
+Colored markers identify teammates. Hold F nearby for two seconds to revive
+a downed friend at 50 HP. Only a team wipe returns everyone to dawn.
+The dedicated server pauses when empty. The server saves the shared forest
+at dawn to user://campaign_coop.dat. The old camp-defense save is untouched.
+Backpacks, chest storage, discoveries and mobile parties are personal.
+Guests start fresh when reconnecting. Close the game to disconnect.
+
+Use trusted friends only. Clients control their own movement and inventory.
 
 ## Verification
 
-Launch tests/expedition.gd with the same dedicated and join arguments using three separate Godot processes and isolated user profiles. The test exercises a revive, shared sentry creation, enemy replication and a team wipe. Use a disposable server save. Public internet latency, long-running servers and hostile clients have not been tested.
+Run tests/expedition.gd with separate Godot processes and disposable profiles.
+Use one dedicated server and two clients, or one playing host and one client.
+Run one joining client with graphics enabled to capture the campaign screen.
+The test checks menus, movement, a guest pickup, revival and a team wipe.

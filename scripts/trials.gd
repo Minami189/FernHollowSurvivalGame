@@ -279,7 +279,7 @@ func objective() -> String:
 
 func tick(arena: Node2D,delta: float) -> void:
 	celebration = maxf(0,celebration-delta)
-	if route.is_empty():
+	if route.is_empty() or arena.field.guest():
 		return
 	var site: int = route[0]
 	var center: Vector2 = Atlas.LAIRS[site]

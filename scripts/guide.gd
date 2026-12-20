@@ -38,7 +38,7 @@ func show_page(value: int) -> void:
 		inspected = null
 	page = value
 	status = ""
-	get_tree().paused = page!=0
+	get_tree().paused = page!=0 and not get_node("../..").online
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:

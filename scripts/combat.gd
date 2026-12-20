@@ -234,8 +234,8 @@ func clear_path(start: Vector2, end: Vector2) -> bool:
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
 func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knockback := true) -> void:
-	if coop!=null:
-		coop.damage(player,amount)
+	if coop!=null and coop.host and player!=coop.hero:
+		coop.damage(player,amount,source,attacker,knockback)
 		return
 	var w := implants.held(self)
 	if w.get("implant")=="silk" and amount>0 and source.is_finite() and randf()<implants.odds(w,0.12):
@@ -262,10 +262,16 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 	player.recoil = (source.direction_to(player.position) if source.is_finite() and source != player.position else -player.aim)*(320 if knockback else 210)
 	attacked.emit("thump")
 
-func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF) -> void:
+func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF, scaled := false) -> void:
 	if enemy not in enemies or (enemy.boss and enemy.boss.hidden()):
 		return
-	amount = trials.damage(amount,player_hit)
+	if not scaled:
+		amount = trials.damage(amount,player_hit)
+	if coop!=null and not coop.host:
+		coop.request("hit",str(enemy.name),enemy.position,amount)
+		enemy.life.current = maxf(0,enemy.life.current-amount)
+		enemy.flash = 0.5
+		return
 	if not enemy.life.hit(Vitality.Team.PLAYER,amount):
 		return
 	if enemy.boss:
@@ -379,6 +385,8 @@ func attack() -> void:
 	attacked.emit("spore" if item.ammo_capacity>0 else "swing")
 
 func _unhandled_input(event: InputEvent) -> void:
+	if survival.health<=0 or $"../Overlay/Guide".page!=0:
+		return
 	if event is InputEventKey and event.keycode==KEY_G and event.pressed and not event.echo and not field.opened and player.stun_time<=0 and survival.health>0:
 		implants.activate(self)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -450,14 +458,20 @@ func _physics_process(delta: float) -> void:
 		if not hit.is_empty() or shot.left <= 0:
 			spores.remove_at(i)
 	for creature in enemies.duplicate():
+		if coop!=null and not coop.host:
+			break
 		if creature not in enemies:
 			continue
+		if coop!=null:
+			player = coop.nearest(creature.position)
 		if creature.boss:
 			creature.boss.recover(creature,delta)
 		if creature.stunned>0 or creature.grass_time>0 or creature.origin in ["wave","retreat","founder","keeper","resident_den"] or creature.position.distance_squared_to(player.position)<1100000 or creature.alerted:
 			creature.advance(delta,self)
 		elif creature.boss:
 			creature.boss.tick_cooldowns(delta)
+		if coop!=null:
+			player = coop.hero
 	queue_redraw()
 
 	for burst in bursts.duplicate():

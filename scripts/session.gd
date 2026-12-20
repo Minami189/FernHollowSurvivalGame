@@ -19,13 +19,18 @@ func distance() -> float:
 func _physics_process(delta: float) -> void:
 	if get_tree().paused:
 		return
-	state.sheltered = $"../Garden".in_light(player.position)
+	var down: bool = state.health<=0 and get_parent().online
+	if down:
+		state.health = 100
+	state.sheltered = down or $"../Garden".in_light(player.position)
 	state.advance(delta * speed, player.get_real_velocity().length_squared() > 0.01, distance())
-	if state.health <= 0:
+	if down:
+		state.health = 0
+	if state.health <= 0 and not get_parent().online:
 		get_tree().paused = true
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo():
+	if get_parent().online or not event.is_pressed() or event.is_echo():
 		return
 	if state.health <= 0:
 		if event.is_action_pressed("restart_run"):

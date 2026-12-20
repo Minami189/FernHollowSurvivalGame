@@ -163,6 +163,8 @@ func repair(i: int) -> bool:
 			return false
 		field.bag.spend("wood",4)
 		field.bag.spend("cord",2)
+	if field.guest():
+		arena.coop.request("bridge",str(i))
 	opened[i] = true
 	sync()
 	if DisplayServer.get_name()!="headless":

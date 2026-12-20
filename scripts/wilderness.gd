@@ -30,9 +30,13 @@ const PRIZES := [{"ration":3,"cord":4,"sap":2},{"ration":4,"cord":4,"chime":2},{
 var awakened := [false,false,false]
 var looted := [false,false,false]
 
+func distance_to_team(point: Vector2) -> float:
+	var closest: Node2D = arena.coop.nearest(point) if arena.coop!=null else arena.player
+	return closest.position.distance_to(point)
+
 func approach_lab() -> void:
 	var center: Vector2 = arena.field.ruin_position
-	if lab_awake or arena.field.core_taken or arena.player.position.distance_to(center)>720:
+	if lab_awake or arena.field.core_taken or distance_to_team(center)>720:
 		return
 	lab_awake = true
 	for i in LAB_PATROL.size():
@@ -42,7 +46,7 @@ func approach_lab() -> void:
 func approach_vaults() -> void:
 	for i in Atlas.VAULTS.size():
 		var center: Vector2 = Atlas.VAULTS[i]
-		if awakened[i] or not $"../Waters".opened[i*2] or arena.player.position.distance_to(center)>720:
+		if awakened[i] or not $"../Waters".opened[i*2] or distance_to_team(center)>720:
 			continue
 		awakened[i] = true
 		for j in WATCH[i].size():

@@ -27,6 +27,7 @@ const PALETTE := {
 @onready var player: Player = get_parent()
 const Icons = preload("res://scripts/icons.gd")
 @onready var field := $"../../Foraging"
+var peer_state := {}
 var wake := -1.0
 var ripple := 0.0
 var stride := 0.0
@@ -124,10 +125,14 @@ func _draw() -> void:
 		for i in 3:
 			var a := ripple*2+i*TAU/3
 			draw_rect(Rect2(roundf(8*cos(a)),-18+roundf(2*sin(a)),2,2),Color("ffdc61"))
-	if field.armor>0:
+	if peer_state.get("gear",field.armor>0):
 		draw_set_transform(Vector2(0,-1))
 		preload("res://scripts/botanical_art.gd").draw(self,"pumpkin_armor",Vector2(0,6),Vector2(2.55,2))
 	var slot: Dictionary = field.bag.slots[field.selected]
+	if not peer_state.is_empty():
+		if peer_state.held!="":
+			hold(peer_state.held,step)
+		return
 	if field.reload_recipe!=null:
 		var progress: float = 1.0-field.use_left/field.RELOAD_TIME
 		draw_set_transform(Vector2(12,-10),-0.6+0.22*sin(progress*TAU*3))
@@ -205,13 +210,13 @@ func hold(id: String,step: float) -> void:
 		var combat := $"../../Combat"
 		var heading := player.aim.angle()-0.6*side
 		var length := 36.0 if id=="sword" else 58.0 if id=="pike" else 42.0
-		if combat.slash>0:
-			var t: float = 1-combat.slash/0.24
+		if float(peer_state.get("swing",combat.slash))>0:
+			var t: float = 1-float(peer_state.get("swing",combat.slash))/0.24
 			if id=="pike":
-				heading = combat.angle
+				heading = (player.aim.angle() if not peer_state.is_empty() else combat.angle)
 				hand = Vector2.RIGHT.rotated(heading)*(10.0+sin(minf(1.0,t*1.35)*PI)*26.0)
 			else:
-				heading = combat.angle+lerpf(-combat.spread,combat.spread,minf(1,t*1.45))
+				heading = (player.aim.angle() if not peer_state.is_empty() else combat.angle)+lerpf(-combat.spread,combat.spread,minf(1,t*1.45))
 				hand = Vector2.RIGHT.rotated(heading)*13
 		var along := Vector2.RIGHT.rotated(heading)
 		draw_set_transform(hand+along*length*0.46,heading+PI/4,Vector2.ONE*length/(30 if id=="thorn" else 20))
@@ -222,8 +227,8 @@ func hold(id: String,step: float) -> void:
 		return
 	if weapon:
 		var combat := $"../../Combat"
-		if combat.slash>0:
-			angle += side*(1.1-combat.slash*11)
+		if float(peer_state.get("swing",combat.slash))>0:
+			angle += side*(1.1-float(peer_state.get("swing",combat.slash))*11)
 	var grip := Vector2(6*side,-6) if weapon else Vector2(3*side,-3)
 	draw_set_transform(hand+grip.rotated(angle),angle,Vector2(side,1)*(0.94 if weapon else 0.69))
 	Icons.paint(self,id)
