@@ -27,6 +27,7 @@ const Icons = preload("res://scripts/icons.gd")
 var armor := 0.0
 var chest := Pack.new(Pack.STORAGE)
 const USE_TIME := 0.45
+const RELOAD_TIME := 1.5
 var use_left := 0.0
 var reload_recipe: Resource
 var using_stack := {}
@@ -514,7 +515,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					elif bag.total(material)>=recipe.costs[material]:
 						using_stack = slot
 						reload_recipe = recipe
-						use_left = 2.0
+						use_left = RELOAD_TIME
 						player.dash_left = 0
 					else:
 						tell("Need "+Pack.CATALOG[material].title)

@@ -28,7 +28,7 @@ func weapon_hit(foe: CharacterBody2D,amount: float,weapon: Dictionary) -> void:
 	var before: float = foe.life.current
 	var point := foe.position
 	strike(foe,amount)
-	implants.hit(self,weapon,point,before-foe.life.current)
+	implants.hit(self,weapon,point,before-foe.life.current,foe)
 
 func shot_weapon(uid: int) -> Dictionary:
 	if uid!=0:
@@ -234,7 +234,7 @@ func clear_path(start: Vector2, end: Vector2) -> bool:
 
 func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knockback := true) -> void:
 	var w := implants.held(self)
-	if w.get("implant")=="silk" and amount>0 and source.is_finite() and randf()<0.12*implants.scale(w,"Chance"):
+	if w.get("implant")=="silk" and amount>0 and source.is_finite() and randf()<implants.odds(w,0.12):
 		var nearest: Node2D
 		var best := INF
 		for foe in enemies:
@@ -276,7 +276,6 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 	enemy.push = Vector2.ZERO if enemy.boss else (away if not away.is_zero_approx() else player.aim)*320
 	enemy.flash = 0.5
 	enemy.calm = 0
-	preload("res://scripts/hit_flash.gd").show(enemy.get_node("View"))
 	if enemy.species=="boar":
 		enemy.angry = true
 	if enemy.boss and not enemy.boss.enraged and enemy.life.current>0 and enemy.life.current<=enemy.life.maximum*0.5:
@@ -341,7 +340,7 @@ func attack() -> void:
 		slot.ammo -= 1
 		if not slot.has("serial"):
 			slot.serial = Time.get_ticks_usec()+randi()
-		var double: bool = slot.get("implant")=="pulp" and randf()<0.2*implants.scale(slot,"Chance")
+		var double: bool = slot.get("implant")=="pulp" and randf()<implants.odds(slot,0.2)
 		for i in (2 if double else 1):
 			spores.append({"point":player.position,"direction":player.aim.rotated(0.035*i),"left":item.reach,"item":item,"weapon":slot.serial})
 	else:
@@ -356,7 +355,7 @@ func attack() -> void:
 			if plant.wild and in_melee(plant.position,12.0,false) and garden.visible_target(player,plant):
 				var prev: float = plant.hp
 				garden.damage(plant,trials.damage(item.damage))
-				implants.hit(self,slot,plant.position,prev-maxf(plant.hp,0))
+				implants.hit(self,slot,plant.position,prev-maxf(plant.hp,0),plant)
 		var targets: Array[CharacterBody2D] = []
 		for creature in enemies:
 			if creature.life.current<=0 or (creature.boss and creature.boss.hidden()):
@@ -441,7 +440,7 @@ func _physics_process(delta: float) -> void:
 		if not hit.is_empty() and hit.collider is Plant and hit.collider.wild:
 			var prev: float = hit.collider.hp
 			garden.damage(hit.collider,trials.damage(shot.item.damage))
-			implants.hit(self,shot_weapon(shot.get("weapon",0)),hit.collider.position,prev-maxf(0,hit.collider.hp))
+			implants.hit(self,shot_weapon(shot.get("weapon",0)),hit.collider.position,prev-maxf(0,hit.collider.hp),hit.collider)
 		shot.left -= step
 		shot.point = end
 		if not hit.is_empty() or shot.left <= 0:

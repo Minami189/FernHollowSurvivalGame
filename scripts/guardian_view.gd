@@ -197,11 +197,11 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	v.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*Guardian.BODY_SCALE)
 	if not wet:
 		v.draw_rect(Rect2(-32,2,64,9),Color("301d2f55"))
-	var tint := Color(3,3,3) if actor.flash>0 else Color.WHITE
+	var tint := Color(32,32,32) if actor.flash>0 else Color.WHITE
 	if move=="furball" and active:
 		v.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*radius/42.0)
 		v.draw_circle(Vector2.ZERO,36,Color("373853"))
-		v.draw_circle(Vector2.ZERO,33,Color("afc7e0"))
+		v.draw_circle(Vector2.ZERO,33,Color.WHITE if actor.flash>0 else Color("afc7e0"))
 		for i in 7:
 			var angle := clock*8*Guardian.attack_rate(actor.species)+i*TAU/7
 			var tip := Vector2.RIGHT.rotated(angle)*27

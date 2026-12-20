@@ -119,7 +119,7 @@ func _draw() -> void:
 		var face: float = c.attack_facing if c.windup>0 or c.swing>0 else (-1.0 if c.velocity.x<0 else 1.0)
 		draw_rect(Rect2(-14,3,28,6),Color("51342b66"))
 		draw_set_transform(motion,0,Vector2(face,1))
-		Art.draw(self,c.species,Vector2(0,8+bob))
+		Art.draw(self,c.species,Vector2(0,8+bob),Vector2(2,2),Color(32,32,32) if c.flash>0 else Color.WHITE)
 	else:
 		for side in [-1,1]:
 			if c.species =="skipper":

@@ -35,6 +35,18 @@ func capture(title: String) -> void:
 	root.get_texture().get_image().save_png("user://"+title+".png")
 
 func tune(c: Node) -> void:
+	check(is_equal_approx(c.implants.odds({"mods":["husk","husk","leech_sac"]},0.1),0.21),"additive chance")
+	var foe = c._spawn("Marked",c.player.position+Vector2.RIGHT*70,"briar")
+	c.survival.health = 60
+	c.implants.mark(foe,foe.position,1.0)
+	foe.position += Vector2.DOWN*20
+	var hp: float = foe.life.current
+	c.implants.tick(c,1)
+	check(c.implants.suns[0].point==foe.position and c.survival.health==60,"sun tracks target")
+	c.implants.tick(c,1)
+	check(c.survival.health==78 and foe.life.current==hp,"sun heals without damaging")
+	c.strike(foe,1)
+	check(foe.flash>0 and foe.get_node("View").material==null,"hit flash leaves attack layer alone")
 	c.trials.levels = {"Tempo":1,"Frenzy":1}
 	check(is_equal_approx(c.trials.attack_rate(),1.3),"stack attack speed")
 
@@ -106,7 +118,7 @@ func run() -> void:
 		f.bag.slots[0].ammo = 0
 		f.bag.slots[12] = Pack.make("fire_gill" if gun=="flare_gun" else "pulp")
 		key(KEY_R)
-		f.advance_use(1.99)
+		f.advance_use(1.49)
 		check(f.bag.slots[0].ammo==0 and f.use_left>0,"reload waits "+gun)
 		f.advance_use(0.01)
 		check(f.bag.slots[0].ammo>0 and f.bag.slots[12].is_empty(),"R reload "+gun)

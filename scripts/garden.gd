@@ -214,7 +214,6 @@ func damage(plant: Plant, amount: float) -> void:
 		plant.heat.radius = maxf(36,plant.heat.radius)
 	plant.hp -= amount
 	plant.flash = 0.5
-	preload("res://scripts/hit_flash.gd").show(plant)
 	if plant.hp<=0:
 		if plant.kind=="burr":
 			for i in 4:

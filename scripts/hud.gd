@@ -46,8 +46,10 @@ func _process(_delta: float) -> void:
 	if implants.held(garden.arena).get("implant")=="glow":
 		var spot: Vector2 = garden.player.get_global_transform_with_canvas().origin
 		lights.append(Vector3(spot.x,spot.y,radius))
-	if implants.light_left>0:
-		var spot: Vector2 = garden.get_global_transform_with_canvas()*implants.sun
+	for sun in implants.suns:
+		if sun.left<=0 or lights.size()>=128:
+			continue
+		var spot: Vector2 = garden.get_global_transform_with_canvas()*sun.point
 		lights.append(Vector3(spot.x,spot.y,radius))
 	for pet in garden.allies:
 		if pet.kind in ["flare","light_plant"]:

@@ -129,7 +129,7 @@ func _draw() -> void:
 		preload("res://scripts/botanical_art.gd").draw(self,"pumpkin_armor",Vector2(0,6),Vector2(2.55,2))
 	var slot: Dictionary = field.bag.slots[field.selected]
 	if field.reload_recipe!=null:
-		var progress: float = 1.0-field.use_left/2.0
+		var progress: float = 1.0-field.use_left/field.RELOAD_TIME
 		draw_set_transform(Vector2(12,-10),-0.6+0.22*sin(progress*TAU*3))
 		preload("res://scripts/icons.gd").paint(self,slot.id)
 		draw_set_transform(Vector2(10,6-15*fmod(progress*3,1.0)),0,Vector2.ONE*0.52)

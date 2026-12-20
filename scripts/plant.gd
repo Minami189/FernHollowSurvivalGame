@@ -78,7 +78,7 @@ func draw_flower() -> void:
 		while end<height and roundi(lean*(1.0-float(end)/height))==shift:
 			end += 1
 		var source := Rect2(0,start*texture.get_height()/float(height),texture.get_width(),(end-start)*texture.get_height()/float(height))
-		draw_texture_rect_region(texture,Rect2(x+shift,6-height+start-lift,size.x,end-start),source,tint)
+		draw_texture_rect_region(texture,Rect2(x+shift,6-height+start-lift,size.x,end-start),source,Color(32,32,32) if flash>0 else tint)
 		start = end
 	draw_set_transform(Vector2.ZERO)
 
@@ -182,7 +182,7 @@ func _draw() -> void:
 				for i in 4:
 					var tip := burr_offset(i)
 					draw_line(Vector2(0,-9),tip-Vector2(0,8),Color("713f2c"),3)
-					Art.draw(self,"burr",tip+Vector2(0,3),Vector2(1.5,1.5))
+					Art.draw(self,"burr",tip+Vector2(0,3),Vector2(1.5,1.5),Color(32,32,32) if flash>0 else Color.WHITE)
 			draw_flower()
 			if boosted:
 				draw_rect(Rect2(14,-34,8,2),Color("cbff75"))

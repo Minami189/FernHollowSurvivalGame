@@ -360,4 +360,4 @@ Added tiered den, boss and trial drafts and the L augment viewer. Restored Frost
 
 Added physical augment drops, first-time guidance, per-weapon XP and implant sockets. R reloads the selected ranged weapon. Frost Maw now locks aim 1.5 seconds before impact. Orchard Hart immunity lasts five seconds.
 
-Starter guidance now checks routes and supplies missing tutorial materials near camp. Weapon levels trigger a socket lesson. Select a socket to replace its drop. R takes two seconds to reload. In the developer menu, L raises the held weapon by one level.
+Starter guidance now checks routes and supplies missing tutorial materials near camp. Weapon levels trigger a socket lesson. Select a socket to replace its drop. R takes 1.5 seconds to reload while moving at 40% speed. Hit flashes are confined to enemy bodies. Sunspire uses healing marks and chance modifiers now add percentage points. In the developer menu, L raises the held weapon by one level.

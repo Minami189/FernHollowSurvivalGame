@@ -10,20 +10,25 @@ const PLANTS := {
 	"nectar":"Rosebalm   •   Steal 7% HP (3% ranged)",
 	"silk":"Loomfern   •   12% chance to reflect a hit",
 	"chime":"Stormbell   •   10% lightning on hit",
-	"ray":"Sunspire   •   15% sun burst, heal and light",
+	"ray":"Sunspire   •   15% healing sun mark (2s)",
 	"sap":"Honeyhazel   •   G turns foes to grass / 25s",
 	"barb":"Burr Crown   •   G rolls for 7s / 30s",
 	"dew":"Glass Reed   •   G heals 50% HP / 50s",
 	"ember":"Coalroot   •   G fire wave / 25s"
 }
-const MODS := {"husk":["Chance",10],"spines":["Potency",7],"leech_sac":["Chance",15],"frost_eye":["Potency",15],"fire_gill":["Cooldown",12],"wing":["Cooldown",7],"carapace":["Potency",10]}
+const MODS := {"husk":["Chance",3],"spines":["Potency",7],"leech_sac":["Chance",5],"frost_eye":["Potency",15],"fire_gill":["Cooldown",12],"wing":["Cooldown",7],"carapace":["Potency",10]}
 const ACTIVE := {"sap":25,"barb":30,"dew":50,"ember":25}
 var roll_left := 0.0
 var roll_damage := 0.0
 var contact := {}
 var arcs := []
-var sun := Vector2.ZERO
-var light_left := 0.0
+var suns: Array[Dictionary] = []
+
+static func odds(w: Dictionary,base: float) -> float:
+	return clampf(base+(scale(w,"Chance")-1.0),0,1)
+
+func mark(target: Node2D,point: Vector2,power: float) -> void:
+	suns.append({"target":target,"point":point,"left":2.0,"power":power})
 
 static func level(w: Dictionary) -> int:
 	for i in range(4,0,-1):
@@ -99,14 +104,17 @@ static func held(c: Node) -> Dictionary:
 	return c.field.bag.slots[c.field.selected]
 
 func lit(c: Node,p: Vector2) -> bool:
-	return (held(c).get("implant")=="glow" and p.distance_to(c.player.position)<c.garden.LIGHT) or (light_left>0 and p.distance_to(sun)<c.garden.LIGHT)
+	for sun in suns:
+		if sun.left>0 and p.distance_to(sun.point)<c.garden.LIGHT:
+			return true
+	return held(c).get("implant")=="glow" and p.distance_to(c.player.position)<c.garden.LIGHT
 
 func burst(c: Node,p: Vector2,radius: float,damage: float) -> void:
 	for foe in c.enemies.duplicate():
 		if foe.position.distance_to(p)<=radius and c.clear_path(p,foe.position):
 			c.strike(foe,damage)
 
-func hit(c: Node,w: Dictionary,point: Vector2,damage: float) -> void:
+func hit(c: Node,w: Dictionary,point: Vector2,damage: float,target: Node2D = null) -> void:
 	if damage<=0 or w.is_empty():
 		return
 	var old := level(w)
@@ -116,26 +124,22 @@ func hit(c: Node,w: Dictionary,point: Vector2,damage: float) -> void:
 		c.field.tell(Pack.CATALOG[w.id].title+"   •   Level "+str(level(w))+"   •   Right-click to implant")
 		c.attacked.emit("discover")
 	var power := scale(w,"Potency")
-	var chance := randf()/scale(w,"Chance")
+	var chance := randf()
 	match w.get("implant",""):
 		"nectar":
 			c.survival.heal(roundf(damage*power*(0.03 if Pack.CATALOG[w.id].ammo_capacity>0 else 0.07)))
 		"shell":
-			if chance<0.2:
+			if chance<odds(w,0.2):
 				c.garden.plant_effect.emit("thump",point,Color("ffa34e"))
 				burst(c,point,94,12*power)
 		"chime":
-			if chance<0.1:
+			if chance<odds(w,0.1):
 				arcs.append([point,0.24])
 				c.garden.plant_effect.emit("thunder",point,Color("a2edff"))
 				burst(c,point,42,25*power)
 		"ray":
-			if chance<0.15:
-				sun = point
-				light_left = 4.0
-				c.garden.plant_effect.emit("seed_pop",point,Color("ffda59"))
-				burst(c,point,110,15*power)
-				c.garden.heal_circle(point,110,8*power)
+			if chance<odds(w,0.15):
+				mark(target,point,power)
 
 func activate(c: Node) -> void:
 	var w := held(c)
@@ -178,7 +182,21 @@ func tick(c: Node,delta: float) -> void:
 		arc[1] -= delta
 		if arc[1]<=0:
 			arcs.erase(arc)
-	light_left = maxf(0,light_left-delta)
+	for sun in suns.duplicate():
+		if sun.left>0:
+			if is_instance_valid(sun.target) and not sun.target.is_queued_for_deletion() and (sun.target in c.enemies or sun.target in c.garden.plants):
+				sun.point = sun.target.position
+			else:
+				sun.left = 0.0
+			sun.left -= delta
+			if sun.left<=0:
+				c.garden.heal_circle(sun.point,148,18*sun.power)
+				c.garden.plant_effect.emit("thump",sun.point,Color("fff597"))
+				sun.left = -0.001
+		else:
+			sun.left -= delta
+			if sun.left<=-0.42:
+				suns.erase(sun)
 	roll_left = maxf(0,roll_left-delta)
 	if roll_left>0:
 		for foe in c.enemies.duplicate():
@@ -194,9 +212,15 @@ func paint(c: Node2D) -> void:
 		var bolt := PackedVector2Array([p,p+Vector2(14,-42),p+Vector2(-6,-38),p+Vector2(10,-93)])
 		c.draw_polyline(bolt,Color("78caff"),6)
 		c.draw_polyline(bolt,Color.WHITE,2)
-	if light_left>0:
-		c.draw_circle(sun,21,Color("ffbb4455"))
-		c.draw_circle(sun,10,Color("ffec79"))
+	for sun in suns:
+		if sun.left>0:
+			var target: Vector2 = sun.point+Vector2(0,-35)
+			c.draw_circle(target,14,Color("ffc52755"))
+			c.draw_circle(target,7,Color("ffff9d"))
+			c.draw_arc(target,11,-PI/2,-PI/2+TAU*sun.left/2,18,Color.WHITE,2)
+			c.draw_arc(sun.point,110,0,TAU,48,Color("ffdb7577"),2)
+		else:
+			c.draw_arc(sun.point,-110*sun.left/0.42,0,TAU,48,Color("fff597"),3)
 	if roll_left>0:
 		var p: Vector2 = c.player.position
 		c.draw_circle(p,29,Color("955134aa"))
