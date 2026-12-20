@@ -1,4 +1,4 @@
-[Stages 10 and 11 • Progression, controls and playtests](STAGE_10_11.md). Stage 13 is next.
+[Exploration and five-night balance](STAGE_10_11.md) • [Dedicated multiplayer](COOP.md)
 
 # Current field tuning
 

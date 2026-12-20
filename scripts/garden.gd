@@ -180,7 +180,7 @@ func spawn(kind: String, p: Vector2, wild: bool) -> Plant:
 	var plant := Plant.new()
 	plant.setup(kind,wild)
 	if breakable(plant):
-		plant.maximum += hp_bonus+arena.trials.progress.bonus(5)
+		plant.maximum += hp_bonus
 		plant.hp = plant.maximum
 	plant.position = p
 	plant.phase = fposmod(p.x*0.037+p.y*0.073,TAU)

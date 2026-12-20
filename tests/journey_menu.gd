@@ -52,6 +52,11 @@ func run() -> void:
 	life.bag.insert(Pack.make("stick",3))
 	press(KEY_F5)
 	await process_frame
+	press(KEY_F9)
+	await process_frame
+	check(j.join_box!=null and j.join_box.visible,"join dialog opens")
+	j.join_box.hide()
+	await process_frame
 	if DisplayServer.get_name()!="headless":
 		await capture("PauseJourney")
 	press(KEY_M)

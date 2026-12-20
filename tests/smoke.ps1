@@ -23,6 +23,10 @@ foreach ($scenario in 'saves','party','hybrids','frontier','journey_menu','playt
 }
 
 
+$log = & $Godot --headless --path $root --fixed-fps 60 --script res://tests/raid.gd --quit-after 3300 2>&1 | Out-String
+if ($LASTEXITCODE -ne 0 -or $log -match 'ERROR:|FAIL ' -or $log -notmatch 'PASS night 11') { throw $log }
+Write-Output "night escalation passed"
+
 $token = 'run_' + [Guid]::NewGuid().ToString('N')
 foreach ($step in 'write','resume') {
     $log = & $Godot --headless --path $root --fixed-fps 60 --script res://tests/journey.gd --quit-after 120 -- $step $token 2>&1 | Out-String

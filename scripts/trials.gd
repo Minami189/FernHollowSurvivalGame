@@ -167,7 +167,10 @@ static func valid(data: Variant) -> bool:
 	return not data.active or not data.route.is_empty()
 
 func restore(data: Dictionary,trophies: Array) -> void:
-	progress.state = data.get("progress",{}).duplicate()
+	progress.state.clear()
+	for i in 4:
+		if data.get("progress",{}).has(20+i):
+			progress.state[20+i] = 1
 	progress.sites = data.get("sites",progress.sites).duplicate()
 	drops = data.get("drops",[]).duplicate(true)
 	reviewed = data.get("reviewed",false)
@@ -202,11 +205,11 @@ func ally_hp() -> int:
 	return 5*count("Roots")+20*count("Grove")+35*count("Forest")
 
 func attack_rate() -> float:
-	return 1.0+progress.bonus(9)*0.01+0.1*count("Tempo")+0.2*count("Frenzy")
+	return 1.0+0.1*count("Tempo")+0.2*count("Frenzy")
 
 func power(player_hit: bool) -> int:
 	if player_hit:
-		return progress.bonus(10)+count("Edge")+2*count("Fangs")+4*count("Titan")
+		return count("Edge")+2*count("Fangs")+4*count("Titan")
 	return 2*count("Spikes")+5*count("Briars")+8*count("Wildfire")
 
 func damage(base: float,player_hit := true) -> float:
@@ -221,10 +224,9 @@ func apply_stats(arena: Node,loading := false) -> void:
 	life.maximum = cap
 	if not loading and life.current>0:
 		life.current += gain
-	arena.survival.fuel_factor = 1.0+progress.bonus(6)*0.01
-	hero.speed_bonus = progress.bonus(7)+2*count("Stride")+4*count("Wildfire")
+	hero.speed_bonus = 2*count("Stride")+4*count("Wildfire")
 	hero.dash_bars = 7+3*count("Endurance")
-	hero.dash_rate = (1.0+progress.bonus(8)*0.01)*0.4*pow(1.25,count("Wind"))*(1.0+0.2*count("Quickstep"))
+	hero.dash_rate = 0.4*pow(1.25,count("Wind"))*(1.0+0.2*count("Quickstep"))
 	var garden = arena.garden
 	garden.ally_limit = garden.base_limit+slots(levels)
 	var bonus: int = ally_hp()-garden.hp_bonus

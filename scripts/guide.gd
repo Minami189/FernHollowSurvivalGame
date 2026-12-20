@@ -64,17 +64,6 @@ func _unhandled_input(event: InputEvent) -> void:
 var offset_cards := 0
 
 func _input(event: InputEvent) -> void:
-	if page==7:
-		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_P,KEY_ESCAPE]:
-			show_page(0)
-		elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-			var pt: Vector2 = event.position-size*0.5
-			var i := floori((pt.y+163)/32)
-			if absf(pt.x)<389 and i>=0 and i<arena.trials.progress.PLANS.size():
-				arena.trials.progress.status = arena.trials.progress.craft(arena,i)
-		queue_redraw()
-		get_viewport().set_input_as_handled()
-		return
 	if page==6:
 		sockets.input(self,event)
 		get_viewport().set_input_as_handled()
@@ -125,10 +114,7 @@ func _input(event: InputEvent) -> void:
 		var key: int = event.keycode
 		if field.opened and page==0 and key==KEY_V:
 			return
-		if key==KEY_P and page==0 and not field.opened:
-			arena.trials.progress.status = ""
-			show_page(7)
-		elif key==KEY_L and page==0 and not field.opened:
+		if key==KEY_L and page==0 and not field.opened:
 			show_page(5)
 			if not arena.trials.levels.is_empty():
 				arena.trials.reviewed = true
@@ -470,9 +456,6 @@ func _draw() -> void:
 	if page==0:
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("231813ce"))
-	if page==7:
-		arena.trials.progress.panel(self)
-		return
 	if page==6:
 		sockets.paint(self)
 		return

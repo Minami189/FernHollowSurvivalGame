@@ -110,6 +110,14 @@ func dispatch() -> void:
 		sectors.clear()
 
 func dawn() -> void:
+	if night in range(1,6) and launched==rules.wave_count(night) and pending.is_empty() and active_count()==0:
+		var cache: Array = [["wood",2],["pulp",2],["nectar",2],["glow",2],["fire_gill",2]][night-1]
+		arena.field.spawn_drop(preload("res://scripts/pack.gd").make(cache[0],cache[1]),session.fire.position+Vector2.DOWN*48)
+		arena.field.tell("Night %d cleared   •   Supplies by the fire"%night)
+		arena.attacked.emit("discover")
+		if night==5:
+			arena.trials.roll(2)
+			arena.trials.drop(session.fire.position+Vector2.RIGHT*52)
 	for actor in arena.enemies:
 		if actor.origin=="wave":
 			if actor.attached:
@@ -152,6 +160,10 @@ func _physics_process(delta: float) -> void:
 
 func banner() -> String:
 	if night==0:
+		var life = session.state
+		if not life.night and life.day<=5 and life.duration()-life.elapsed<=45:
+			var need := maxi(0,ceili((life.duration()-life.elapsed+life.tuning.night_seconds(life.day)-life.fuel)/life.tuning.wood_seconds))
+			return "Night %d in %ds   •   %s"%[life.day,ceili(life.duration()-life.elapsed),"%d wood needed"%need if need else "Fire ready   •   R reloads"]
 		return ""
 	var wave := rules.wave_count(night)
 	var count := active_count()

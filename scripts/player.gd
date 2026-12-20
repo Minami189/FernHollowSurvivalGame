@@ -15,7 +15,6 @@ var recoil := Vector2.ZERO
 var aim := Vector2.RIGHT
 var dash_bars := 7
 var speed_bonus := 0
-var armor_speed := 0
 const DASH_COST := 3
 # Time needed to refill missing segments, stored in the existing save field.
 var cooldown_left := 0.0
@@ -59,7 +58,7 @@ func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> vo
 	var burst := minf(delta, dash_left)
 	cooldown_left = maxf(0.0,cooldown_left-(delta-burst)*dash_rate)
 	dash_left = maxf(0.0, dash_left - burst)
-	velocity = movement.limit_length() * (settings.walk_speed+speed_bonus+armor_speed) * (0.9 if Atlas.wading(position) else 1.0)
+	velocity = movement.limit_length() * (settings.walk_speed+speed_bonus) * (0.9 if Atlas.wading(position) else 1.0)
 	if burst > 0.0:
 		velocity = velocity.lerp(_dash_direction * settings.dash_speed, burst / delta)
 	velocity += recoil

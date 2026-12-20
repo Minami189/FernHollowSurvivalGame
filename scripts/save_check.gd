@@ -35,11 +35,6 @@ static func item(stack: Variant) -> bool:
 	for id in stack.get("mods",[]):
 		if not id is String or (id!="" and not I.allows(stack.get("implant",""),id)):
 			return false
-	for key in ["temper","guard_rank"]:
-		if not stack.get(key,0) is int or stack.get(key,0)<0 or stack.get(key,0)>3:
-			return false
-	if stack.has("guard_rank") and stack.get("mutation",-1) not in [-1,2,3]:
-		return false
 	if stack is Dictionary and stack.has("ally_hp"):
 		if not like(stack,{"ally_hp":0.0,"ally_max":0.0,"ally_rest":0.0}) or not (stack.ally_hp>0 and stack.ally_hp<=stack.ally_max and stack.ally_rest>=0):
 			return false

@@ -32,7 +32,7 @@ func wave_count(day: int) -> int:
 	return mini(max_waves,initial_waves+floori((day-1)/5.0))
 
 func strength(day: int,index: int) -> int:
-	return mini(group_cap,attackers_per_wave+day-1+index)
+	return mini(group_cap,attackers_per_wave+day-1+index-(1 if day in [2,3] and index==0 else 0))
 
 func interval(day: int) -> float:
 	return maxf(3.0,10.0-(day-1)*0.75)

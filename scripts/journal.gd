@@ -226,7 +226,52 @@ func choose(action: String) -> void:
 			field.tell("Resumed   •   Slot %d"%slot)
 	panel.queue_redraw()
 
+var join_box: ConfirmationDialog
+
+func join_room() -> void:
+	if not join_box:
+		join_box = ConfirmationDialog.new()
+		join_box.title = "Join a dedicated expedition"
+		join_box.ok_button_text = "Save and join"
+		join_box.exclusive = true
+		add_child(join_box)
+		var form := VBoxContainer.new()
+		join_box.add_child(form)
+		var address := LineEdit.new()
+		address.placeholder_text = "Server address or IP"
+		address.max_length = 200
+		form.add_child(address)
+		var pin := LineEdit.new()
+		pin.placeholder_text = "Room code (6+ letters or digits)"
+		pin.secret = true
+		pin.max_length = 64
+		form.add_child(pin)
+		join_box.confirmed.connect(func() -> void:
+			var server := address.text.strip_edges()
+			var room := pin.text.strip_edges()
+			var valid := RegEx.new()
+			valid.compile("^[a-zA-Z0-9]{6,64}$")
+			var name_rule := RegEx.new()
+			name_rule.compile("^[a-zA-Z0-9][a-zA-Z0-9.-]*$")
+			if not valid.search(room) or not name_rule.search(server):
+				message = "Check server address and room code."
+				panel.queue_redraw()
+				return
+			if startup or save_now():
+				var args := PackedStringArray(["--","--join",server,"--code",room])
+				if OS.has_feature("editor"):
+					args = PackedStringArray(["--path",ProjectSettings.globalize_path("res://")])+args
+				OS.set_restart_on_exit(true,args)
+				get_tree().quit())
+	join_box.popup_centered(Vector2i(390,132))
+
 func _input(event: InputEvent) -> void:
+	if join_box and join_box.visible:
+		return
+	if panel.visible and event is InputEventKey and event.pressed and event.keycode==KEY_F9:
+		get_viewport().set_input_as_handled()
+		join_room()
+		return
 	if not panel.visible:
 		if event is InputEventKey and event.pressed and event.keycode==KEY_F5 and session.state.health<=0 and not startup:
 			choose("menu")
@@ -266,6 +311,7 @@ func paint() -> void:
 	var origin := (panel.size/2-Vector2(235,height*0.5)).floor()
 	panel.draw_rect(Rect2(Vector2.ZERO,panel.size),Color("1d1412db"))
 	Art.panel(panel,Rect2(origin,Vector2(470,height)),22)
+	label_at(Rect2(origin+Vector2(0,-32),Vector2(470,30)),"F9   •   Join dedicated co-op",Art.CREAM,16)
 	label_at(Rect2(origin,Vector2(470,64)),"Choose a journey" if startup else "Journey   •   Slot %d"%slot,Art.CREAM,23)
 	for i in 3:
 		var empty := labels[i]=="Empty"

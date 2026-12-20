@@ -53,6 +53,16 @@ func frost_crowns() -> void:
 				img.set_pixel(x,y,snow)
 		winter_crowns.append(ImageTexture.create_from_image(img))
 
+var online := false
+
+func _enter_tree() -> void:
+	var args := OS.get_cmdline_user_args()
+	online = args.has("--dedicated") or args.has("--join")
+	if online:
+		play_intro = false
+		enable_tools = false
+		$Foraging.layout_seed = 24317
+
 func _ready() -> void:
 	frost_crowns()
 	var ruin := preload("res://scripts/ruined_lab.gd").new()
@@ -102,6 +112,10 @@ func _ready() -> void:
 	expand(solids)
 	$Combat.trials.progress.setup($Garden)
 	$Journal.begin()
+	if online:
+		var coop := preload("res://scripts/coop.gd").new()
+		coop.name = "Coop"
+		add_child(coop)
 
 func expand(solids: StaticBody2D) -> void:
 	var rng := RandomNumberGenerator.new()

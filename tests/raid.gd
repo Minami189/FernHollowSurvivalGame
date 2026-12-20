@@ -47,7 +47,7 @@ func run() -> void:
 	c.strike(attacker,999)
 	c.set_physics_process(false)
 	waves.set_physics_process(false)
-	for day in [1,2,3,5,6,11]:
+	for day in [1,2,3,4,5,6,11]:
 		state.day = day
 		state.night = true
 		var previous := 0
@@ -79,7 +79,12 @@ func run() -> void:
 		print("night ",day," total ",total," ranged ",ranged)
 		check(safe and mixed,"night "+str(day)+" complete escalation and splits")
 		state.night = false
+		var drops: int = c.field.drops.size()
 		waves.tick(0)
+		if day<=5:
+			check(c.field.drops.size()==drops+1,"dawn supplies day "+str(day))
+		if day==5:
+			check(not c.trials.drops.is_empty(),"week one reward")
 	world.queue_free()
 	await create_timer(0.3).timeout
 	quit(1 if failed else 0)
