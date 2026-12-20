@@ -10,7 +10,8 @@ const SAVE := "user://expedition.dat"
 const COLORS := ["ffca73","83efc7","85cbff","ff96aa"]
 @onready var world := get_parent()
 @onready var c := $"../Combat"
-@onready var host := OS.get_cmdline_user_args().has("--dedicated")
+@onready var playing_host := OS.get_cmdline_user_args().has("--host")
+@onready var host := playing_host or OS.get_cmdline_user_args().has("--dedicated")
 var peer := ENetMultiplayerPeer.new()
 var roster := {}
 var bodies := {}
@@ -74,6 +75,10 @@ func _ready() -> void:
 		multiplayer.peer_connected.connect(func(id: int) -> void: pending[id] = Time.get_ticks_msec())
 		multiplayer.peer_disconnected.connect(left)
 		err = peer.create_server(PORT,8)
+		if err!=OK:
+			status = "Cannot host • Check whether UDP 28741 is in use"
+			set_physics_process(false)
+			return
 		if FileAccess.file_exists(SAVE):
 			var file := FileAccess.open(SAVE,FileAccess.READ)
 			if file:
@@ -99,6 +104,8 @@ func _ready() -> void:
 	multiplayer.multiplayer_peer = peer
 	if host:
 		print("Expedition ready on UDP ",PORT)
+		if playing_host:
+			add_survivor(1)
 
 func checkpoint() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -149,6 +156,9 @@ func enter(pin: String) -> void:
 	if pin!=code or roster.size()>=4:
 		peer.disconnect_peer(id)
 		return
+	add_survivor(id)
+
+func add_survivor(id: int) -> void:
 	var slot := 0
 	while roster.values().any(func(a): return a.color==slot):
 		slot += 1
@@ -160,7 +170,7 @@ func enter(pin: String) -> void:
 	body.get_node("Desktop").process_mode = Node.PROCESS_MODE_DISABLED
 	body.get_node("Camera").enabled = false
 	body.hide()
-	world.add_child(body,true)
+	world.add_child.call_deferred(body,true)
 	bodies[id] = body
 	print("Expedition joined ",id)
 
@@ -176,7 +186,9 @@ func left(id: int) -> void:
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func controls(move: Vector2,aim: Vector2,flags: int) -> void:
-	var id := multiplayer.get_remote_sender_id()
+	record_input(multiplayer.get_remote_sender_id(),move,aim,flags)
+
+func record_input(id: int,move: Vector2,aim: Vector2,flags: int) -> void:
 	if not host or not roster.has(id) or not move.is_finite() or not aim.is_finite():
 		return
 	var old: int = commands[id][2] if commands.has(id) else 0
@@ -322,7 +334,8 @@ func tick(delta: float) -> void:
 		for i in count:
 			var part := compressed.slice(i*1050,(i+1)*1050)
 			for id in roster:
-				receive.rpc_id(id,frame,i,count,full.size(),part)
+				if id!=1:
+					receive.rpc_id(id,frame,i,count,full.size(),part)
 
 @rpc("authority","call_remote","unreliable",2)
 func receive(seq: int,index: int,count: int,length: int,part: PackedByteArray) -> void:
@@ -382,8 +395,17 @@ func state(packet: Array) -> void:
 
 func _physics_process(delta: float) -> void:
 	if host:
+		if playing_host:
+			read_controls(delta)
 		tick(delta)
+		if playing_host:
+			c.player.position = roster[1].pos
+			queue_redraw()
+			hud.queue_redraw()
 		return
+	read_controls(delta)
+
+func read_controls(delta: float) -> void:
 	hud.queue_redraw()
 	if peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED:
 		return
@@ -399,7 +421,10 @@ func _physics_process(delta: float) -> void:
 	if timer>=0.032:
 		timer = 0
 		var flags := keys|int(Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))|(4 if Input.is_key_pressed(KEY_F) else 0)
-		controls.rpc_id(1,move,aim,flags)
+		if playing_host:
+			record_input(1,move,aim,flags)
+		else:
+			controls.rpc_id(1,move,aim,flags)
 		keys = 0
 
 func _draw() -> void:

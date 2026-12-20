@@ -29,7 +29,10 @@ The separate expedition mode is a camp-defense game in the central forest.
 It uses its own server save. It does not import personal journeys, bosses,
 inventory, workshops or implants. Use the same build on all machines.
 
-Server
+Host & Play
+Press F5 then F9, check Host & Play, enter a room code and select Save and host. Friends join with your address and code. Closing the host game ends the session. Both hosting modes share the expedition dawn save and UDP port.
+
+Dedicated server
 On an internet-reachable Windows PC, extract the game. In PowerShell in the
 folder containing the executable, run the command below. Replace RoomCode42
 with a private room code of 6–64 letters or digits.

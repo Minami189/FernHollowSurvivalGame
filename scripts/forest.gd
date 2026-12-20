@@ -57,7 +57,7 @@ var online := false
 
 func _enter_tree() -> void:
 	var args := OS.get_cmdline_user_args()
-	online = args.has("--dedicated") or args.has("--join")
+	online = args.has("--dedicated") or args.has("--host") or args.has("--join")
 	if online:
 		play_intro = false
 		enable_tools = false
