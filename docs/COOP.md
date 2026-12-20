@@ -41,6 +41,10 @@ Open the journey menu with F5, then press F9. Enter the server hostname or
 IPv4 address and room code under Join a friend’s world (J), then select Join.
 Use Esc to leave for multiplayer worlds or quit the game.
 For a local test on the same computer, enter 127.0.0.1.
+For private play over Radmin VPN, join the same private VPN network.
+In Room, cycle through LAN addresses with Next until the address matches
+the host's Radmin window. Share that address and the game room code.
+All players and dedicated servers must update together.
 Alternatively launch directly from PowerShell with the server address.
 
     & ".\Fern Hollow.exe" -- --join 127.0.0.1 --code RoomCode42
@@ -66,3 +70,11 @@ Run tests/expedition.gd with separate Godot processes and disposable profiles.
 Use one dedicated server and two clients, or one playing host and one client.
 Run one joining client with graphics enabled to capture the campaign screen.
 The test checks menus, movement, a guest pickup, workbench placement, revival and a team wipe.
+
+
+Run tests/network_motion.gd without room arguments to exercise simulated
+jitter, packet loss, reordering and teleports. For the rendering benchmark,
+launch two graphical processes using disposable profiles, one with --host
+and one with --join 127.0.0.1, with the same --code value. It counts rendered
+frames with a moving remote avatar, walking animation and a moving enemy.
+This measures local rendering and separate processes on one machine.

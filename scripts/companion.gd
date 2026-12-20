@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 const Atlas = preload("res://scripts/atlas.gd")
+var network_motion: RefCounted
 var kind: String
 var role: String
 var maximum := 48.0

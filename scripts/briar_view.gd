@@ -21,6 +21,8 @@ const COLORS := {"l":"cee060","g":"447234","b":"512442","h":"ffbd65","o":"f27842
 
 var bars := Node2D.new()
 var clock := 0.0
+var pose_age := 0.0
+var motion := preload("res://scripts/remote_motion.gd").new()
 var call_delay := 1.0
 var voice := AudioStreamPlayer2D.new()
 var random := RandomNumberGenerator.new()
@@ -37,6 +39,16 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	if not motion.ticks.is_empty():
+		# Guest replicas don't run enemy AI. Keep their visible position and
+		# local hitbox together, leaving damage decisions on the server.
+		pose_age = minf(0.085,pose_age+delta)
+		creature.position = motion.advance(delta)
+		creature.velocity = motion.velocity
+		creature.swing = maxf(0,creature.swing-delta)
+		if creature.windup>0:
+			creature.windup = maxf(0.0001,creature.windup-delta)
+		creature.flash = maxf(0,creature.flash-delta)
 	if DisplayServer.get_name()!="headless" and creature.velocity.length()>1:
 		call_delay -= delta
 		if call_delay <= 0:

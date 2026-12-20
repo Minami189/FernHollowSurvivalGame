@@ -24,6 +24,7 @@ var hud := Control.new()
 var code := ""
 var frame := 0
 var receiving := -1
+var latest_part := -1
 var chunks := {}
 var ready_to_play := false
 var checkpoint := {}
@@ -194,7 +195,7 @@ func add_survivor(id: int) -> void:
 	var taken := roster.values().map(func(a): return a.color)
 	while slot in taken:
 		slot += 1
-	roster[id] = {"pos":hero.position,"hp":100.0,"color":slot,"aim":Vector2.RIGHT,"help":false,"held":"","swing":0.0,"gear":false,"revive":0.0,"pets":[]}
+	roster[id] = {"tick":-1,"pos":hero.position,"hp":100.0,"color":slot,"aim":Vector2.RIGHT,"help":false,"held":"","swing":0.0,"gear":false,"revive":0.0,"pets":[]}
 	if id==1:
 		bodies[id] = hero
 	else:
@@ -223,6 +224,14 @@ func left(id: int) -> void:
 		get_tree().paused = true
 
 func reset_local() -> void:
+	chunks.clear()
+	latest_part = -1
+	for body in bodies.values():
+		if body!=hero:
+			var avatar = body.get_node("Avatar")
+			avatar.motion.reset()
+			avatar.position = Vector2.ZERO
+			avatar.last_tick = -1
 	missiles.fans.clear()
 	$"../Overlay/Guide".show_page(0)
 	journal.restore(checkpoint)
@@ -260,14 +269,16 @@ func local_state() -> Dictionary:
 	var pets := []
 	for pet in garden.allies:
 		pets.append([pet.kind,pet.position])
-	return {"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots}
+	return {"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots}
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func update_player(epoch: int,data: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not host or epoch!=revision or not roster.has(id):
 		return
-	if not data.get("pos") is Vector2 or not Atlas.BOUNDS.has_point(data.pos) or not data.get("aim") is Vector2 or not data.aim.is_finite():
+	if not data.get("tick") is int or data.tick<=roster[id].tick:
+		return
+	if not data.get("pos") is Vector2 or not data.pos.is_finite() or not Atlas.BOUNDS.has_point(data.pos) or not data.get("aim") is Vector2 or not data.aim.is_finite():
 		return
 	if not data.get("hp") is float or not is_finite(data.hp) or not data.get("help") is bool or not data.get("gear") is bool or not data.get("swing") is float:
 		return
@@ -280,7 +291,7 @@ func update_player(epoch: int,data: Dictionary) -> void:
 	for pet in data.pets:
 		if not pet is Array or pet.size()!=2 or not pet[1] is Vector2 or not pet[0] is String or not Atlas.ROLES.has(pet[0]) or not pet[1].is_finite():
 			return
-	for k in ["pos","hp","aim","held","help","gear","swing","pets","shots"]:
+	for k in ["tick","pos","hp","aim","held","help","gear","swing","pets","shots"]:
 		roster[id][k] = data[k]
 	bodies[id].position = data.pos
 
@@ -398,9 +409,15 @@ func _physics_process(delta: float) -> void:
 			for id in roster:
 				if id!=1:
 					dawn.rpc_id(id,c.survival.day)
-		if frame%3==0 and roster.size()>int(playing_host):
-			publish()
-	elif frame%3==0:
+		if roster.size()>int(playing_host):
+			# Keep player poses independent of the larger enemy snapshots.
+			if frame%2==0:
+				for id in roster:
+					if id!=1:
+						team_pose.rpc_id(id,revision,roster)
+			if frame%3==0:
+				publish()
+	elif frame%2==0:
 		update_player.rpc_id(1,revision,local_state())
 	draw_team()
 
@@ -410,6 +427,11 @@ func dawn(day: int) -> void:
 	checkpoint.life.day = day
 	checkpoint.life.night = false
 	checkpoint.life.elapsed = 0.0
+
+@rpc("authority","call_remote","unreliable_ordered",3)
+func team_pose(epoch: int,players: Dictionary) -> void:
+	if not host and ready_to_play and epoch==revision:
+		roster = players
 
 func draw_team() -> void:
 	var me := multiplayer.get_unique_id()
@@ -423,10 +445,8 @@ func draw_team() -> void:
 			make_body(id)
 		var body = bodies[id]
 		var a: Dictionary = roster[id]
-		body.velocity = (a.pos-body.position)*20
 		body.position = a.pos
-		body.aim = a.aim
-		body.get_node("Avatar").peer_state = a
+		body.get_node("Avatar").receive_pose(a)
 		var views: Array = companions.get(id,[])
 		while views.size()>a.pets.size():
 			views.pop_back().queue_free()
@@ -435,6 +455,7 @@ func draw_team() -> void:
 			if views.size()<=i or views[i].kind!=record[0]:
 				var pet = preload("res://scripts/companion.gd").new()
 				pet.kind = record[0]
+				pet.network_motion = preload("res://scripts/remote_motion.gd").new()
 				pet.process_mode = Node.PROCESS_MODE_DISABLED
 				garden.add_child(pet)
 				if views.size()>i:
@@ -442,10 +463,23 @@ func draw_team() -> void:
 					views[i] = pet
 				else:
 					views.append(pet)
-			views[i].position = record[1]
-			views[i].clock += 1.0/60.0
-			views[i].queue_redraw()
+			views[i].network_motion.push(a.tick,record[1])
 		companions[id] = views
+	queue_redraw()
+
+func _process(delta: float) -> void:
+	if not ready_to_play or dedicated:
+		return
+	for views in companions.values():
+		for pet in views:
+			pet.position = pet.network_motion.advance(delta)
+			pet.velocity = pet.network_motion.velocity
+			pet.clock += delta
+			pet.queue_redraw()
+	if not host:
+		for fan in missiles.fans:
+			var info: Array = missiles.PATTERNS[fan.kind]
+			fan.distance = minf(info[3],fan.distance+delta*info[2])
 	queue_redraw()
 
 func _draw() -> void:
@@ -455,6 +489,8 @@ func _draw() -> void:
 		var a: Dictionary = roster[id]
 		var tint := Color(COLORS[a.color])
 		var p: Vector2 = a.pos
+		if id!=multiplayer.get_unique_id() and bodies.has(id):
+			p = bodies[id].get_node("Avatar").global_position
 		if a.hp<=0:
 			var nearby: bool = id!=multiplayer.get_unique_id() and hero.position.distance_to(p)<74
 			var width := 134 if nearby else 90
@@ -483,8 +519,8 @@ func publish() -> void:
 	var s = c.survival
 	var foes := {}
 	for foe in c.enemies:
-		foes[str(foe.name)] = [foe.species,foe.position,foe.velocity,foe.windup,foe.target,foe.swing,foe.life.current,foe.flash,foe.attack_facing,foe.boss.snapshot() if foe.boss else {},foe.origin,foe.giant,foe.life.maximum,foe.grass_time,foe.charge]
-	var full := var_to_bytes([roster,revision,s.day,s.elapsed,foes,c.barrage.fans.filter(func(fan): return fan.kind in ["quiller","frost_maw"]),s.fuel,s.night])
+		foes[str(foe.name)] = [foe.species,foe.position,foe.velocity,foe.windup,foe.target,foe.swing,foe.life.current,foe.flash,foe.attack_facing,foe.boss.snapshot() if foe.boss else {},foe.origin,foe.giant,foe.life.maximum,foe.grass_time,foe.charge,foe.stunned,foe.attached]
+	var full := var_to_bytes([frame,revision,s.day,s.elapsed,foes,c.barrage.fans.filter(func(fan): return fan.kind in ["quiller","frost_maw"]),s.fuel,s.night])
 	var compressed := full.compress(FileAccess.COMPRESSION_FASTLZ)
 	var count := ceili(compressed.size()/1050.0)
 	for i in count:
@@ -495,26 +531,33 @@ func publish() -> void:
 
 @rpc("authority","call_remote","unreliable",2)
 func receive(seq: int,index: int,count: int,length: int,part: PackedByteArray) -> void:
-	if host or seq<receiving or count<1 or count>256 or length>524288 or length<1 or index<0 or index>=count:
+	if host or not ready_to_play or seq<=receiving or seq<latest_part-9 or count<1 or count>256 or length>524288 or length<1 or index<0 or index>=count:
 		return
-	if seq>receiving:
-		chunks.clear()
-		receiving = seq
-	chunks[index] = part
-	if chunks.size()!=count:
+	# Keep a few in-flight frames. A newer first fragment must not
+	# discard an almost complete earlier frame on a reordered link.
+	latest_part = maxi(latest_part,seq)
+	for old in chunks.keys():
+		if old<latest_part-9:
+			chunks.erase(old)
+	if not chunks.has(seq):
+		chunks[seq] = {}
+	var pieces: Dictionary = chunks[seq]
+	pieces[index] = part
+	if pieces.size()!=count:
 		return
 	var bytes := PackedByteArray()
 	for i in count:
-		bytes.append_array(chunks[i])
+		bytes.append_array(pieces[i])
 	var decoded = bytes_to_var(bytes.decompress(length,FileAccess.COMPRESSION_FASTLZ))
-	if decoded is Array and decoded.size()==8:
+	if decoded is Array and decoded.size()==8 and decoded[1]==revision:
+		receiving = seq
+		chunks.erase(seq)
 		state(decoded)
 
 
 func state(packet: Array) -> void:
 	if host or not ready_to_play or packet[1]!=revision:
 		return
-	roster = packet[0]
 	missiles.fans.assign(packet[5])
 	c.survival.day = packet[2]
 	c.survival.elapsed = packet[3]
@@ -535,8 +578,9 @@ func state(packet: Array) -> void:
 		if not creatures.has(id):
 			creatures[id] = c._spawn(id,row[1],row[0])
 		var foe = creatures[id]
-		foe.position = row[1]
-		foe.velocity = row[2]
+		var view = foe.get_node("View")
+		view.motion.push(packet[0],row[1])
+		view.pose_age = 0.0
 		foe.windup = row[3]
 		foe.target = row[4]
 		foe.swing = row[5]
@@ -550,6 +594,8 @@ func state(packet: Array) -> void:
 		foe.life.maximum = row[12]
 		foe.grass_time = row[13]
 		foe.charge = row[14]
+		foe.stunned = row[15]
+		foe.attached = row[16]
 		foe.queue_redraw()
 
 @onready var waters := $"../Waters"

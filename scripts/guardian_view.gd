@@ -11,12 +11,15 @@ const FIRE := Color("ff7c35")
 static func projectiles(v: Node2D,actor: CharacterBody2D) -> void:
 	for wave in actor.boss.volleys:
 		var origin: Vector2 = wave.origin-actor.position
+		var info: Dictionary = Guardian.SHOTS[wave.kind]
+		var speed: float = info.speed if wave.kind=="snow" else info.speed*Guardian.attack_rate(actor.species)
+		var distance := minf(info.reach,wave.distance+v.pose_age*speed)
 		for ray in wave.rays:
-			var p: Vector2 = (origin+ray*wave.distance).round()
+			var p: Vector2 = (origin+ray*distance).round()
 			match wave.kind:
 				"bubble","gurgle":
 					var angle: float = ray.angle()
-					v.draw_arc(origin,maxf(1,wave.distance-9),angle-0.16,angle+0.16,8,Color("b1ffdf99"),2)
+					v.draw_arc(origin,maxf(1,distance-9),angle-0.16,angle+0.16,8,Color("b1ffdf99"),2)
 					v.draw_circle(p,9,Color("144954"))
 					v.draw_circle(p,8,Color("77e8e8"))
 					v.draw_circle(p,6,Color("339daa"))
@@ -106,6 +109,10 @@ static func paint(v: Node2D,actor: CharacterBody2D,clock: float) -> void:
 static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float) -> void:
 	var move := b.move
 	var t := b.elapsed
+	if v.pose_age>0 and move!="":
+		t += v.pose_age*b.cast_rate(actor.species)
+		if b.elapsed<0:
+			t = minf(t,-0.0001)
 	var active := t>=0 and move!=""
 	var target := b.aim-actor.position
 	var radius := b.radius()

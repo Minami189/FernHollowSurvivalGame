@@ -31,10 +31,30 @@ var peer_state := {}
 var wake := -1.0
 var ripple := 0.0
 var stride := 0.0
+var walking := false
+var motion := preload("res://scripts/remote_motion.gd").new()
+var remote_swing := 0.0
+var last_tick := -1
+
+func receive_pose(a: Dictionary) -> void:
+	peer_state = a
+	if a.tick==last_tick:
+		return
+	last_tick = a.tick
+	motion.push(last_tick,a.pos)
+	remote_swing = a.swing
 
 func _process(delta: float) -> void:
 	ripple = fmod(ripple+delta*4,TAU)
-	stride += delta * player.get_real_velocity().length() / 6.0
+	var speed := player.get_real_velocity().length()
+	if not peer_state.is_empty():
+		if not motion.ticks.is_empty():
+			position = motion.advance(delta)-player.position
+			speed = motion.velocity.length()
+		remote_swing = maxf(0.0,remote_swing-delta)
+		player.aim = player.aim.slerp(peer_state.aim,1.0-exp(-delta*32.0))
+	walking = speed>1.0
+	stride += delta * speed / 6.0
 	queue_redraw()
 
 func grass_shield(front: bool) -> void:
@@ -118,7 +138,7 @@ func _draw() -> void:
 	if wake>=0 and wake<2.03:
 		sleeping()
 		return
-	var step := roundf(sin(stride) * 2) if player.get_real_velocity().length() > 1 else 0.0
+	var step := roundf(sin(stride) * 2) if walking else 0.0
 	draw_set_transform(Vector2.ZERO, 0, Vector2(2,2))
 	var wet := Player.Atlas.wading(player.position)
 	if wet:
@@ -247,8 +267,8 @@ func hold(id: String,step: float) -> void:
 		var combat := $"../../Combat"
 		var heading := player.aim.angle()-0.6*side
 		var length := 36.0 if id=="sword" else 58.0 if id=="pike" else 42.0
-		if float(peer_state.get("swing",combat.slash))>0:
-			var t: float = 1-float(peer_state.get("swing",combat.slash))/0.24
+		if (combat.slash if peer_state.is_empty() else remote_swing)>0:
+			var t: float = 1-(combat.slash if peer_state.is_empty() else remote_swing)/0.24
 			if id=="pike":
 				heading = (player.aim.angle() if not peer_state.is_empty() else combat.angle)
 				hand = Vector2.RIGHT.rotated(heading)*(10.0+sin(minf(1.0,t*1.35)*PI)*26.0)
@@ -264,8 +284,8 @@ func hold(id: String,step: float) -> void:
 		return
 	if weapon:
 		var combat := $"../../Combat"
-		if float(peer_state.get("swing",combat.slash))>0:
-			angle += side*(1.1-float(peer_state.get("swing",combat.slash))*11)
+		if (combat.slash if peer_state.is_empty() else remote_swing)>0:
+			angle += side*(1.1-(combat.slash if peer_state.is_empty() else remote_swing)*11)
 	var grip := Vector2(6*side,-6) if weapon else Vector2(3*side,-3)
 	draw_set_transform(hand+grip.rotated(angle),angle,Vector2(side,1)*(0.94 if weapon else 0.69))
 	Icons.paint(self,id)
