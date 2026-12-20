@@ -2,7 +2,31 @@ extends RefCounted
 
 const Atlas = preload("res://scripts/atlas.gd")
 const Art = preload("res://scripts/hud_art.gd")
+const TIERS := ["Common","Uncommon","Rare","Legendary"]
+const COLORS := ["e8debd","99de8a","91cdff","ffbf52"]
+const POOLS := [
+	["Vitality","Stride","Edge","Roots"],
+	["Wind","Fangs","Grove","Spikes","Harvest"],
+	["Pack","Heart","Endurance","Briars","Forest","Bark"],
+	["Colony","Titan","Wildfire","Thorns","Overgrowth"]
+]
 const GIFTS := {
+	"Vitality":["balm","+5 maximum HP"],
+	"Stride":["wing","+2 movement speed"],
+	"Edge":["sword","+1 player damage"],
+	"Roots":["vine","+5 maximum ally HP"],
+	"Wind":["wing","Stamina refill ×1.25"],
+	"Fangs":["fang","+2 player damage"],
+	"Grove":["loom","+20 maximum ally HP"],
+	"Spikes":["spines","+2 ally damage"],
+	"Pack":["ally_balm","+1 mobile ally slot"],
+	"Heart":["balm","+20 maximum HP"],
+	"Endurance":["light_plant","+3 maximum stamina"],
+	"Briars":["thorn","+5 ally damage"],
+	"Forest":["pumpkin","+35 maximum ally HP"],
+	"Colony":["ally_pumpkin","+2 mobile ally slots"],
+	"Titan":["pumpkin_armor","+40 maximum HP and +4 damage"],
+	"Wildfire":["flare","+8 ally damage and +4 speed"],
 	"Thorns":["thorn","Your hits deal 15% more damage."],
 	"Bark":["pumpkin_armor","Take 12% less damage from attacks."],
 	"Harvest":["balm","Defeating a hostile restores 3 HP."],
@@ -58,8 +82,59 @@ func restore(data: Dictionary,trophies: Array) -> void:
 		if not trophies.has(false):
 			new_route(2)
 
-func roll() -> void:
-	var pool := GIFTS.keys()
+static func tier(key: String) -> int:
+	for i in POOLS.size():
+		if key in POOLS[i]:
+			return i
+	return 1
+
+static func slots(cards: Dictionary) -> int:
+	return cards.get("Pack",0)+2*cards.get("Colony",0)
+
+func count(key: String) -> int:
+	return levels.get(key,0)
+
+func ally_hp() -> int:
+	return 5*count("Roots")+20*count("Grove")+35*count("Forest")
+
+func power(player_hit: bool) -> int:
+	if player_hit:
+		return count("Edge")+2*count("Fangs")+4*count("Titan")
+	return 2*count("Spikes")+5*count("Briars")+8*count("Wildfire")
+
+func damage(base: float,player_hit := true) -> float:
+	var multiplier := 1.0+0.15*count("Thorns") if player_hit else 1.0+0.2*count("Overgrowth")
+	return (base+power(player_hit))*multiplier
+
+func apply_stats(arena: Node,loading := false) -> void:
+	var hero = arena.player
+	var life = arena.survival.life
+	var cap: float = arena.survival.tuning.health_max+5*count("Vitality")+20*count("Heart")+40*count("Titan")
+	var gain: float = cap-life.maximum
+	life.maximum = cap
+	if not loading and life.current>0:
+		life.current += gain
+	hero.speed_bonus = 2*count("Stride")+4*count("Wildfire")
+	hero.dash_bars = 7+3*count("Endurance")
+	hero.dash_rate = 0.4*pow(1.25,count("Wind"))*(1.0+0.2*count("Quickstep"))
+	var garden = arena.garden
+	garden.ally_limit = garden.base_limit+slots(levels)
+	var bonus: int = ally_hp()-garden.hp_bonus
+	garden.hp_bonus = ally_hp()
+	if loading or bonus==0:
+		return
+	for unit in garden.allies+garden.plants:
+		if unit is StaticBody2D and not garden.breakable(unit):
+			continue
+		unit.maximum += bonus
+		unit.hp += bonus
+
+func den_reward() -> void:
+	var chance := rng.randi_range(1,100)
+	roll(0 if chance<=80 else 1 if chance<=95 else 2)
+
+func roll(rank := 3) -> void:
+	var pool: Array = POOLS[rank].duplicate()
 	var options := []
 	for i in 3:
 		options.append(pool.pop_at(rng.randi_range(0,pool.size()-1)))
@@ -93,7 +168,6 @@ func objective() -> String:
 
 func tick(arena: Node2D,delta: float) -> void:
 	celebration = maxf(0,celebration-delta)
-	arena.player.dash_rate = 1.0+0.2*levels.get("Quickstep",0)
 	if route.is_empty():
 		return
 	var site: int = route[0]
@@ -108,7 +182,7 @@ func tick(arena: Node2D,delta: float) -> void:
 			cleared += 1
 			active = false
 			route.pop_front()
-			roll()
+			roll(3 if cleared%3==0 else 2)
 			celebrate(arena,"Trial %d cleared   •   %s restored"%[cleared,SITES[site]])
 			if route.is_empty():
 				new_route(site)
@@ -143,6 +217,8 @@ func tick(arena: Node2D,delta: float) -> void:
 			break
 
 func paint(hud: Control) -> void:
+	if not levels.is_empty():
+		Art.label(hud,Vector2(hud.size.x-92,120),"L   •   Augments",Color("ffdd84"),13)
 	var mid := hud.size.x*0.5
 	if celebration>0:
 		var t := 4.0-celebration
@@ -159,4 +235,4 @@ func paint(hud: Control) -> void:
 	if not offers.is_empty():
 		var p := Vector2(hud.size.x-97,153)
 		Art.panel(hud,Rect2(p-Vector2(87,16),Vector2(174,32)),14)
-		Art.label(hud,p,"Y   •   Choose a blessing",Color("ffdd84"),13)
+		Art.label(hud,p,"Y   •   Pick augment",Color("ffdd84"),13)

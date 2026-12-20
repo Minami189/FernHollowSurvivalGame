@@ -54,6 +54,8 @@ func snapshot() -> Dictionary:
 func restore(record: Dictionary) -> void:
 	var data := record.duplicate(true)
 	exploration.restore(data.get("map_cover",PackedByteArray()),data.hero.position)
+	$"../Combat".trials.restore(data.get("trials",{}),data.field.bosses)
+	$"../Combat".trials.apply_stats($"../Combat",true)
 	session.state.restore(data.life)
 	session.speed = 1.0
 	for key in HERO:
@@ -79,7 +81,7 @@ func restore(record: Dictionary) -> void:
 	effects.queue_redraw()
 	field.restore(data.field)
 	$"../Combat".restore(data.combat)
-	$"../Combat".trials.restore(data.get("trials",{}),data.field.bosses)
+
 	$"../Garden".equip()
 	dead = false
 	get_tree().paused = false

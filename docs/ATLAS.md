@@ -4,9 +4,9 @@ The following rules replace older encounter and equipment notes.
 
 ## Boss rewards and arena trials
 
-Each biome boss starts a blessing draft. Press Y, then click a card or press 1, 2 or 3. Esc leaves the choice pending. Blessings stack for that journey and follow the dawn checkpoint. A new journey starts fresh.
+Every destroyed den offers three distinct augments of one rarity. The roll is 80% common, 15% uncommon and 5% rare. Bosses offer legendary cards. Press L to review active augments and their stack counts. Press Y, then click a card or press 1, 2 or 3. Esc leaves the choice pending. Augments stack for that journey and follow the dawn checkpoint. A new journey starts fresh.
 
-After defeating all three bosses, follow the gold ring on the map back to a cleared arena. Approach the center to start its trial. Move between projectile lanes and defeat the wardens to earn another blessing. Each circuit visits all three arenas in shuffled order. Later trials add more enemies and fire more often.
+After defeating all three bosses, follow the gold ring on the map back to a cleared arena. Approach the center to start its trial. Move between projectile lanes and defeat the wardens to earn a rare draft (legendary every third trial). Each circuit visits all three arenas in shuffled order. Later trials add more enemies and fire more often.
 
 ## Field controls
 
@@ -34,9 +34,9 @@ The normal sword recovers in 1.25 seconds and the pike recovers in 1.1 seconds. 
 ## New wildlife and hostiles
 
 - Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
-- The Quillback fires five traveling quills. Combine one set of spines and two Pulp for a Pip Archer.
+- The Quillback fires five traveling quills in one direction at 90 ms intervals, then rests five seconds. Combine one set of spines and two Pulp for a Pip Archer.
 - Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. One Leech Sac and two Nectar make a Rose Sprite at the lab.
-- Frost Maws launch seven slowing ice shards for 25 damage. One Frost Eye and two Chime make a Thunder Finch.
+- Frost Maws cast a slowing ice field for 25 damage. One Frost Eye and two Chime make a Thunder Finch.
 - Burning Axolotls flank in threes around fire pits and explode on death. One Fire Gill and two Ray make a Sun Wisp. Its mark heals 18 without damaging enemies.
 - Building a bridge adds that region’s special species to the rotation for night waves. Pit packs keep their own casualties until dawn.
 

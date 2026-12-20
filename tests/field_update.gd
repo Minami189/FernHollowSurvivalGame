@@ -103,6 +103,7 @@ func run() -> void:
 		ranged.advance(lock*0.5,c)
 		check(ranged.target==mark,species+" does not home")
 		if species=="quiller":
+			check(c.barrage.fans.size()==3 and c.barrage.fans[0].rays.size()==1,"single quill every 90 ms")
 			var origin: Vector2 = ranged.position
 			ranged.position += Vector2.RIGHT*12
 			var save: Dictionary = j.snapshot()
@@ -111,6 +112,8 @@ func run() -> void:
 			ranged = c.get_node("Ranged")
 			check(ranged.launch_point==origin and ranged.target==mark and ranged.attack_facing==-1,"launch and target survive knockback and reload")
 		ranged.advance(lock*0.5+0.001,c)
+		if species=="quiller":
+			check(c.barrage.fans.size()==5 and ranged.rest==5.0,"five shots then five second cooldown")
 		check(s.health==100 and ranged.rest>0,species+" sidestep avoids impact")
 		p.position = mark
 		ranged.rest = 0

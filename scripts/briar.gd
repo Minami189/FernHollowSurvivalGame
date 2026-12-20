@@ -212,11 +212,18 @@ func advance(delta: float, arena: Node2D) -> void:
 				target = position+(player_pos-position).limit_length(stats.reach)
 			if species=="quiller":
 				launch_point = position
-		var release_quills := species=="quiller" and not barrier and not aim_locked()
+		var before := windup
 		windup = maxf(0,windup-attack_delta)
-		if release_quills and aim_locked():
-			arena.barrage.launch(species,launch_point,target,stats.damage)
-			if position.distance_to(arena.player.position)<520:
+		if windup<0.000001:
+			windup = 0
+		if species=="quiller" and not barrier:
+			var fired := false
+			for i in 5:
+				var threshold := (4-i)*0.09+0.000001
+				if before>threshold and windup<=threshold:
+					arena.barrage.launch(species,launch_point,target,stats.damage)
+					fired = true
+			if fired and position.distance_to(arena.player.position)<520:
 				arena.attacked.emit("quill")
 		if windup <= 0:
 			rest = Guardian.ICE_RECOVERY if species=="queen" else stats.recovery
@@ -351,7 +358,11 @@ func resolve_attack(arena: Node2D) -> void:
 	if species=="quiller":
 		return
 	if species=="frost_maw":
-		arena.barrage.launch(species,position,target,stats.damage)
+		arena.garden.hit_allies(target,stats.impact_radius,stats.damage,self)
+		if hero.distance_to(target)<=stats.impact_radius and arena.clear_path(position,hero):
+			arena.hurt_player(stats.damage,position,species)
+			if arena.player.shield_time<=0:
+				arena.player.slow_time = 3.0
 		return
 	if stats.reach>100:
 		arena.barrage.launch("quiller",position,target,stats.damage)

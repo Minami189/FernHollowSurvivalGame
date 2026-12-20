@@ -9,6 +9,8 @@ const Atlas = preload("res://scripts/atlas.gd")
 static var TYPES := ["light_plant","pumpkin","melon","post"]+Atlas.EXTRA+Atlas.KITS.keys()
 var allies: Array[Node2D] = []
 @export var ally_limit := 2
+@onready var base_limit: int = ally_limit
+var hp_bonus := 0
 var serial := 0
 @export var support_radius := 148.0
 @export var healing_rate := 2.0
@@ -95,7 +97,7 @@ func recall(unit: Node2D) -> bool:
 		return false
 	var stack := Pack.make(Atlas.hybrid(unit.kind) if mobile else unit.kind)
 	stack.ally_hp = unit.hp
-	stack.ally_max = unit.maximum if mobile else Plant.HP[unit.kind]
+	stack.ally_max = unit.maximum
 	stack.ally_rest = maxf(0,unit.cooldown)
 	if not field.bag.insert(stack):
 		return false
@@ -111,7 +113,7 @@ func recall(unit: Node2D) -> bool:
 
 func restore_ally(unit: Node2D,stack: Dictionary) -> void:
 	if stack.has("ally_hp"):
-		unit.hp = minf(unit.hp,stack.ally_hp)
+		unit.hp = minf(unit.hp,stack.ally_hp+maxf(0,unit.maximum-stack.ally_max))
 		unit.cooldown = stack.ally_rest
 
 func summon(id: String,stack := {}) -> bool:
@@ -175,6 +177,9 @@ func valid(p: Vector2) -> bool:
 func spawn(kind: String, p: Vector2, wild: bool) -> Plant:
 	var plant := Plant.new()
 	plant.setup(kind,wild)
+	if breakable(plant):
+		plant.maximum += hp_bonus
+		plant.hp = plant.maximum
 	plant.position = p
 	plant.phase = fposmod(p.x*0.037+p.y*0.073,TAU)
 	add_child(plant)
@@ -272,7 +277,7 @@ func boss_engaged(foe: Node2D) -> bool:
 func hurt_foe(foe: Node2D,power: float,source := Vector2.INF) -> float:
 	if foe is Plant:
 		var before: float = foe.hp
-		damage(foe,power)
+		damage(foe,arena.trials.damage(power,false))
 		return before-maxf(0,foe.hp)
 	var before: float = foe.life.current
 	arena.strike(foe,power,false,source)
@@ -292,7 +297,7 @@ func protect_player() -> bool:
 	return false
 
 func heal_ally(target: Node2D,amount: float) -> void:
-	var maximum: float = Plant.HP[target.kind] if target is Plant else target.maximum
+	var maximum: float = target.maximum
 	if amount>0 and target.hp>0 and target.hp<maximum:
 		target.hp = minf(maximum,target.hp+amount)
 		healed.emit(target)
@@ -316,7 +321,7 @@ func damage_factor(point: Vector2) -> float:
 func tend_party(delta: float) -> void:
 	var life = session.state
 	if life.health>0 and supported(player.position,"Healer"):
-		if life.health<life.tuning.health_max:
+		if life.health<life.life.maximum:
 			$"../Effects".petals(player.position,"reed")
 		life.heal(delta*healing_rate)
 	for rose in allies:
@@ -325,7 +330,7 @@ func tend_party(delta: float) -> void:
 		rose.pulse -= delta
 		if rose.pulse<=0.000001:
 			rose.pulse += 2.0
-			if player.position.distance_to(rose.position)<=support_radius and life.health<life.tuning.health_max:
+			if player.position.distance_to(rose.position)<=support_radius and life.health<life.life.maximum:
 				$"../Effects".petals(player.position,"balm")
 			heal_circle(rose.position,support_radius,5)
 	for pet in allies:
@@ -387,7 +392,7 @@ func _physics_process(delta: float) -> void:
 			heal_ally(plant,delta)
 			if plant.cooldown<=0:
 				if plant.traits.has("heal") and plant.position.distance_to(player.position)<=125 and session.state.health>0:
-					if session.state.health<session.state.tuning.health_max:
+					if session.state.health<session.state.life.maximum:
 						$"../Effects".petals(player.position,plant.kind)
 					session.state.heal(plant.traits.heal*(1.05 if plant.boosted else 1.0))
 					plant.cooldown = 2.5
@@ -576,7 +581,7 @@ func defend(plant: Plant, delta: float) -> void:
 		return
 	var power := 10.5 if plant.boosted else 10.0
 	if nearest is Plant:
-		damage(nearest,power)
+		damage(nearest,arena.trials.damage(power,false))
 	else:
 		arena.strike(nearest,power,false,plant.position)
 
@@ -635,7 +640,7 @@ func manage(plant: Plant, key: int) -> void:
 			moving = plant
 			select(TYPES.find(plant.kind))
 		KEY_H:
-			if plant.hp<Plant.HP[plant.kind] and field.bag.spend(cost,1):
+			if plant.hp<plant.maximum and field.bag.spend(cost,1):
 				heal_ally(plant,40)
 			else:
 				field.tell("Full or need "+cost)

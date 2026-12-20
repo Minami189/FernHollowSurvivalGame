@@ -64,7 +64,7 @@ func run() -> void:
 	check(player.position.distance_to(origin)<0.1,"second dash ready immediately")
 	player.advance(dt,Vector2.ZERO,Vector2.UP,true)
 	check(player.dash_left<=0.00001,"third dash blocked until three bars refill")
-	for i in 23:
+	for i in 55:
 		player.advance(dt,Vector2.ZERO,Vector2.UP,false)
 		await physics_frame
 	player.advance(dt, Vector2.RIGHT, Vector2.UP, true)

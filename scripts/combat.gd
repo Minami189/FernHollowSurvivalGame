@@ -52,7 +52,7 @@ func _spawn(id: String, point: Vector2, species := "briar") -> CharacterBody2D:
 	creature.stats.impact_radius = info[7]
 	if species in ["quiller","frost_maw"]:
 		creature.stats.windup = 1.4 if species=="frost_maw" else 0.88
-		creature.stats.recovery = 2.4 if species=="frost_maw" else 1.45
+		creature.stats.recovery = 2.4 if species=="frost_maw" else 5.0
 		creature.stats.detection = 295
 	if species in Atlas.BOSSES:
 		creature.stats.damage *= preload("res://scripts/guardian.gd").DAMAGE_SCALE
@@ -118,7 +118,7 @@ func restore(data: Dictionary) -> void:
 		actor.retreat = record.retreat
 		actor.stats.reach = record.reach
 		actor.stats.windup = record.warning
-		actor.stats.recovery = record.recovery
+		actor.stats.recovery = 5.0 if actor.species=="quiller" else record.recovery
 		actor.hit_stop = record.get("hit_stop",0.0)
 		actor.push = record.get("push",Vector2.ZERO)
 		actor.charge = record.get("charge",Vector2.ZERO)
@@ -226,7 +226,7 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF) -> void:
 	if enemy not in enemies or (enemy.boss and enemy.boss.hidden()):
 		return
-	amount *= 1.0+0.15*trials.levels.get("Thorns",0) if player_hit else 1.0+0.2*trials.levels.get("Overgrowth",0)
+	amount = trials.damage(amount,player_hit)
 	if not enemy.life.hit(Vitality.Team.PLAYER,amount):
 		return
 	if enemy.boss:
@@ -315,7 +315,7 @@ func attack() -> void:
 		blade = item.id
 		for plant in garden.plants.duplicate():
 			if plant.wild and in_melee(plant.position,12.0,false) and garden.visible_target(player,plant):
-				garden.damage(plant,item.damage)
+				garden.damage(plant,trials.damage(item.damage) if plant.wild else item.damage)
 		var targets: Array[CharacterBody2D] = []
 		for creature in enemies:
 			if creature.life.current<=0 or (creature.boss and creature.boss.hidden()):
@@ -328,7 +328,7 @@ func attack() -> void:
 			strike(creature,item.damage*(0.6 if cleave else 1.0))
 		for i in wild.dens.size():
 			if wild.dens[i].species!="leech" and in_melee(wild.dens[i].pos,30.0) and clear_path(player.position,wild.dens[i].pos):
-				wild.Den.damage(wild,i,item.damage)
+				wild.Den.damage(wild,i,trials.damage(item.damage))
 	recovery = item.interval if item.ammo_capacity>0 or item.id in Pack.SWORDS or item.id=="pike" else 0.75
 	attack_time = minf(0.24,recovery)
 	attacked.emit("spore" if item.ammo_capacity>0 else "swing")
@@ -385,7 +385,7 @@ func _physics_process(delta: float) -> void:
 			var den: Dictionary = wild.dens[j]
 			var closest := Geometry2D.get_closest_point_to_segment(den.pos,shot.point,hit.get("position",end))
 			if den.hp>0 and den.species!="axolotl" and closest.distance_to(den.pos)<29:
-				wild.Den.damage(wild,j,shot.item.damage)
+				wild.Den.damage(wild,j,trials.damage(shot.item.damage))
 				struck = true
 				break
 		if struck:
@@ -394,7 +394,7 @@ func _physics_process(delta: float) -> void:
 		if not hit.is_empty() and hit.collider is CharacterBody2D and hit.collider in enemies:
 			strike(hit.collider,shot.item.damage)
 		if not hit.is_empty() and hit.collider is Plant and hit.collider.wild:
-			garden.damage(hit.collider,shot.item.damage)
+			garden.damage(hit.collider,trials.damage(shot.item.damage) if hit.collider.wild else shot.item.damage)
 		shot.left -= step
 		shot.point = end
 		if not hit.is_empty() or shot.left <= 0:

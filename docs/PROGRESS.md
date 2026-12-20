@@ -351,3 +351,7 @@ Added the [half-health phase](ATLAS.md#half-health-phase), enlarged Rimefang's a
 Each guardian tracks ability cooldowns in gameplay seconds across both phases and combat snapshots. Swamp Puppy's double chance is now 10%. Rimefang's slash reach and attack speed were reduced by 20% from the previous balance pass, with pursuit unchanged. Cinder Maw's Devour deals 110 damage within 102 units. Rift reaches 89.1 units. See [Atlas](ATLAS.md) for all cooldowns. The 283 guardian checks passed.
 
 - [ ] Check the difficulty of dodging Devour after a Rift slow with dash on cooldown.
+
+## Augment update
+
+Added tiered den, boss and trial drafts and the L augment viewer. Restored Frost Maw’s ice field and changed Quillback to a five-shot burst. Existing Quickstep stacks still apply.

@@ -106,13 +106,13 @@ func status_dials() -> void:
 	var tuning := state.tuning
 	var heart := Vector2(46,46)
 	var food := Vector2(112,46)
-	Art.gauge(self,heart,30,"heart",state.health/tuning.health_max,RED)
+	Art.gauge(self,heart,30,"heart",state.health/state.life.maximum,RED)
 	Art.gauge(self,food,30,"food",state.hunger/tuning.hunger_max,Color("efb64c"))
 	Art.label(self,heart+Vector2(0,10),str(ceili(state.health)),Art.CREAM,14)
 	Art.label(self,food+Vector2(0,10),str(ceili(state.hunger)),Art.CREAM,14)
 	var mouse := get_local_mouse_position()
 	if mouse.distance_to(heart)<=30:
-		Art.label(self,Vector2(71,92),"Health  %d / %d" % [ceili(state.health),tuning.health_max])
+		Art.label(self,Vector2(71,92),"Health  %d / %d" % [ceili(state.health),state.life.maximum])
 	elif mouse.distance_to(food)<=30:
 		Art.label(self,Vector2(103,92),"Hunger  %d / %d" % [ceili(state.hunger),tuning.hunger_max])
 	daylight_dial(Vector2(size.x-67,67))

@@ -2,7 +2,7 @@ extends RefCounted
 
 # Count, spacing in radians, speed, travel distance, rim, core.
 const PATTERNS := {
-	"quiller":[5,0.24,240.0,520.0,"a43729","ffe48c"],
+	"quiller":[1,0.24,290.0,520.0,"a43729","ffe48c"],
 	"frost_maw":[7,0.30,190.0,465.0,"295d9d","a4ffff"],
 	"melon":[3,0.31,210.0,440.0,"edbe61","362036"],
 	"balm":[5,0.43,150.0,330.0,"92233e","ff93a6"]

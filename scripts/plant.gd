@@ -10,6 +10,7 @@ static func _static_init() -> void:
 
 var kind: String
 var wild := false
+var maximum: float
 var hp: float
 var fuel := 0.0
 var cooldown := 0.0
@@ -31,6 +32,7 @@ func setup(id: String, hostile: bool) -> void:
 	traits = Atlas.TRAITS.get(id,{})
 	wild = hostile
 	hp = HP[id]
+	maximum = hp
 	var collider := CollisionShape2D.new()
 	var box := RectangleShape2D.new()
 	box.size = Vector2(36,36) if id=="pumpkin" else Vector2(28,28)
@@ -219,9 +221,9 @@ func _draw() -> void:
 			draw_rect(Rect2(-5,-32,8,8),Color("fffbc7" if powered else "d39c58"))
 	if wild:
 		draw_colored_polygon(PackedVector2Array([Vector2(-5,-51),Vector2(5,-51),Vector2(0,-45)]),Color("e55242"))
-	if hp < HP[kind]:
+	if hp < maximum:
 		draw_rect(Rect2(-16,10,32,4),ink)
-		draw_rect(Rect2(-16,10,32*hp/HP[kind],3),Color("ff8869" if wild else "adec94"))
+		draw_rect(Rect2(-16,10,32*hp/maximum,3),Color("ff8869" if wild else "adec94"))
 	if warning>0:
 		charge_particles()
 	if not wild and kind in ["balm","melon"] and (warning>0 or beam>0):

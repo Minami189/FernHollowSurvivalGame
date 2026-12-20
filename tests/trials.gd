@@ -124,10 +124,30 @@ func run() -> void:
 	await capture("BubbleRows")
 	j.restore(base)
 	var t = c.trials
+	t.rng.seed = 983
+	var counts := [0,0,0,0]
+	for i in 10000:
+		t.den_reward()
+		var batch: Array = t.offers.pop_back()
+		counts[t.tier(batch[0])] += 1
+	check(abs(counts[0]-8000)<200 and abs(counts[1]-1500)<150 and abs(counts[2]-500)<100 and counts[3]==0,"den rarity distribution")
+	t.levels = {"Wind":1,"Endurance":1,"Vitality":1,"Pack":1,"Colony":1,"Roots":1,"Forest":1,"Stride":1,"Edge":1,"Spikes":1}
+	t.apply_stats(c)
+	check(c.survival.health==105 and g.hp_bonus==40 and g.ally_limit==g.base_limit+3 and p.speed_bonus==2,"card bonuses")
+	check(p.dash_bars==10 and p.dash_rate==0.5 and t.power(true)==1 and t.power(false)==2,"stamina and attack cards")
+	j.restore(j.snapshot())
+	check(c.survival.health==105 and g.ally_limit==g.base_limit+3,"card reload")
+	key(KEY_L)
+	check(paused and ui.page==5,"inspect augments")
+	await capture("Augments")
+	key(KEY_L)
+	j.restore(base)
+	check(p.dash_rate==0.4 and g.hp_bonus==0 and c.survival.life.maximum==100,"reset cards")
 	t.rng.seed = 214
 	for id in Atlas.BOSSES:
 		var foe = c.get_node(id)
 		p.position = foe.home+Vector2.DOWN*100
+		foe.rest = 1.0 # Keep the worm above ground for the scripted lethal hit.
 		foe.boss.launch("bubble",foe.position)
 		c.strike(foe,1)
 		foe.advance(0.02,c)

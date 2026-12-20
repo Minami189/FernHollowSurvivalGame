@@ -58,7 +58,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		show_page(3)
 		get_viewport().set_input_as_handled()
 
+var offset_cards := 0
+
 func _input(event: InputEvent) -> void:
+	if page==5:
+		if event is InputEventKey and event.pressed:
+			if event.keycode in [KEY_ESCAPE,KEY_L]:
+				show_page(0)
+			offset_cards += int(event.keycode==KEY_DOWN)-int(event.keycode==KEY_UP)
+		elif event is InputEventMouseButton and event.pressed:
+			offset_cards += int(event.button_index==MOUSE_BUTTON_WHEEL_DOWN)-int(event.button_index==MOUSE_BUTTON_WHEEL_UP)
+		offset_cards = clampi(offset_cards,0,maxi(0,arena.trials.levels.size()-8))
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
 	if page==4:
 		if event is InputEventMouseMotion:
 			queue_redraw()
@@ -74,6 +87,7 @@ func _input(event: InputEvent) -> void:
 					selection = i
 		if selection>=0:
 			arena.trials.choose(selection)
+			arena.trials.apply_stats(arena)
 			show_page(0)
 			arena.attacked.emit("discover")
 		get_viewport().set_input_as_handled()
@@ -93,7 +107,9 @@ func _input(event: InputEvent) -> void:
 		var key: int = event.keycode
 		if field.opened and page==0 and key==KEY_V:
 			return
-		if key==KEY_Y and page==0 and not field.opened and not arena.trials.offers.is_empty():
+		if key==KEY_L and page==0 and not field.opened:
+			show_page(5)
+		elif key==KEY_Y and page==0 and not field.opened and not arena.trials.offers.is_empty():
 			show_page(4)
 		elif key==KEY_V:
 			show_page(0 if page==1 else 1)
@@ -325,7 +341,7 @@ func draw_guide() -> void:
 			text_at(307,201,"Mix "+Pack.CATALOG[item].title+" directly with plant matter")
 		var notes := {
 			"leech":"Latches on • 5 HP per second • Sac makes tonic",
-			"frost_maw":"Ice shards • 25 damage and slow • Eye makes a sabre",
+			"frost_maw":"Ice field • 25 damage and slow • Eye makes a sabre",
 			"axolotl":"Hunts in threes • explodes • Fire gill fuels flare guns",
 			"quiller":"Ranged quills • Spines make a pike"}
 		if notes.has(id):
@@ -372,8 +388,8 @@ func blessing_box(i: int) -> Rect2:
 func draw_blessings() -> void:
 	var trials = arena.trials
 	var mid := size*0.5
-	Art.label(self,mid-Vector2(0,152),"Choose a blessing",GOLD,26)
-	Art.label(self,mid-Vector2(0,119),"Choose one for this journey. Repeated blessings stack.",Art.CREAM,14)
+	Art.label(self,mid-Vector2(0,152),"Choose an augment",GOLD,26)
+	Art.label(self,mid-Vector2(0,119),"Choose one for this journey. Repeated cards stack. Press L to review.",Art.CREAM,14)
 	for i in 3:
 		var key: String = trials.offers[0][i]
 		var info: Array = trials.GIFTS[key]
@@ -385,14 +401,14 @@ func draw_blessings() -> void:
 		draw_set_transform(Vector2.ZERO)
 		Art.label(self,center-Vector2(0,8),"%d   %s"%[i+1,key],GOLD,17)
 		Art.paragraph(self,center+Vector2(0,22),info[1],186,14)
-		Art.label(self,center+Vector2(0,76),"Level %d"%[trials.levels.get(key,0)+1],MINT,13)
+		Art.label(self,center+Vector2(0,76),"%s   •   Lv %d"%[trials.TIERS[trials.tier(key)],trials.levels.get(key,0)+1],Color(trials.COLORS[trials.tier(key)]),13)
 	Art.label(self,mid+Vector2(0,136),"Click a card or press 1–3    •    Esc to choose later",Art.CREAM,14)
 
 func draw_ally() -> void:
 	var planted := inspected is StaticBody2D
 	var id: String = inspected.kind
 	var item := id if planted else Atlas.hybrid(id)
-	var maximum: float = garden.Plant.HP[id] if planted else inspected.maximum
+	var maximum: float = inspected.maximum
 	var heading: String = "Planted ally" if planted else "Mobile ally   •   "+Atlas.ROLES[id]
 	var center := (size*0.5).round()
 	draw_set_transform(center)
@@ -414,6 +430,23 @@ func _draw() -> void:
 	if page==0:
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("231813ce"))
+	if page==5:
+		var t = arena.trials
+		var keys: Array = t.levels.keys()
+		draw_set_transform(size*0.5)
+		Art.panel(self,Rect2(-350,-210,700,420))
+		Art.label(self,Vector2(0,-174),"Current augments",GOLD,24)
+		if keys.is_empty():
+			Art.label(self,Vector2.ZERO,"Destroy a den or defeat a boss to earn your first card.",Art.CREAM,16)
+		for i in mini(8,keys.size()-offset_cards):
+			var key: String = keys[i+offset_cards]
+			var y := -128+i*37
+			var rank: int = t.tier(key)
+			Art.label(self,Vector2(-264,y),t.TIERS[rank],Color(t.COLORS[rank]),14)
+			Art.label(self,Vector2(-130,y),"%s ×%d"%[key,t.count(key)],GOLD,15)
+			Art.label(self,Vector2(136,y),t.GIFTS[key][1],Art.CREAM,14)
+		Art.label(self,Vector2(0,177),"Effects per card   •   Scroll or ↑ ↓   •   L to close",MINT,14)
+		return
 	if page==4:
 		draw_blessings()
 		return

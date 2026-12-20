@@ -351,7 +351,7 @@ func eat(finish := false) -> void:
 	var amount: float = Pack.CATALOG[slot.id].nutrition
 	var healing: int = Pack.HEAL.get(slot.id,0)
 	var state = session.state
-	if (amount<=0 or state.hunger>=state.tuning.hunger_max) and (healing<=0 or state.health>=state.tuning.health_max):
+	if (amount<=0 or state.hunger>=state.tuning.hunger_max) and (healing<=0 or state.health>=state.life.maximum):
 		tell("No effect right now")
 		return
 	if not finish:

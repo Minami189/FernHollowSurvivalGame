@@ -143,6 +143,7 @@ func run() -> void:
 	j.restore(mid)
 	check(w.dens[0].lost==den.lost and residents(c,0).size()==4,"reload losses")
 	w.Den.damage(w,0,200)
+	check(c.trials.offers.size()==1,"one den draft")
 	check(w.dens[0].hp==0,"den destroyed")
 	p.position = start
 	life.day = 4
@@ -189,8 +190,6 @@ func run() -> void:
 	var frost = w.spawn("frost_maw",start+Vector2.LEFT*80,"wild")
 	frost.advance(0.01,c)
 	frost.advance(1.5,c)
-	check(life.health==90 and c.barrage.fans.size()==1,"ice shards need time to travel")
-	c.barrage.tick(c,0.46)
 	check(life.health==65 and p.slow_time==3,"ice field")
 	check(w.pack_at(start,"pit"),"create trio")
 	var pack: Array = c.enemies.filter(func(a): return a.species=="axolotl")

@@ -101,7 +101,7 @@ func valid(data: Variant) -> bool:
 	model.erase("hart_cooldown")
 	if typeof(party.get("hart_cooldown",0.0)) not in [TYPE_FLOAT,TYPE_INT]:
 		return false
-	if not like(party,model) or party.pets.size()>capacity or party.order<0 or party.order>2:
+	if not like(party,model) or party.pets.size()>capacity+preload("res://scripts/trials.gd").slots(data.get("trials",{}).get("levels",{})) or party.order<0 or party.order>2:
 		return false
 	var ids := {}
 	for row in party.pets:

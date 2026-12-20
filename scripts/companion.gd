@@ -34,6 +34,7 @@ func _ready() -> void:
 		pulse = 2.0
 	if role=="Armored":
 		maximum = Atlas.TRAITS.light_plant.hp*3 if kind=="pumpkin" else 80
+	maximum += garden.hp_bonus
 	hp = maximum
 	collision_layer = 0
 	collision_mask = 1

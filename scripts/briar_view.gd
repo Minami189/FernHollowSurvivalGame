@@ -82,8 +82,19 @@ func _draw() -> void:
 				draw_line(Vector2.ZERO,tip,Color.WHITE,2)
 			else:
 				draw_line(-direction*25,Vector2.ZERO,hue,5)
-		elif c.species in ["quiller","frost_maw"]:
-			if c.windup>0 and (c.species!="quiller" or not c.aim_locked()):
+		elif c.species=="frost_maw":
+			var radius: float = c.stats.impact_radius/unit_scale
+			draw_circle(p,radius,Color("47aff844"))
+			draw_arc(p,radius,0,TAU,44,Color("ffe28c" if c.aim_locked() else "b9f9ff"),2)
+			for i in 12:
+				var ray := Vector2.RIGHT.rotated(i*TAU/12)
+				var rim := p+ray*radius*(1.0-progress)
+				draw_line(rim,rim+ray*radius*0.26,Color("e6ffff"),3)
+				if c.swing>0:
+					var foot := p+ray*radius*0.8
+					draw_colored_polygon(PackedVector2Array([foot+Vector2(-6,0),foot+Vector2(6,0),foot-Vector2(0,38*(1-release))]),Color("98e9ff"))
+		elif c.species=="quiller":
+			if c.windup>0:
 				preload("res://scripts/barrage.gd").warn(self,c.species,p.angle(),c.stats.reach/unit_scale,c.aim_locked())
 		else:
 			var radius: float = c.stats.reach/unit_scale
