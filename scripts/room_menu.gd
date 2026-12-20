@@ -83,6 +83,7 @@ func select(action: String) -> void:
 		"find": lookup()
 		"public": copy_value(public_ip)
 		"code": copy_value(net.code)
+		"invite": copy_value(net.invite)
 		"show": reveal = not reveal
 		"save":
 			failed = not net.save_world()
@@ -134,7 +135,16 @@ func _draw() -> void:
 	Art.panel(self,Rect2(mid-Vector2(268,209+offset),Vector2(536,418+offset*2)),22)
 	var title := "World %d   •   %d / 4 players"%[net.room_slot,net.roster.size()] if hosting else "Multiplayer"
 	Art.label(self,mid+Vector2(0,-175-offset),title,Art.CREAM,22)
-	if hosting:
+	if hosting and net.relay:
+		if net.invite!="":
+			Art.label(self,mid+Vector2(0,-130),"Online   •   Private invite",Art.SAGE,17)
+			Art.label(self,mid+Vector2(0,-95),net.invite.left(45)+("…" if net.invite.length()>45 else ""))
+			button("invite","Copy invite",-138,-67,276)
+			Art.label(self,mid+Vector2(0,2),"Friends paste it in Join a world. It expires when you leave.",Art.BRASS,14)
+		else:
+			Art.label(self,mid+Vector2(0,-71),net.status)
+		button("save","Save world",-239,37,478)
+	elif hosting:
 		Art.label(self,mid+Vector2(-98,-129),"LAN    "+("No address" if local.is_empty() else local[selected]))
 		if local.size()>1:
 			button("next","Next",47,-146,64)

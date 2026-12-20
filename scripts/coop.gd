@@ -11,7 +11,30 @@ const COLORS := ["ffca73","83efc7","85cbff","ff96aa"]
 @onready var c := $"../Combat"
 @onready var playing_host := OS.get_cmdline_user_args().has("--host")
 @onready var host := playing_host or OS.get_cmdline_user_args().has("--dedicated")
-var peer := ENetMultiplayerPeer.new()
+const InvitePeer = preload("res://scripts/invite_peer.gd")
+var relay: InvitePeer
+var invite := ""
+var peer = ENetMultiplayerPeer.new()
+var relay_lost := false
+
+func open_relay(endpoint: String,key: String) -> Error:
+	get_tree().paused = true
+	status = "Connecting to relay • First start may take a minute"
+	relay.hosted.connect(func(value: String) -> void:
+		invite = value
+		get_tree().paused = false
+		if dedicated:
+			get_tree().paused = roster.is_empty()
+			print("Invite ",invite)
+		else:
+			f.tell("Online • Press Esc to copy your invite"))
+	relay.failed.connect(func(reason: String) -> void:
+		invite = ""
+		relay_lost = true
+		status = reason
+		get_tree().paused = true)
+	return relay.start(host,endpoint,key)
+
 var roster := {}
 var bodies := {}
 @onready var journal := $"../Journal"
@@ -129,13 +152,25 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	var err: int
+	if args.has("--relay"):
+		relay = InvitePeer.new()
+		peer = relay
 	if host:
 		multiplayer.peer_connected.connect(func(id: int) -> void: pending[id] = Time.get_ticks_msec())
 		multiplayer.peer_disconnected.connect(left)
-		err = peer.create_server(PORT,8)
+		if relay:
+			var cfg := InvitePeer.settings()
+			var service: String = cfg.get_value("online","service","")
+			var key: String = cfg.get_value("online","key","")
+			if OS.has_feature("editor") and args.has("--local-relay"):
+				service = "localhost"
+				key = OS.get_environment("HOST_KEY")
+			err = open_relay(service,key)
+		else:
+			err = peer.create_server(PORT,8)
 		if err!=OK:
 			get_tree().paused = true
-			status = "Cannot host • Check whether UDP 28741 is in use"
+			status = "Check relay settings" if relay else "Cannot host • Check whether UDP 28741 is in use"
 			set_physics_process(false)
 			return
 		if playing_host:
@@ -152,17 +187,22 @@ func _ready() -> void:
 					journal.restore(record)
 					get_tree().paused = dedicated
 		ready_to_play = true
+		if relay:
+			get_tree().paused = true
 	else:
 		multiplayer.connected_to_server.connect(func() -> void: enter.rpc_id(1,code))
-		multiplayer.connection_failed.connect(func() -> void: status = "Connection failed • Check server address and UDP port")
+		multiplayer.connection_failed.connect(func() -> void:
+			if not relay:
+				status = "Connection failed • Check server address and UDP port")
 		multiplayer.server_disconnected.connect(func() -> void:
 			for id in roster.keys():
 				left(id)
 			ready_to_play = false
 			get_tree().paused = true
-			status = "Disconnected • Check room code and server capacity")
+			if not relay:
+				status = "Disconnected • Check room code and server capacity")
 		var i := args.find("--join")+1
-		err = peer.create_client(args[i] if i<args.size() else "127.0.0.1",PORT)
+		err = open_relay(args[i],code) if relay else peer.create_client(args[i] if i<args.size() else "127.0.0.1",PORT)
 	if err!=OK:
 		status = "Network error "+error_string(err)
 		push_error(status)
@@ -170,7 +210,8 @@ func _ready() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	if host:
-		print("Expedition ready on UDP ",PORT)
+		if not relay:
+			print("Expedition ready on UDP ",PORT)
 		if playing_host:
 			add_survivor(1)
 
@@ -180,7 +221,7 @@ func enter(pin: String) -> void:
 	if not host or not pending.has(id):
 		return
 	pending.erase(id)
-	if pin!=code or roster.size()>=4:
+	if pin!=(relay.token if relay else code) or roster.size()>=4:
 		peer.disconnect_peer(id)
 		return
 	add_survivor(id)
@@ -378,7 +419,7 @@ func _physics_process(delta: float) -> void:
 			if Time.get_ticks_msec()-pending[id]>8000:
 				pending.erase(id)
 				peer.disconnect_peer(id)
-	if not ready_to_play:
+	if not ready_to_play or relay_lost or (relay and host and invite.is_empty()):
 		return
 	frame += 1
 	if c.survival.health<=0:
@@ -507,7 +548,7 @@ func _draw() -> void:
 
 func display() -> void:
 	var center := hud.size/2
-	if not ready_to_play:
+	if not ready_to_play or relay_lost or (relay and host and invite.is_empty()):
 		Art.panel(hud,Rect2(center-Vector2(235,29),Vector2(470,58)))
 		Art.label(hud,center,status)
 	elif c.survival.health<=0:

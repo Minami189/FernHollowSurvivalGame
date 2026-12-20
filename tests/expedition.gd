@@ -16,6 +16,11 @@ func run() -> void:
 	var world := preload("res://scenes/main.tscn").instantiate()
 	root.add_child(world)
 	var net = world.get_node("Coop")
+	if net.host and net.relay:
+		var value: String = await net.relay.hosted
+		var file := FileAccess.open("user://test_invite.txt",FileAccess.WRITE)
+		file.store_string(value)
+		file.close()
 	for i in 850:
 		await physics_frame
 		if net.ready_to_play and net.roster.size()==2:

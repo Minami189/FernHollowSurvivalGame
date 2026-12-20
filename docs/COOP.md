@@ -5,7 +5,32 @@ CAMPAIGN CO-OP PLAYTEST • 2–4 players
 Co-op uses the campaign forest, HUD and controls. Use the same build on
 every computer. Personal solo save slots are separate from the shared world.
 
-Host & Play
+Online invites • Host setup once per PC
+Use the Render deployment for a private playtest. The host runs the world.
+The relay passes traffic between players and keeps no world saves. Guests
+only need this build and an invite. No VPN or router setup is required.
+
+1. Open https://render.com/deploy?repo=https://github.com/Minami189/FernHollowSurvivalGame
+   Sign into Render and give its GitHub app access to the private game
+   repository. Review render.yaml and deploy one free web service.
+2. In Render, copy the service URL and get HOST_KEY from Environment.
+   Keep the key private. Enter it only in the host's game on a trusted PC.
+   It is stored locally in user://online_host.cfg as plain text.
+3. In Fern Hollow open F5, F9, Online hosting. Paste the service URL and
+   HOST_KEY and save. Only the built-in *.onrender.com URL is supported.
+   Uncheck the hosting option and save to remove the key and use direct IP.
+4. Open a world slot. A sleeping service can take a minute to wake up.
+   Once connected, press Esc and select Copy invite.
+5. Friends open F5, F9, Join a friend's world and paste the full FH-
+   invite in the first field. Select Join. No room password is needed.
+
+Anyone with the invite can join until the host leaves or the relay restarts.
+Use only trusted friends and trusted relay operators. The connection uses
+TLS to the service. The operator can see game traffic. A disconnected host
+can save and reopen the world to create a fresh invite. Guests rejoin fresh.
+The free service has usage limits. Monitor bandwidth in the Render dashboard.
+
+Direct IP • Host & Play
 Open the journey menu with F5 and select Multiplayer worlds (F9).
 Choose one of three separate world slots. For a new world, keep the
 suggested room code or set your own, then select Host & Play. Selecting
@@ -34,9 +59,9 @@ with a private room code of 6–64 letters or digits.
 For either hosting method, allow incoming UDP 28741 to the server and forward that port to the machine
 if it is behind a router. Keep the server running. Use a trusted private group.
 The code travels without encryption and is visible in the command line.
-Do not use an account password. There is no matchmaking or relay.
+Do not use an account password. This direct mode bypasses the relay.
 
-Join
+Join by IP
 Open the journey menu with F5, then press F9. Enter the server hostname or
 IPv4 address and room code under Join a friend’s world (J), then select Join.
 Use Esc to leave for multiplayer worlds or quit the game.
@@ -78,3 +103,12 @@ launch two graphical processes using disposable profiles, one with --host
 and one with --join 127.0.0.1, with the same --code value. It counts rendered
 frames with a moving remote avatar, walking animation and a moving enemy.
 This measures local rendering and separate processes on one machine.
+
+
+## Relay deployment and tests
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/Minami189/FernHollowSurvivalGame) using the [private repository setup](https://render.com/docs/deploy-to-render) and [free service limits](https://render.com/docs/free). Keep one instance. Room membership is in memory. The HTTP health check is /health and the WebSocket path is /fern/v1.
+
+Use Node 24 in tools/relay. Run npm ci --ignore-scripts and node --test test.cjs to check authorization, room capacity, routing, disconnects and expired invites. For editor integration testing only, run node server.cjs with LOCAL_TEST=1, PORT=18947 and a disposable random HOST_KEY. Give the host the same environment key. Use isolated profiles and the usual tests/expedition.gd commands, adding --relay --local-relay to both. The host test writes user://test_invite.txt. Pass its 16 hex digits as the guest's --code with --join localhost. Loopback transport is restricted to the editor. Production builds require WSS.
+
+Before wider testing, connect through the deployed URL on two separate networks. Verify movement, revival, saves and a new invite on reconnect. Record latency during a night wave.

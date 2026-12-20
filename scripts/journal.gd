@@ -240,6 +240,9 @@ func choose(action: String) -> void:
 			field.tell("Resumed   •   Slot %d"%slot)
 	panel.queue_redraw()
 
+const InvitePeer = preload("res://scripts/invite_peer.gd")
+var online_service := ""
+var internet_toggle: CheckBox
 var join_box: ConfirmationDialog
 var rooms := preload("res://scripts/save_slots.gd").new()
 var room_page := false
@@ -251,6 +254,7 @@ var pin: LineEdit
 
 func open_rooms() -> void:
 	room_page = true
+	online_service = InvitePeer.settings().get_value("online","service","")
 	confirm = ""
 	message = ""
 	room_labels.clear()
@@ -266,9 +270,9 @@ func open_rooms() -> void:
 	panel.queue_redraw()
 
 func paint_rooms() -> void:
-	var origin := (panel.size/2-Vector2(235,199)).floor()
+	var origin := (panel.size/2-Vector2(235,225)).floor()
 	panel.draw_rect(Rect2(Vector2.ZERO,panel.size),Color("1d1412db"))
-	Art.panel(panel,Rect2(origin,Vector2(470,398)),22)
+	Art.panel(panel,Rect2(origin,Vector2(470,450)),22)
 	label_at(Rect2(origin,Vector2(470,58)),"Multiplayer worlds",Art.CREAM,23)
 	for i in 3:
 		var saved := room_labels[i]!="New world"
@@ -282,8 +286,9 @@ func paint_rooms() -> void:
 		button("erase",Rect2(origin+Vector2(243,268),Vector2(202,42)),"Erase permanently")
 	else:
 		button("join",Rect2(origin+Vector2(25,261),Vector2(420,44)),"J    Join a friend's world")
-		button("back",Rect2(origin+Vector2(25,319),Vector2(202,42)),"Esc    Back")
-		button("quit",Rect2(origin+Vector2(243,319),Vector2(202,42)),"Q    Quit game")
+		button("relay",Rect2(origin+Vector2(25,314),Vector2(420,39)),"Online hosting   •   "+("Set up relay" if online_service=="" else "Enabled   /   Settings"))
+		button("back",Rect2(origin+Vector2(25,368),Vector2(202,42)),"Esc    Back")
+		button("quit",Rect2(origin+Vector2(243,368),Vector2(202,42)),"Q    Quit game")
 
 func room_action(action: String) -> void:
 	if confirm.begins_with("clear"):
@@ -306,6 +311,8 @@ func room_action(action: String) -> void:
 	elif action=="quit":
 		if startup or save_now():
 			get_tree().quit()
+	elif action=="relay":
+		join_room(-1)
 	elif action=="join":
 		join_room(0)
 	elif action in ["1","2","3"]:
@@ -313,14 +320,19 @@ func room_action(action: String) -> void:
 		if room_codes.get(index,"")!="":
 			launch_room(index,room_codes[index],"")
 		elif room_labels[index-1]=="New world" or room_codes.has(index):
-			join_room(index)
+			if online_service!="":
+				launch_room(index,Crypto.new().generate_random_bytes(8).hex_encode(),"")
+			else:
+				join_room(index)
 
-func launch_room(index: int,room: String,server: String) -> void:
+func launch_room(index: int,room: String,server: String,via_invite := false) -> void:
 	if not startup and not save_now():
 		return
 	var args := PackedStringArray(["--","--join",server,"--code",room])
 	if index>0:
 		args = PackedStringArray(["--","--host","--room-slot",str(index),"--code",room])
+	if via_invite or (index>0 and online_service!=""):
+		args.append("--relay")
 	if OS.has_feature("editor"):
 		args = PackedStringArray(["--path",ProjectSettings.globalize_path("res://")])+args
 	OS.set_restart_on_exit(true,args)
@@ -334,9 +346,14 @@ func join_room(index: int) -> void:
 		add_child(join_box)
 		var form := VBoxContainer.new()
 		join_box.add_child(form)
+		internet_toggle = CheckBox.new()
+		internet_toggle.text = "Host saved worlds through Render"
+		form.add_child(internet_toggle)
 		address = LineEdit.new()
 		pin = LineEdit.new()
-		address.placeholder_text = "Server address or IP"
+		address.text_changed.connect(func(value: String) -> void:
+			if creating==0:
+				pin.visible = not value.strip_edges().to_upper().begins_with("FH-"))
 		address.max_length = 200
 		form.add_child(address)
 		pin.placeholder_text = "Room code (6+ letters or digits)"
@@ -345,6 +362,28 @@ func join_room(index: int) -> void:
 		join_box.confirmed.connect(func() -> void:
 			var server := address.text.strip_edges()
 			var room := pin.text.strip_edges()
+			if creating==-1:
+				var cfg := ConfigFile.new()
+				if internet_toggle.button_pressed:
+					var service := InvitePeer.slug(server)
+					if service.is_empty() or room.length()<16 or " " in room:
+						message = "Check the Render URL and HOST_KEY."
+						return
+					cfg.set_value("online","service",service)
+					cfg.set_value("online","key",room)
+				if cfg.save(InvitePeer.SETTINGS)!=OK:
+					message = "Cannot save relay settings"
+					return
+				open_rooms()
+				message = "Hosting mode saved"
+				return
+			if creating==0 and server.to_upper().begins_with("FH-"):
+				var invite := InvitePeer.parse_invite(server)
+				if invite.is_empty():
+					message = "Paste the complete invite from your host."
+					return
+				launch_room(0,invite[0],invite[1],true)
+				return
 			var valid := RegEx.new()
 			valid.compile("^[a-zA-Z0-9]{6,64}$")
 			var name_rule := RegEx.new()
@@ -353,12 +392,20 @@ func join_room(index: int) -> void:
 				message = "Check server address and room code."
 				return
 			launch_room(creating,room,server))
-	join_box.title = "Host world %d • Set room code"%index if index else "Join a world"
-	join_box.ok_button_text = "Host & Play" if index else "Join"
-	address.visible = index==0
-	pin.secret = index==0
-	pin.text = Crypto.new().generate_random_bytes(4).hex_encode() if index else ""
-	join_box.popup_centered(Vector2i(390,150))
+	var setup := index==-1
+	join_box.title = "Online hosting" if setup else ("Host world %d • Set room code"%index if index>0 else "Join a world")
+	join_box.ok_button_text = "Save settings" if setup else ("Host & Play" if index>0 else "Join")
+	internet_toggle.visible = setup
+	internet_toggle.button_pressed = true
+	address.visible = index<=0
+	address.placeholder_text = "https://your-service.onrender.com" if setup else "Paste an FH- invite or enter a direct IP"
+	address.text = online_service+".onrender.com" if setup and online_service!="" else ""
+	pin.visible = true
+	pin.secret = index<=0
+	pin.placeholder_text = "Private HOST_KEY from Render" if setup else "Room code for direct IP only"
+	pin.max_length = 192 if setup else 64
+	pin.text = InvitePeer.settings().get_value("online","key","") if setup else (Crypto.new().generate_random_bytes(4).hex_encode() if index>0 else "")
+	join_box.popup_centered(Vector2i(420,165))
 
 func _input(event: InputEvent) -> void:
 	if join_box and join_box.visible:

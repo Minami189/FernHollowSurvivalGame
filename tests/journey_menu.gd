@@ -58,6 +58,17 @@ func run() -> void:
 	press(KEY_J)
 	await process_frame
 	check(j.join_box!=null and j.join_box.visible,"join dialog opens")
+	var ticket := "FH-0123456789ABCDEF@forest-test"
+	j.address.text = ticket
+	j.address.text_changed.emit(ticket)
+	check(not j.pin.visible and j.InvitePeer.parse_invite(ticket)==PackedStringArray(["0123456789ABCDEF","forest-test"]),"one field for an online invite")
+	check(j.InvitePeer.parse_invite(ticket+".invalid").is_empty(),"reject non-relay domains")
+	check(j.InvitePeer.slug("https://forest-test.onrender.com/")=="forest-test","Render address")
+	j.join_box.hide()
+	await process_frame
+	j.choose("relay")
+	await process_frame
+	check(j.join_box.visible and j.internet_toggle.visible and j.pin.secret,"host setup hides the key")
 	j.join_box.hide()
 	await process_frame
 	press(KEY_ESCAPE)
