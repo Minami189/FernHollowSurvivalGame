@@ -1,3 +1,5 @@
+[Stages 10 and 11 • Progression, controls and playtests](STAGE_10_11.md). Stage 13 is next.
+
 # Blessings, arena trials and traveling projectiles
 
 Version 8 converts legacy enemy ingredients in the pack, chest, loose drops and discovery list. Plants still require processing. Run tests/trials.gd for pickup and redeployment, repairs, hostile targeting, bullet travel, victory rewards, saved choices and a full trial circuit. Inspect the seven dash bars after two quick taps, listen for the rising fanfare and check the alternate lanes in Gurgle. Press Y after each guardian and follow the gold ring after the third.

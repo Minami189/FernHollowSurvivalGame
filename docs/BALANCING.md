@@ -1,3 +1,5 @@
+[Stages 10 and 11 • Progression, controls and playtests](STAGE_10_11.md). Stage 13 is next.
+
 # Current field tuning
 
 Each 600-second cycle starts with daylight. Day 1 has seven minutes of daylight and three minutes of night. Each new day shifts 12 seconds from daylight to night through day 11, when both last five minutes. Nights 1–5 have two waves. From night 6 there are three. The final early wave can flank the player.

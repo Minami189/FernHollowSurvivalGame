@@ -27,7 +27,7 @@ func weapon_hit(foe: CharacterBody2D,amount: float,weapon: Dictionary) -> void:
 		return
 	var before: float = foe.life.current
 	var point := foe.position
-	strike(foe,amount)
+	strike(foe,amount+trials.progress.bonus(0,weapon))
 	implants.hit(self,weapon,point,before-foe.life.current,foe)
 
 func shot_weapon(uid: int) -> Dictionary:
@@ -247,11 +247,12 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 			strike(nearest,amount*implants.scale(w,"Potency"))
 			return
 	var armored: bool = field.armor>0
-	if not survival.damage(amount*pow(0.88,trials.levels.get("Bark",0))*garden.damage_factor(player.position)*(0.65 if armored else 1.0),"Overcome by "+attacker):
+	if not survival.damage(amount*pow(0.88,trials.levels.get("Bark",0))*garden.damage_factor(player.position)*(0.65-trials.progress.bonus(1)*0.01 if armored else 1.0),"Overcome by "+attacker):
 		return
 	if armored:
-		field.armor = maxf(0,field.armor-amount)
+		field.armor = maxf(0,field.armor-amount*(1.0-trials.progress.bonus(2)*0.01))
 		if field.armor<=0:
+			trials.progress.armor_in({})
 			field.tell("Pumpkin armor broke")
 	player.stun_time = maxf(player.stun_time,0.2)
 	field.cancel_use()
@@ -354,7 +355,7 @@ func attack() -> void:
 		for plant in garden.plants.duplicate():
 			if plant.wild and in_melee(plant.position,12.0,false) and garden.visible_target(player,plant):
 				var prev: float = plant.hp
-				garden.damage(plant,trials.damage(item.damage))
+				garden.damage(plant,trials.damage(item.damage+trials.progress.bonus(0,slot)))
 				implants.hit(self,slot,plant.position,prev-maxf(plant.hp,0),plant)
 		var targets: Array[CharacterBody2D] = []
 		for creature in enemies:
@@ -368,7 +369,7 @@ func attack() -> void:
 			weapon_hit(creature,item.damage*(0.6 if cleave else 1.0),slot)
 		for i in wild.dens.size():
 			if wild.dens[i].species!="leech" and in_melee(wild.dens[i].pos,30.0) and clear_path(player.position,wild.dens[i].pos):
-				wild.Den.damage(wild,i,trials.damage(item.damage))
+				wild.Den.damage(wild,i,trials.damage(item.damage+trials.progress.bonus(0,slot)))
 	recovery = item.interval if item.ammo_capacity>0 or item.id in Pack.SWORDS or item.id=="pike" else 0.75
 	recovery /= trials.attack_rate()
 	attack_time = minf(0.24,recovery)
@@ -429,7 +430,7 @@ func _physics_process(delta: float) -> void:
 			var den: Dictionary = wild.dens[j]
 			var closest := Geometry2D.get_closest_point_to_segment(den.pos,shot.point,hit.get("position",end))
 			if den.hp>0 and den.species!="axolotl" and closest.distance_to(den.pos)<29:
-				wild.Den.damage(wild,j,trials.damage(shot.item.damage))
+				wild.Den.damage(wild,j,trials.damage(shot.item.damage+trials.progress.bonus(0,shot_weapon(shot.get("weapon",0)))))
 				struck = true
 				break
 		if struck:
@@ -439,7 +440,7 @@ func _physics_process(delta: float) -> void:
 			weapon_hit(hit.collider,shot.item.damage,shot_weapon(shot.get("weapon",0)))
 		if not hit.is_empty() and hit.collider is Plant and hit.collider.wild:
 			var prev: float = hit.collider.hp
-			garden.damage(hit.collider,trials.damage(shot.item.damage))
+			garden.damage(hit.collider,trials.damage(shot.item.damage+trials.progress.bonus(0,shot_weapon(shot.get("weapon",0)))))
 			implants.hit(self,shot_weapon(shot.get("weapon",0)),hit.collider.position,prev-maxf(0,hit.collider.hp),hit.collider)
 		shot.left -= step
 		shot.point = end

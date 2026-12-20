@@ -152,6 +152,8 @@ func clear_of_plants(p: Vector2, gap: float) -> bool:
 	return true
 
 func valid(p: Vector2) -> bool:
+	if arena.trials.progress.near(p)>=0:
+		return false
 	if $"../Waters".reserved(p) or get_parent().highlands.reserved(p):
 		return false
 	if p.snapped(Vector2.ONE*GRID)!=p or not Atlas.BOUNDS.grow(-35).has_point(p):
@@ -178,7 +180,7 @@ func spawn(kind: String, p: Vector2, wild: bool) -> Plant:
 	var plant := Plant.new()
 	plant.setup(kind,wild)
 	if breakable(plant):
-		plant.maximum += hp_bonus
+		plant.maximum += hp_bonus+arena.trials.progress.bonus(5)
 		plant.hp = plant.maximum
 	plant.position = p
 	plant.phase = fposmod(p.x*0.037+p.y*0.073,TAU)

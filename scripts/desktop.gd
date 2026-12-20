@@ -23,4 +23,5 @@ func _physics_process(delta: float) -> void:
 	elif $"../../Combat".attack_time>0:
 		movement *= 0.7
 	var target := player.get_canvas_transform().affine_inverse() * cursor
+	player.armor_speed = $"../../Combat".trials.progress.bonus(3) if field.armor>0 else 0
 	player.advance(delta, movement, target - player.global_position, field.use_left<=0 and not wait_for_release and not typing and Input.is_action_just_pressed("dash"))

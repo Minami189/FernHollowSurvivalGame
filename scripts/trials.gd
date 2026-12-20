@@ -37,6 +37,7 @@ const GIFTS := {
 }
 const SITES := ["Swamp Puppy","Rimefang","Cinder Maw"]
 var rng := RandomNumberGenerator.new()
+var progress := preload("res://scripts/progression.gd").new()
 var levels := {}
 var offers: Array = []
 var drops: Array = []
@@ -118,13 +119,32 @@ var victory := ""
 var intensity := 0.0
 
 func snapshot() -> Dictionary:
-	return {"drops":drops.duplicate(true),"reviewed":reviewed,"rng":rng.state,"levels":levels.duplicate(),"offers":offers.duplicate(true),"route":route.duplicate(),"cleared":cleared,"active":active,"intensity":intensity}
+	return {"progress":progress.state.duplicate(),"sites":progress.sites.duplicate(),"drops":drops.duplicate(true),"reviewed":reviewed,"rng":rng.state,"levels":levels.duplicate(),"offers":offers.duplicate(true),"route":route.duplicate(),"cleared":cleared,"active":active,"intensity":intensity}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary or not data.has_all(["rng","levels","offers","route","cleared","active","intensity"]):
 		return false
 	if not data.rng is int or not data.levels is Dictionary or not data.offers is Array or not data.route is Array or not data.cleared is int or data.cleared<0 or not data.active is bool or not data.intensity is float:
 		return false
+	if not data.get("progress",{}) is Dictionary or not data.get("sites",[]) is Array:
+		return false
+	if data.has("sites") and data.sites.size() not in [0,4]:
+		return false
+	for p in data.get("sites",[]):
+		if not p is Vector2 or not Atlas.BOUNDS.has_point(p):
+			return false
+	for k in data.get("progress",{}):
+		var value = data.progress[k]
+		if not value is int:
+			return false
+		if k is String and k=="mutation":
+			if value not in [-1,2,3]:
+				return false
+		elif k is String and k=="charm":
+			if value not in [-1,7,8,9,10]:
+				return false
+		elif not k is int or k not in [1,4,5,6,7,8,9,10,20,21,22,23] or value<0 or value>(3 if k<7 else 1):
+			return false
 	for key in data.levels:
 		if key not in GIFTS or not data.levels[key] is int or data.levels[key]<1:
 			return false
@@ -147,6 +167,8 @@ static func valid(data: Variant) -> bool:
 	return not data.active or not data.route.is_empty()
 
 func restore(data: Dictionary,trophies: Array) -> void:
+	progress.state = data.get("progress",{}).duplicate()
+	progress.sites = data.get("sites",progress.sites).duplicate()
 	drops = data.get("drops",[]).duplicate(true)
 	reviewed = data.get("reviewed",false)
 	rng.state = data.get("rng",rng.state)
@@ -180,11 +202,11 @@ func ally_hp() -> int:
 	return 5*count("Roots")+20*count("Grove")+35*count("Forest")
 
 func attack_rate() -> float:
-	return 1.0+0.1*count("Tempo")+0.2*count("Frenzy")
+	return 1.0+progress.bonus(9)*0.01+0.1*count("Tempo")+0.2*count("Frenzy")
 
 func power(player_hit: bool) -> int:
 	if player_hit:
-		return count("Edge")+2*count("Fangs")+4*count("Titan")
+		return progress.bonus(10)+count("Edge")+2*count("Fangs")+4*count("Titan")
 	return 2*count("Spikes")+5*count("Briars")+8*count("Wildfire")
 
 func damage(base: float,player_hit := true) -> float:
@@ -199,9 +221,10 @@ func apply_stats(arena: Node,loading := false) -> void:
 	life.maximum = cap
 	if not loading and life.current>0:
 		life.current += gain
-	hero.speed_bonus = 2*count("Stride")+4*count("Wildfire")
+	arena.survival.fuel_factor = 1.0+progress.bonus(6)*0.01
+	hero.speed_bonus = progress.bonus(7)+2*count("Stride")+4*count("Wildfire")
 	hero.dash_bars = 7+3*count("Endurance")
-	hero.dash_rate = 0.4*pow(1.25,count("Wind"))*(1.0+0.2*count("Quickstep"))
+	hero.dash_rate = (1.0+progress.bonus(8)*0.01)*0.4*pow(1.25,count("Wind"))*(1.0+0.2*count("Quickstep"))
 	var garden = arena.garden
 	garden.ally_limit = garden.base_limit+slots(levels)
 	var bonus: int = ally_hp()-garden.hp_bonus

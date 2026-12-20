@@ -15,6 +15,7 @@ var health: float:
 	get: return life.current
 	set(value): life.current = clampf(value,0,life.maximum)
 var hunger: float
+var fuel_factor := 1.0
 var fuel: float
 const Pack = preload("res://scripts/pack.gd")
 var bag := Pack.new()
@@ -68,14 +69,14 @@ func advance(seconds: float, moving: bool, distance: float) -> void:
 	while seconds > 0.0 and health > 0:
 		var step := minf(seconds, maxf(0,duration()-elapsed))
 		if fuel > 0:
-			step = minf(step, fuel)
+			step = minf(step, fuel*fuel_factor)
 		if safe(distance):
 			exposure = 0.0
 		else:
 			step = minf(step, tuning.warning_seconds - exposure)
 			exposure += step
 		_feed(step, moving)
-		fuel = maxf(0, fuel - step)
+		fuel = maxf(0, fuel - step/fuel_factor)
 		elapsed += step
 		seconds -= step
 		if exposure >= tuning.warning_seconds - 0.000001:

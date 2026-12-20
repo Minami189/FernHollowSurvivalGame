@@ -337,16 +337,20 @@ func eat(finish := false) -> void:
 	if slot.is_empty():
 		if armor>0:
 			var worn := Pack.make("pumpkin_armor")
+			$"../Combat".trials.progress.armor_out(worn)
 			worn.durability = ceili(armor)
 			bag.slots[selected] = worn
 			armor = 0.0
 		return
 	if slot.id=="pumpkin_armor":
+		var previous := Pack.make("pumpkin_armor")
+		$"../Combat".trials.progress.armor_out(previous)
+		$"../Combat".trials.progress.armor_in(slot)
 		var old := armor
 		armor = slot.durability
 		bag.take(selected,1)
 		if old>0:
-			bag.slots[selected] = Pack.make("pumpkin_armor")
+			bag.slots[selected] = previous
 			bag.slots[selected].durability = ceili(old)
 		tell("Armor equipped")
 		return
@@ -466,6 +470,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key >= KEY_1 and key <= KEY_8:
 		selected = key-KEY_1
 	elif key == KEY_F:
+		if not opened and $"../Combat".trials.progress.search($"../Combat"):
+			return
 		if not opened and $"../Combat".trials.pickup(player.position):
 			processed.emit("discover")
 			tell("Augment collected   •   Press Y")

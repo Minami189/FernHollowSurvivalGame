@@ -100,6 +100,7 @@ func _ready() -> void:
 				"pos":point,"hits":0,"wait":0.0,"radius":shape.radius,"fixed":mark=="T"}
 	$Foraging.scatter_resources()
 	expand(solids)
+	$Combat.trials.progress.setup($Garden)
 	$Journal.begin()
 
 func expand(solids: StaticBody2D) -> void:

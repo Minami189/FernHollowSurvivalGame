@@ -358,6 +358,10 @@ func den_at(point: Vector2,radius := 35.0) -> int:
 
 func reseed(plant: Node2D) -> void:
 	var days := 3 if plant.kind in ["balm","loom","reed","bell","hazel","flare"] else 1
+	for center in Atlas.GROVES:
+		if plant.position.distance_to(center)<=210:
+			days = 1
+			break
 	regrowth.append({"kind":plant.kind,"pos":plant.position,"day":session.state.day+days})
 
 func regrow() -> void:
@@ -428,6 +432,7 @@ func restore(data: Dictionary) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	arena.trials.progress.camps(self)
 	for i in Atlas.VAULTS.size():
 		treasure(i)
 	for den in dens:
