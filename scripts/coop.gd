@@ -33,6 +33,64 @@ var companions := {}
 var missiles := preload("res://scripts/barrage.gd").new()
 var dedicated := false
 
+var room_slot := 1
+var menu := preload("res://scripts/room_menu.gd").new()
+
+func save_world() -> bool:
+	if not playing_host or not ready_to_play:
+		return false
+	var resume: Dictionary = journal.snapshot()
+	if resume.life.day>checkpoint.life.day and not resume.life.night:
+		checkpoint = resume.duplicate(true)
+		checkpoint.life.health = maxf(1,checkpoint.life.health)
+	if resume.life.health<=0:
+		# A local host needs a living character when starting alone again.
+		resume.life.health = 1.0
+		resume.life.cause = ""
+	resume.room_code = code
+	return journal.rooms.commit(room_slot,checkpoint,resume)
+
+func leave(to_menu: bool) -> void:
+	if playing_host and ready_to_play and not menu.discard and not save_world():
+		if not menu.opened:
+			menu.toggle()
+		menu.notice = "Save failed • Retry or exit without saving"
+		menu.failed = true
+		return
+	if to_menu:
+		var args := PackedStringArray(["--","--rooms"])
+		if OS.has_feature("editor"):
+			args = PackedStringArray(["--path",ProjectSettings.globalize_path("res://")])+args
+		OS.set_restart_on_exit(true,args)
+	get_tree().quit()
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and playing_host:
+		leave(false)
+
+func start_host() -> bool:
+	var data: Dictionary = journal.rooms.load_slot(room_slot)
+	if not journal.rooms.error.is_empty():
+		status = "Cannot load this world • "+journal.rooms.error
+		return false
+	if not data.is_empty():
+		checkpoint = data.dawn
+		journal.restore(data.resume)
+	elif room_slot==1 and not OS.get_cmdline_user_args().has("--room-slot") and FileAccess.file_exists(SAVE):
+		# Preserve the old shared dawn file for standalone dedicated servers.
+		var legacy := FileAccess.open(SAVE,FileAccess.READ)
+		if legacy:
+			var record = legacy.get_var(false)
+			if journal.check.valid(record):
+				checkpoint = record
+				journal.restore(record)
+	ready_to_play = true
+	if (data.is_empty() or data.resume.get("room_code")!=code) and not save_world():
+		status = "Cannot create world • "+journal.rooms.error
+		ready_to_play = false
+		return false
+	return true
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	dedicated = host and not playing_host
@@ -50,12 +108,19 @@ func _ready() -> void:
 		get_tree().paused = true
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	layer.layer = 12
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 12
 	hud.draw.connect(display)
+	menu.net = self
+	layer.add_child(menu)
+	if playing_host:
+		get_tree().auto_accept_quit = false
 	var args := OS.get_cmdline_user_args()
+	if args.has("--room-slot") and args.find("--room-slot")+1<args.size():
+		room_slot = clampi(args[args.find("--room-slot")+1].to_int(),1,3)
 	if args.has("--code") and args.find("--code")+1<args.size():
 		code = args[args.find("--code")+1]
 	if code.length()<6:
@@ -68,10 +133,16 @@ func _ready() -> void:
 		multiplayer.peer_disconnected.connect(left)
 		err = peer.create_server(PORT,8)
 		if err!=OK:
+			get_tree().paused = true
 			status = "Cannot host • Check whether UDP 28741 is in use"
 			set_physics_process(false)
 			return
-		if FileAccess.file_exists(SAVE):
+		if playing_host:
+			if not start_host():
+				peer.close()
+				get_tree().paused = true
+				return
+		elif FileAccess.file_exists(SAVE):
 			var file := FileAccess.open(SAVE,FileAccess.READ)
 			if file:
 				var record = file.get_var(false)
@@ -189,7 +260,7 @@ func local_state() -> Dictionary:
 	var pets := []
 	for pet in garden.allies:
 		pets.append([pet.kind,pet.position])
-	return {"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots}
+	return {"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots}
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func update_player(epoch: int,data: Dictionary) -> void:
@@ -263,6 +334,8 @@ func team(delta: float) -> void:
 	if not alive and not roster.is_empty():
 		revision += 1
 		reset_local()
+		if playing_host and not save_world():
+			f.tell("World save failed")
 		previous_sites.clear()
 		previous_plants.clear()
 		previous_drops.clear()
@@ -288,6 +361,7 @@ func rewind(epoch: int,plants: Array,drops: Dictionary) -> void:
 
 func _physics_process(delta: float) -> void:
 	hud.queue_redraw()
+	menu.queue_redraw()
 	if host:
 		for id in pending.keys():
 			if Time.get_ticks_msec()-pending[id]>8000:
@@ -314,9 +388,13 @@ func _physics_process(delta: float) -> void:
 		if c.survival.day>checkpoint.life.day:
 			checkpoint = journal.snapshot()
 			checkpoint.life.health = maxf(1,checkpoint.life.health)
-			var file := FileAccess.open(SAVE,FileAccess.WRITE)
-			if file:
-				file.store_var(checkpoint)
+			if playing_host:
+				if not save_world():
+					f.tell("World save failed")
+			else:
+				var file := FileAccess.open(SAVE,FileAccess.WRITE)
+				if file:
+					file.store_var(checkpoint)
 			for id in roster:
 				if id!=1:
 					dawn.rpc_id(id,c.survival.day)
@@ -378,9 +456,13 @@ func _draw() -> void:
 		var tint := Color(COLORS[a.color])
 		var p: Vector2 = a.pos
 		if a.hp<=0:
-			draw_string(ThemeDB.fallback_font,p+Vector2(-55,-48),"F  Revive",HORIZONTAL_ALIGNMENT_CENTER,110,14,tint)
-			draw_rect(Rect2(p+Vector2(-20,-42),Vector2(40,4)),Art.INK)
-			draw_rect(Rect2(p+Vector2(-20,-42),Vector2(20*a.revive,4)),tint)
+			var nearby: bool = id!=multiplayer.get_unique_id() and hero.position.distance_to(p)<74
+			var width := 134 if nearby else 90
+			Art.panel(self,Rect2(p+Vector2(-width*0.5,10),Vector2(width,30)),9)
+			Art.label(self,p+Vector2(0,23),"Hold F • Revive" if nearby else "Downed",tint,14)
+			if a.revive>0:
+				draw_rect(Rect2(p+Vector2(-36,33),Vector2(72,3)),Art.INK)
+				draw_rect(Rect2(p+Vector2(-36,33),Vector2(36*a.revive,3)),tint)
 		elif id!=multiplayer.get_unique_id():
 			for point in a.get("shots",PackedVector2Array()):
 				draw_circle(point,6,Color("326a58"))

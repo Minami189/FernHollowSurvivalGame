@@ -31,11 +31,19 @@ func begin() -> void:
 	check.initial = dawn
 	check.capacity = $"../Garden".ally_limit
 	store.validate = check.valid
+	rooms.folder = "user://multiplayer" if store.folder=="user://journeys" else store.folder+"-multiplayer"
+	rooms.validate = check.valid
 	if not world.play_intro:
 		return
 	get_tree().auto_accept_quit = false
+	if OS.get_cmdline_user_args().has("--rooms"):
+		startup = true
+		$"../Awakening".process_mode = Node.PROCESS_MODE_DISABLED
+		open_menu()
+		open_rooms()
+		return
 	for index in range(1,4):
-		if not store.files(index).is_empty():
+		if not store.files(index).is_empty() or not rooms.files(index).is_empty():
 			startup = true
 			$"../Awakening".process_mode = Node.PROCESS_MODE_DISABLED
 			open_menu()
@@ -154,6 +162,12 @@ func close_menu() -> void:
 	message = ""
 
 func choose(action: String) -> void:
+	if room_page:
+		room_action(action)
+		return
+	if action=="rooms":
+		open_rooms()
+		return
 	if startup and confirm.begins_with("clear") and action not in ["erase","back"]:
 		return
 	if action=="menu" and not startup:
@@ -227,29 +241,105 @@ func choose(action: String) -> void:
 	panel.queue_redraw()
 
 var join_box: ConfirmationDialog
+var rooms := preload("res://scripts/save_slots.gd").new()
+var room_page := false
+var room_labels: Array[String] = []
+var room_codes := {}
+var creating := 0
+var address: LineEdit
+var pin: LineEdit
 
-func join_room() -> void:
+func open_rooms() -> void:
+	room_page = true
+	confirm = ""
+	message = ""
+	room_labels.clear()
+	room_codes.clear()
+	for index in range(1,4):
+		var data := rooms.load_slot(index)
+		var title := "New world" if rooms.error.is_empty() else rooms.error
+		if not data.is_empty():
+			var life: Dictionary = data.resume.life
+			title = "%s %d   •   %d:%02d   /   Host"%["Night" if life.night else "Day",life.day,int(life.elapsed/60),int(life.elapsed)%60]
+			room_codes[index] = data.resume.get("room_code","")
+		room_labels.append(title)
+	panel.queue_redraw()
+
+func paint_rooms() -> void:
+	var origin := (panel.size/2-Vector2(235,199)).floor()
+	panel.draw_rect(Rect2(Vector2.ZERO,panel.size),Color("1d1412db"))
+	Art.panel(panel,Rect2(origin,Vector2(470,398)),22)
+	label_at(Rect2(origin,Vector2(470,58)),"Multiplayer worlds",Art.CREAM,23)
+	for i in 3:
+		var saved := room_labels[i]!="New world"
+		var box := Rect2(origin+Vector2(25,62+i*51),Vector2(322 if saved else 420,43))
+		button(str(i+1),box,"World %d     •     %s"%[i+1,room_labels[i]])
+		if saved:
+			button("clear%d"%(i+1),Rect2(box.end-Vector2(-8,43),Vector2(90,43)),"Clear")
+	label_at(Rect2(origin+Vector2(0,216),Vector2(470,36)),message if message else "Select a saved world to host it immediately.",Art.BRASS,14)
+	if confirm.begins_with("clear"):
+		button("back",Rect2(origin+Vector2(25,268),Vector2(202,42)),"Esc    Cancel")
+		button("erase",Rect2(origin+Vector2(243,268),Vector2(202,42)),"Erase permanently")
+	else:
+		button("join",Rect2(origin+Vector2(25,261),Vector2(420,44)),"J    Join a friend's world")
+		button("back",Rect2(origin+Vector2(25,319),Vector2(202,42)),"Esc    Back")
+		button("quit",Rect2(origin+Vector2(243,319),Vector2(202,42)),"Q    Quit game")
+
+func room_action(action: String) -> void:
+	if confirm.begins_with("clear"):
+		if action=="erase":
+			var index := confirm.trim_prefix("clear").to_int()
+			var cleared := rooms.clear_slot(index)
+			var error := rooms.error
+			open_rooms()
+			message = "World %d cleared"%index if cleared else error
+		elif action=="back":
+			open_rooms()
+		return
+	if action.begins_with("clear"):
+		confirm = action
+		message = "Permanently erase world %s and both saves?"%action.trim_prefix("clear")
+	elif action=="back":
+		room_page = false
+		panel.queue_redraw()
+		message = ""
+	elif action=="quit":
+		if startup or save_now():
+			get_tree().quit()
+	elif action=="join":
+		join_room(0)
+	elif action in ["1","2","3"]:
+		var index := action.to_int()
+		if room_codes.get(index,"")!="":
+			launch_room(index,room_codes[index],"")
+		elif room_labels[index-1]=="New world" or room_codes.has(index):
+			join_room(index)
+
+func launch_room(index: int,room: String,server: String) -> void:
+	if not startup and not save_now():
+		return
+	var args := PackedStringArray(["--","--join",server,"--code",room])
+	if index>0:
+		args = PackedStringArray(["--","--host","--room-slot",str(index),"--code",room])
+	if OS.has_feature("editor"):
+		args = PackedStringArray(["--path",ProjectSettings.globalize_path("res://")])+args
+	OS.set_restart_on_exit(true,args)
+	get_tree().quit()
+
+func join_room(index: int) -> void:
+	creating = index
 	if not join_box:
 		join_box = ConfirmationDialog.new()
-		join_box.title = "Campaign co-op"
-		join_box.ok_button_text = "Save and join"
 		join_box.exclusive = true
 		add_child(join_box)
 		var form := VBoxContainer.new()
 		join_box.add_child(form)
-		var address := LineEdit.new()
+		address = LineEdit.new()
+		pin = LineEdit.new()
 		address.placeholder_text = "Server address or IP"
 		address.max_length = 200
-		var hosting := CheckBox.new()
-		hosting.text = "Host & Play on this PC"
-		form.add_child(hosting)
 		form.add_child(address)
-		hosting.toggled.connect(func(enabled: bool) -> void:
-			address.visible = not enabled
-			join_box.ok_button_text = "Save and host" if enabled else "Save and join")
-		var pin := LineEdit.new()
 		pin.placeholder_text = "Room code (6+ letters or digits)"
-		pin.secret = true
 		pin.max_length = 64
 		form.add_child(pin)
 		join_box.confirmed.connect(func() -> void:
@@ -259,26 +349,26 @@ func join_room() -> void:
 			valid.compile("^[a-zA-Z0-9]{6,64}$")
 			var name_rule := RegEx.new()
 			name_rule.compile("^[a-zA-Z0-9][a-zA-Z0-9.-]*$")
-			if not valid.search(room) or (not hosting.button_pressed and not name_rule.search(server)):
+			if not valid.search(room) or (creating==0 and not name_rule.search(server)):
 				message = "Check server address and room code."
-				panel.queue_redraw()
 				return
-			if startup or save_now():
-				var args := PackedStringArray(["--","--join",server,"--code",room])
-				if hosting.button_pressed:
-					args = PackedStringArray(["--","--host","--code",room])
-				if OS.has_feature("editor"):
-					args = PackedStringArray(["--path",ProjectSettings.globalize_path("res://")])+args
-				OS.set_restart_on_exit(true,args)
-				get_tree().quit())
-	join_box.popup_centered(Vector2i(390,174))
+			launch_room(creating,room,server))
+	join_box.title = "Host world %d • Set room code"%index if index else "Join a world"
+	join_box.ok_button_text = "Host & Play" if index else "Join"
+	address.visible = index==0
+	pin.secret = index==0
+	pin.text = Crypto.new().generate_random_bytes(4).hex_encode() if index else ""
+	join_box.popup_centered(Vector2i(390,150))
 
 func _input(event: InputEvent) -> void:
 	if join_box and join_box.visible:
 		return
 	if panel.visible and event is InputEventKey and event.pressed and event.keycode==KEY_F9:
 		get_viewport().set_input_as_handled()
-		join_room()
+		if room_page:
+			room_action("back")
+		elif confirm=="":
+			open_rooms()
 		return
 	if not panel.visible:
 		if event is InputEventKey and event.pressed and event.keycode==KEY_F5 and session.state.health<=0 and not startup:
@@ -296,7 +386,7 @@ func _input(event: InputEvent) -> void:
 				choose(action)
 				return
 	elif event is InputEventKey and event.pressed and not event.echo:
-		var action: String = {KEY_1:"1",KEY_2:"2",KEY_3:"3",KEY_M:"menu",KEY_S:"save",KEY_R:"restart",KEY_Q:"quit",KEY_ESCAPE:"back",KEY_F5:"back"}.get(event.keycode,"")
+		var action: String = {KEY_1:"1",KEY_2:"2",KEY_3:"3",KEY_J:"join",KEY_M:"menu",KEY_S:"save",KEY_R:"restart",KEY_Q:"quit",KEY_ESCAPE:"back",KEY_F5:"back"}.get(event.keycode,"")
 		if buttons.has(action):
 			choose(action)
 
@@ -307,7 +397,7 @@ func button(action: String,box: Rect2,value: String) -> void:
 	buttons[action] = box
 	var active := box.has_point(panel.get_local_mouse_position()) or confirm==action
 	Art.panel(panel,box,10,Color("755039") if active else Art.INK)
-	label_at(box,value,Art.SAGE if action==str(slot) else Art.CREAM,15)
+	label_at(box,value,Art.SAGE if not room_page and action==str(slot) else Art.CREAM,15)
 
 func _process(_delta: float) -> void:
 	if panel.visible:
@@ -315,11 +405,15 @@ func _process(_delta: float) -> void:
 
 func paint() -> void:
 	buttons.clear()
+	if room_page:
+		paint_rooms()
+		return
 	var height := 354 if startup else 400
 	var origin := (panel.size/2-Vector2(235,height*0.5)).floor()
 	panel.draw_rect(Rect2(Vector2.ZERO,panel.size),Color("1d1412db"))
 	Art.panel(panel,Rect2(origin,Vector2(470,height)),22)
-	label_at(Rect2(origin+Vector2(0,-32),Vector2(470,30)),"F9   •   Host or join co-op",Art.CREAM,16)
+	if confirm=="":
+		button("rooms",Rect2(origin+Vector2(105,-44),Vector2(260,38)),"F9    Multiplayer worlds")
 	label_at(Rect2(origin,Vector2(470,64)),"Choose a journey" if startup else "Journey   •   Slot %d"%slot,Art.CREAM,23)
 	for i in 3:
 		var empty := labels[i]=="Empty"

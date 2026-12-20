@@ -23,13 +23,29 @@ Switch items during the eating animation to cancel it.
 If you find a bug, please note the biome, day, and what you were doing.
 
 
-DEDICATED CO-OP PLAYTEST • 2–4 players
+CAMPAIGN CO-OP PLAYTEST • 2–4 players
 
 Co-op uses the campaign forest, HUD and controls. Use the same build on
 every computer. Personal solo save slots are separate from the shared world.
 
 Host & Play
-Press F5 then F9, check Host & Play, enter a room code and select Save and host. Friends join with your address and code. Closing the host game ends the session. Both hosting modes share the campaign co-op dawn save and UDP port.
+Open the journey menu with F5 and select Multiplayer worlds (F9).
+Choose one of three separate world slots. For a new world, keep the
+suggested room code or set your own, then select Host & Play. Selecting
+an existing world starts hosting immediately with its saved room code.
+
+Press Esc or click Room. Use Copy LAN IP for friends on the same network.
+Use Next to cycle through network adapters. For friends elsewhere, select
+Find public IP and then Copy public IP. The lookup contacts api.ipify.org
+only on request and sends no room code. Copy the code separately and share
+both privately. Looking up the address does not open a port on your router.
+
+Use Save world at any time. Save & return to worlds and Save & quit both
+save your progress and disconnect guests. Closing the host window also
+saves. The room stays live while the menu is open. Hosted saves include
+the host's inventory, the world, the room code and a separate checkpoint
+for team wipes. They are stored under user://multiplayer. Clear removes
+a world and its backup after confirmation. Solo slots remain independent.
 
 Dedicated server
 On an internet-reachable Windows PC, extract the game. In PowerShell in the
@@ -38,14 +54,15 @@ with a private room code of 6–64 letters or digits.
 
 & ".\Fern Hollow.exe" --headless -- --dedicated --code RoomCode42
 
-Allow incoming UDP 28741 to the server and forward that port to the machine
+For either hosting method, allow incoming UDP 28741 to the server and forward that port to the machine
 if it is behind a router. Keep the server running. Use a trusted private group.
 The code travels without encryption and is visible in the command line.
 Do not use an account password. There is no matchmaking or relay.
 
 Join
 Open the journey menu with F5, then press F9. Enter the server hostname or
-IPv4 address and the room code. Save and join restarts the game in co-op.
+IPv4 address and room code under Join a friend’s world (J), then select Join.
+Use Esc to leave for multiplayer worlds or quit the game.
 For a local test on the same computer, enter 127.0.0.1.
 Alternatively launch directly from PowerShell with the server address.
 
@@ -56,11 +73,12 @@ use the selected item or attack. Select hotbar slots with 1–8. Use F to
 interact, E for inventory, C to craft, R for reload or repair, V for
 the map and L for augments. Menus leave the world running.
 
-Colored markers identify teammates. Hold F nearby for two seconds to revive
+Colored markers identify teammates. Hold F near a teammate’s grave for two seconds to revive
 a downed friend at 50 HP. Only a team wipe returns everyone to dawn.
-The dedicated server pauses when empty. The server saves the shared forest
+The dedicated server pauses when empty. The dedicated server prints LAN addresses on startup. Add --public-ip to
+request a public address lookup via ipify. It saves the shared forest
 at dawn to user://campaign_coop.dat. The old camp-defense save is untouched.
 Backpacks, chest storage, discoveries and mobile parties are personal.
-Guests start fresh when reconnecting. Close the game to disconnect.
+Guests start fresh when reconnecting.
 
 Use trusted friends only. Clients control their own movement and inventory.

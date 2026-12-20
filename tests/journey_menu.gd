@@ -54,8 +54,15 @@ func run() -> void:
 	await process_frame
 	press(KEY_F9)
 	await process_frame
+	check(j.room_page and j.buttons.has("join"),"separate co-op slots open")
+	press(KEY_J)
+	await process_frame
 	check(j.join_box!=null and j.join_box.visible,"join dialog opens")
 	j.join_box.hide()
+	await process_frame
+	press(KEY_ESCAPE)
+	await process_frame
+	check(not j.room_page and j.buttons.has("menu"),"back to solo pause menu")
 	await process_frame
 	if DisplayServer.get_name()!="headless":
 		await capture("PauseJourney")

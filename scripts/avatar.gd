@@ -68,7 +68,44 @@ func grass_shield(front: bool) -> void:
 			var leaf := Vector2(22*sin(i*2.4+age*4),3-42*phase).round()
 			draw_rect(Rect2(leaf,Vector2(3,3)),Color("f1ffa7",sin(PI*phase)*growth))
 
+const GRAVE := [
+	".....kkkkk.....",
+	"...kklllllkk...",
+	"..klwwwwwwlsk..",
+	"..kwlllllllsk..",
+	".klmmmmmmlmsdk.",
+	".klmmmdmmmlsdk.",
+	".klmmdhdmmlsdk.",
+	".klmdhhhdmlsdk.",
+	".klmmdhdmmlsdk.",
+	".klmmmdmmmlsdk.",
+	".klmmmmmmmlsdk.",
+	".klmsssssmlsdk.",
+	".klmmmmmmmlsdk.",
+	".klmlmmmmslsdk.",
+	".kgmllmmssmsdk.",
+	"kkggssssssgggkk",
+	"kllggllllglggsk",
+	"ksmmmmmmmsmssdk",
+	".kkkkkkkkkkkkk."
+]
+const STONE := {"k":"47352e","w":"fff3cd","l":"cfc9a9","m":"aaa58e","s":"817b72","d":"625756","g":"87934b","h":"ffe4a0"}
+
+func grave() -> void:
+	draw_rect(Rect2(-18,-2,36,7),Color("382b2566"))
+	for y in GRAVE.size():
+		for x in GRAVE[y].length():
+			var pixel: String = GRAVE[y][x]
+			if pixel!=".":
+				draw_rect(Rect2(x*2-15,y*2-34,2,2),Color(STONE[pixel]))
+	var glow := Vector2(0,-40+roundf(sin(ripple)*2))
+	draw_circle(glow,4,Color("ffdf8833"))
+	draw_rect(Rect2(glow-Vector2.ONE,Vector2(2,2)),Color("fff4c2"))
+
 func _draw() -> void:
+	if field.network()!=null and peer_state.get("hp",field.session.state.health)<=0:
+		grave()
+		return
 	if player.shield_time>0:
 		grass_shield(false)
 	if player.grass_time>0:

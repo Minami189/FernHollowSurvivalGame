@@ -29,6 +29,13 @@ func run() -> void:
 		await physics_frame
 	if not net.dedicated:
 		assert(world.get_node("Overlay/HUD").is_visible_in_tree())
+		tap(KEY_ESCAPE)
+		assert(net.menu.opened and not paused)
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("user://Room.png")
+		tap(KEY_ESCAPE)
+		assert(not net.menu.opened)
 		tap(KEY_E)
 		assert(field.opened and not field.crafting_open)
 		tap(KEY_ESCAPE)
@@ -103,11 +110,20 @@ func run() -> void:
 		assert(net.f.sites.values().any(func(site): return site.get("loose",false) and site.wait>0))
 		assert(field.bench_position.is_finite())
 		print("Server received workbench")
+		if net.playing_host:
+			assert(net.save_world())
 		var guest = ids.back()
 		net.damage(net.bodies[guest],1000,Vector2.ZERO,"test",false)
 		for i in 20:
 			await physics_frame
 		assert(net.roster[guest].hp==0 and net.revision==0)
+		if net.playing_host:
+			assert(net.bodies[guest].get_node("Avatar").peer_state.hp==0)
+			if DisplayServer.get_name()!="headless":
+				for i in 38:
+					await physics_frame
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png("user://Grave.png")
 		for i in 135:
 			await physics_frame
 		for i in 20:

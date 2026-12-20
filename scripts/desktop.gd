@@ -16,7 +16,7 @@ func _physics_process(delta: float) -> void:
 	if wait_for_release and not Input.is_action_pressed("dash") and not Input.is_action_just_pressed("dash"):
 		wait_for_release = false
 	var field := $"../../Foraging"
-	var typing: bool = field.opened and ($"../../Overlay/Recipes".filters.editing if field.crafting_open else $"../../Overlay/PackUI".filters.editing)
+	var typing: bool = (field.network()!=null and field.network().menu.opened) or field.opened and ($"../../Overlay/Recipes".filters.editing if field.crafting_open else $"../../Overlay/PackUI".filters.editing)
 	var movement := Vector2.ZERO if typing or (field.use_left>0 and field.reload_recipe==null) else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if field.reload_recipe!=null:
 		movement *= 0.4

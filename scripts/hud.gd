@@ -205,6 +205,8 @@ func _draw() -> void:
 	var rivers := $"../../Waters"
 	var dock: int = rivers.nearby()
 	var target_name: String = "" if garden.field.opened or get_tree().paused else garden.field.closest_building(true)
+	if garden.arena.coop!=null and garden.arena.coop.helping():
+		target_name = ""
 	if target_name!="":
 		interaction_marker(target_name)
 	if dock>=0 and target_name=="Bridge":
