@@ -371,7 +371,8 @@ func _physics_process(delta: float) -> void:
 	for plant in plants.duplicate():
 		if not plants.has(plant):
 			continue
-		if plant.wild and plant.position.distance_squared_to(player.position)>1100000 and not near_defense(plant.position,defense_points):
+		var shared_shooter: bool = arena.coop!=null and plant.wild and plant.kind in ["melon","balm"]
+		if not shared_shooter and plant.wild and plant.position.distance_squared_to(player.position)>1100000 and not near_defense(plant.position,defense_points):
 			continue
 		if plant.kind in Atlas.FLORA:
 			plant.animate(delta)
@@ -387,7 +388,11 @@ func _physics_process(delta: float) -> void:
 		if plant.kind in ["coal","flare"]:
 			preload("res://scripts/fire_flora.gd").tick(self,plant,delta)
 		elif plant.wild:
-			hostile(plant,delta)
+			if shared_shooter and not arena.coop.host:
+				# Only the host locks aim, launches bullets and tests collisions.
+				plant.warning = maxf(0,plant.warning-delta)
+			else:
+				hostile(plant,delta)
 		elif plant.kind=="hazel" or plant.traits.has("range"):
 			var lit := illuminated(plant.position)
 			if lit:
@@ -435,14 +440,19 @@ func near_defense(point: Vector2,defense_points: PackedVector2Array) -> bool:
 func plant_target(plant: Plant,reach: float) -> Node2D:
 	var nearest: Node2D
 	var best := reach
-	for unit in [player]+allies+plants:
+	var heroes: Array = [player]
+	if arena.coop!=null and plant.kind in ["melon","balm"]:
+		heroes = arena.coop.live_players()
+		heroes.sort_custom(func(a: Node2D,b: Node2D) -> bool:
+			return plant.position.distance_squared_to(a.position)<plant.position.distance_squared_to(b.position))
+	for unit in heroes+allies+plants:
 		if unit is Plant and not breakable(unit):
 			continue
 		var distance := plant.position.distance_to(unit.position)
 		if distance>best or (plant.kind=="burr" and not touches_burr(plant,unit.position)):
 			continue
 		if visible_target(plant,unit):
-			if unit==player:
+			if unit in heroes:
 				return unit
 			best = distance
 			nearest = unit

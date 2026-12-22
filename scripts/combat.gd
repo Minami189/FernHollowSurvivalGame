@@ -412,7 +412,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	implants.tick(self,delta)
 	trials.tick(self,delta)
-	barrage.tick(self,delta)
+	if coop==null or coop.host:
+		barrage.tick(self,delta)
 	recovery = maxf(0,recovery-delta)
 	attack_time = maxf(0,attack_time-delta)
 	slash = maxf(0,slash-delta)
@@ -489,7 +490,8 @@ func _draw() -> void:
 			var phase := spin+i*TAU/12
 			draw_arc(seal,36,phase,phase+0.34,6,Color("ffdb74"),3)
 			draw_rect(Rect2(seal+Vector2.RIGHT.rotated(-phase)*(22+sin(spin*4)*4),Vector2(4,4)),Color("dbff9a"))
-	barrage.paint(self)
+	if coop==null:
+		barrage.paint(self)
 	for burst in bursts:
 		var t: float = burst.time/0.36
 		draw_arc(burst.pos,90*(1-t*t),0,TAU,36,Color(1,0.48,0.12,t),14*t)

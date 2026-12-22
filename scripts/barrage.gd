@@ -7,6 +7,7 @@ const PATTERNS := {
 	"melon":[3,0.31,210.0,440.0,"edbe61","362036"],
 	"balm":[5,0.43,150.0,330.0,"92233e","ff93a6"]
 }
+signal changed
 var fans: Array[Dictionary] = []
 
 func launch(kind: String,origin: Vector2,aim: Vector2,power: float) -> void:
@@ -15,6 +16,7 @@ func launch(kind: String,origin: Vector2,aim: Vector2,power: float) -> void:
 	for i in info[0]:
 		rays.append(Vector2.RIGHT.rotated(origin.angle_to_point(aim)+(i-(info[0]-1)*0.5)*info[1]))
 	fans.append({"kind":kind,"origin":origin,"distance":0.0,"power":power,"rays":rays,"hit":[]})
+	changed.emit()
 
 static func valid(data: Variant) -> bool:
 	if not data is Array:
@@ -29,9 +31,10 @@ static func valid(data: Variant) -> bool:
 func tick(arena: Node2D,delta: float) -> void:
 	if fans.is_empty():
 		return
+	var altered := false
 	var targets: Array = [arena.player]+arena.garden.allies
 	if arena.coop!=null and arena.coop.host:
-		targets = arena.coop.bodies.values()+arena.garden.allies
+		targets = arena.coop.live_players()+arena.garden.allies
 	var space := arena.get_world_2d().direct_space_state
 	for fan in fans.duplicate():
 		var info: Array = PATTERNS[fan.kind]
@@ -41,7 +44,12 @@ func tick(arena: Node2D,delta: float) -> void:
 			var ray: Vector2 = fan.rays[i]
 			var a: Vector2 = fan.origin+ray*previous
 			var b: Vector2 = fan.origin+ray*fan.distance
-			var wall := space.intersect_ray(PhysicsRayQueryParameters2D.create(a,b,1))
+			var query := PhysicsRayQueryParameters2D.create(a,b,1)
+			var wall := space.intersect_ray(query)
+			# A step can start exactly on the firing plant's collision boundary.
+			if not wall.is_empty() and wall.collider.get_script()==arena.garden.Plant and wall.collider.position==fan.origin:
+				query.exclude = [wall.rid]
+				wall = space.intersect_ray(query)
 			var end: Vector2 = wall.get("position",b)
 			var contact: Node2D
 			var nearest := INF
@@ -64,14 +72,18 @@ func tick(arena: Node2D,delta: float) -> void:
 					arena.garden.hit_ally(contact,fan.power)
 			elif not wall.is_empty():
 				var block = wall.collider
-				if block in arena.garden.plants and arena.garden.breakable(block) and str(block.position) not in fan.hit:
+				if block.get_script()==arena.garden.Plant and block in arena.garden.plants and arena.garden.breakable(block) and str(block.position) not in fan.hit:
 					fan.hit.append(str(block.position))
 					arena.garden.damage(block,fan.power)
 			else:
 				continue
 			fan.rays.remove_at(i)
+			altered = true
 		if fan.rays.is_empty() or fan.distance>=info[3]:
 			fans.erase(fan)
+			altered = true
+	if altered:
+		changed.emit()
 
 static func warn(canvas: Node2D,kind: String,heading: float,length: float,locked: bool) -> void:
 	var info: Array = PATTERNS[kind]

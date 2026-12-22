@@ -54,7 +54,7 @@ var checkpoint := {}
 var revision := 0
 var previous_sites := {}
 var companions := {}
-var missiles := preload("res://scripts/barrage.gd").new()
+
 var dedicated := false
 
 var room_slot := 1
@@ -119,6 +119,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	dedicated = host and not playing_host
 	c.coop = self
+	if host:
+		c.barrage.changed.connect(send_bullets)
 	journal.process_mode = Node.PROCESS_MODE_DISABLED
 	checkpoint = journal.snapshot()
 	if not host:
@@ -273,7 +275,6 @@ func reset_local() -> void:
 			avatar.motion.reset()
 			avatar.position = Vector2.ZERO
 			avatar.last_tick = -1
-	missiles.fans.clear()
 	$"../Overlay/Guide".show_page(0)
 	journal.restore(checkpoint)
 	c.player = hero
@@ -336,6 +337,26 @@ func update_player(epoch: int,data: Dictionary) -> void:
 		roster[id][k] = data[k]
 	bodies[id].position = data.pos
 
+func live_players() -> Array:
+	var result := []
+	for id in roster:
+		if roster[id].hp>0 and bodies.has(id) and bodies[id].is_inside_tree():
+			result.append(bodies[id])
+	return result
+
+# Launches and ray removals use the same ordered stream as wounds and
+# bootstrap, so even a short-lived shot cannot disappear between snapshots.
+func send_bullets() -> void:
+	for id in roster:
+		if id!=1:
+			show_bullets.rpc_id(id,revision,c.barrage.fans)
+
+@rpc("authority","call_remote","reliable")
+func show_bullets(epoch: int,fans: Array) -> void:
+	if not host and ready_to_play and epoch==revision:
+		c.barrage.fans.assign(fans)
+		queue_redraw()
+
 func nearest(p: Vector2) -> CharacterBody2D:
 	var best := INF
 	var target = hero
@@ -357,6 +378,8 @@ func damage(body: Node,amount: float,source: Vector2,attacker: String,knockback:
 func wound(amount: float,source: Vector2,attacker: String,knockback: bool) -> void:
 	if hero.shield_time<=0 and hero.dash_left<=0:
 		c.hurt_player(amount,source,attacker,knockback)
+		if attacker=="frost_maw" and hero.shield_time<=0:
+			hero.slow_time = 3.0
 
 func helping() -> bool:
 	for a in roster.values():
@@ -395,6 +418,7 @@ func team(delta: float) -> void:
 			roster[id].hp = 100.0
 			if id!=1:
 				rewind.rpc_id(id,revision,checkpoint.field.garden,checkpoint.field.drops)
+		send_bullets()
 
 @rpc("authority","call_remote","reliable")
 func raise_player() -> void:
@@ -518,14 +542,13 @@ func _process(delta: float) -> void:
 			pet.clock += delta
 			pet.queue_redraw()
 	if not host:
-		for fan in missiles.fans:
-			var info: Array = missiles.PATTERNS[fan.kind]
+		for fan in c.barrage.fans:
+			var info: Array = c.barrage.PATTERNS[fan.kind]
 			fan.distance = minf(info[3],fan.distance+delta*info[2])
 	queue_redraw()
 
 func _draw() -> void:
-	if not host:
-		missiles.paint(self)
+	c.barrage.paint(self)
 	for id in roster:
 		var a: Dictionary = roster[id]
 		var tint := Color(COLORS[a.color])
@@ -561,7 +584,11 @@ func publish() -> void:
 	var foes := {}
 	for foe in c.enemies:
 		foes[str(foe.name)] = [foe.species,foe.position,foe.velocity,foe.windup,foe.target,foe.swing,foe.life.current,foe.flash,foe.attack_facing,foe.boss.snapshot() if foe.boss else {},foe.origin,foe.giant,foe.life.maximum,foe.grass_time,foe.charge,foe.stunned,foe.attached]
-	var full := var_to_bytes([frame,revision,s.day,s.elapsed,foes,c.barrage.fans.filter(func(fan): return fan.kind in ["quiller","frost_maw"]),s.fuel,s.night])
+	var casts := {}
+	for plant in garden.plants:
+		if plant.wild and plant.kind in ["melon","balm"] and (plant.warning>0 or plant.beam>0):
+			casts[plant.position] = [plant.aim,plant.warning,plant.facing_left,plant.beam]
+	var full := var_to_bytes([frame,revision,s.day,s.elapsed,foes,casts,s.fuel,s.night])
 	var compressed := full.compress(FileAccess.COMPRESSION_FASTLZ)
 	var count := ceili(compressed.size()/1050.0)
 	for i in count:
@@ -599,7 +626,19 @@ func receive(seq: int,index: int,count: int,length: int,part: PackedByteArray) -
 func state(packet: Array) -> void:
 	if host or not ready_to_play or packet[1]!=revision:
 		return
-	missiles.fans.assign(packet[5])
+	var casts: Dictionary = packet[5]
+	for plant in garden.plants:
+		if not plant.wild or plant.kind not in ["melon","balm"]:
+			continue
+		if not casts.has(plant.position):
+			plant.warning = 0.0
+			plant.beam = 0.0
+			continue
+		var cast: Array = casts[plant.position]
+		plant.aim = cast[0]
+		plant.warning = cast[1]
+		plant.facing_left = cast[2]
+		plant.beam = cast[3]
 	c.survival.day = packet[2]
 	c.survival.elapsed = packet[3]
 	c.survival.fuel = packet[6]

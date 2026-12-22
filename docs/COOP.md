@@ -112,3 +112,9 @@ This measures local rendering and separate processes on one machine.
 Use Node 24 in tools/relay. Run npm ci --ignore-scripts and node --test test.cjs to check authorization, room capacity, routing, disconnects and expired invites. For editor integration testing only, run node server.cjs with LOCAL_TEST=1, PORT=18947 and a disposable random HOST_KEY. Give the host the same environment key. Use isolated profiles and the usual tests/expedition.gd commands, adding --relay --local-relay to both. The host test writes user://test_invite.txt. Pass its 16 hex digits as the guest's --code with --join localhost. Loopback transport is restricted to the editor. Production builds require WSS.
 
 Before wider testing, connect through the deployed URL on two separate networks. Verify movement, revival, saves and a new invite on reconnect. Record latency during a night wave.
+
+## Shared projectiles
+
+Use the same build on every machine. The host chooses a visible living player for wild Spittermelon and Rosebalm attacks, shares their aim and warning, and checks hits for the entire party. Seeds, petals, quills and Frost Maw shots share one reliable stream of launches and removals. Guests animate travel between updates. A side shot can hit a different player from the one being targeted.
+
+Run tests/shared_bullets.gd with a playing host and two guests using separate profiles and the same connection arguments as tests/expedition.gd. All three should see the warning and four shot types. The central and side seeds each deal nine damage to a different guest. Check user://Seeds.png on each graphical client and confirm all three report cleanup.
