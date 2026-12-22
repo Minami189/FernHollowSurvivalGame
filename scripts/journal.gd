@@ -30,6 +30,8 @@ func begin() -> void:
 	dawn = snapshot()
 	check.initial = dawn
 	check.capacity = $"../Garden".ally_limit
+	store.map_template = dawn
+	rooms.map_template = dawn
 	store.validate = check.valid
 	rooms.folder = "user://multiplayer" if store.folder=="user://journeys" else store.folder+"-multiplayer"
 	rooms.validate = check.valid
@@ -56,7 +58,7 @@ func snapshot() -> Dictionary:
 	for key in HERO:
 		motion[key] = hero.get(key)
 	exploration.visit(hero.position)
-	return {"trials":$"../Combat".trials.snapshot(),"has_dashed":hero.has_dashed,"map_cover":exploration.cover.duplicate(),"area":"forest","life":session.state.snapshot(),"hero":motion,
+	return {"campfire":session.fire.position,"trials":$"../Combat".trials.snapshot(),"has_dashed":hero.has_dashed,"map_cover":exploration.cover.duplicate(),"area":"forest","life":session.state.snapshot(),"hero":motion,
 		"field":field.snapshot(),"combat":$"../Combat".snapshot()}.duplicate(true)
 
 func restore(record: Dictionary) -> void:
@@ -65,6 +67,8 @@ func restore(record: Dictionary) -> void:
 	$"../Combat".trials.restore(data.get("trials",{}),data.field.bosses)
 	$"../Combat".trials.apply_stats($"../Combat",true)
 	session.state.restore(data.life)
+	$"../Garden".cancel()
+	$"../Garden".set_fire_position(data.get("campfire",Vector2(800,480)))
 	session.speed = 1.0
 	for key in HERO:
 		hero.set(key,data.hero[key])

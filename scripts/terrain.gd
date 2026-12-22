@@ -7,7 +7,8 @@ const LAND = preload("res://assets/woodlands.png")
 func _draw() -> void:
 	draw_texture_rect(LAND,Atlas.BOUNDS,false)
 	landmarks()
-	for p in [Vector2(847,46),Vector2(753,-128),Vector2(461,-343),Vector2(1390,-385),Vector2(1094,-934)]:
+	preload("res://scripts/arena_view.gd").cave_floor(self)
+	for p in [Vector2(1020,100),Vector2(1430,-90),Vector2(1710,-470),Vector2(2050,-670)]:
 		lab_marker(p)
 	var forest := get_parent()
 	for key in forest.obstacles:
@@ -48,17 +49,6 @@ func landmarks() -> void:
 				draw_rect(Rect2(base-Vector2(3,2),Vector2(8,5)),bloom.darkened(0.34))
 				draw_rect(Rect2(base-Vector2(2,4),Vector2(6,5)),bloom)
 				draw_rect(Rect2(base-Vector2(1,4),Vector2(3,2)),Color("fff6cc"))
-	# Worn stones lead away from the main trail to the southern ferry landing.
-	for y in range(510,1390,17):
-		var x := 3480+roundf(sin(y/52.0)*22)
-		for side in [-1,1]:
-			var point := Vector2(x+side*rng.randi_range(4,17),y+rng.randi_range(-5,5))
-			if $"../Waters".touches_water(point,16):
-				continue
-			var width := rng.randi_range(6,14)
-			draw_rect(Rect2(point,Vector2(width,6)),Color("826844"))
-			draw_rect(Rect2(point-Vector2(0,2),Vector2(width,5)),Color("d4b484"))
-
 
 # The white flask recurs on both branches of the abandoned survey trail.
 func lab_marker(point: Vector2) -> void:

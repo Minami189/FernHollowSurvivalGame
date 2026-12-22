@@ -1,6 +1,7 @@
 extends RefCounted
 
-const VERSION := 8
+const VERSION := 10
+var map_template := {}
 const MAGIC := 0x46535231
 const LIMIT := 16777216
 var folder := "user://journeys"
@@ -81,6 +82,24 @@ func read(path: String) -> Dictionary:
 			if state.field.chest.size()==8:
 				for i in 22:
 					state.field.chest.append({})
+	if version<9 and not map_template.is_empty():
+		for state in [data.dawn,data.resume]:
+			if not preload("res://scripts/crossroads_migration.gd").convert(state,map_template):
+				return {}
+	if version==9 and not map_template.is_empty():
+		for state in [data.dawn,data.resume]:
+			if not state is Dictionary or not state.get("field") is Dictionary or not state.field.get("sites") is Dictionary:
+				return {}
+			var sites: Dictionary = map_template.field.sites.duplicate(true)
+			for key in sites:
+				var old: Variant = state.field.sites.get(key)
+				if old is Dictionary and old.get("id")==sites[key].id:
+					for attr in ["wait","hits"]:
+						if old.has(attr):
+							sites[key][attr] = old[attr]
+					if not sites[key].get("outer",false):
+						sites[key] = old
+			state.field.sites = sites
 	if not validate.call(data.dawn) or not validate.call(data.resume):
 		return {}
 	if version<6:
@@ -268,6 +287,16 @@ func commit(slot: int,dawn: Dictionary,resume: Dictionary) -> bool:
 	file.close()
 	if read(temp).is_empty():
 		return false
+	if not previous.is_empty():
+		var source := folder.path_join("%d-%012d.sav"%[slot,previous.sequence])
+		var old := FileAccess.open(source,FileAccess.READ)
+		if old:
+			old.seek(4)
+			var backup := source+".before-arena-update" if old.get_32()==9 else source+".before-crossroads"
+			old.seek(4)
+			if old.get_32()<10 and not FileAccess.file_exists(backup):
+				if DirAccess.copy_absolute(source,backup)!=OK:
+					return false
 	var path := folder.path_join("%d-%012d.sav"%[slot,sequence])
 	if DirAccess.rename_absolute(temp,path)!=OK:
 		return false

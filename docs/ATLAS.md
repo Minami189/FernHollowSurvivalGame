@@ -16,7 +16,7 @@ Each dash costs three of seven bars. Space can dash twice in succession. Right-c
 
 Guided recipes have gold borders and arrows. Until the first mobile ally joins, only the current guide recipe can spend materials. For the Lantern Imp, process one Light Plant and mix two units of its matter with a Briar husk.
 
-F interacts with the closest available building, bridge or fire. With no interaction in reach, F picks up the nearest loose item or gathers a resource if the right tool is equipped. Select raw meat and press F by a lit fire to cook one serving. X eats food, applies medicine or equips armor. X on an empty slot removes armor. R repairs the selected tool before it breaks. Use one flint for a sword, one Shell for a Thorn Blade or one set of spines for a pike.
+F interacts with the closest available building, bridge or fire. With no interaction in reach, F picks up the nearest loose item or gathers a resource if the right tool is equipped. Select raw meat and press F by a lit fire to cook one serving. X eats food, applies medicine or equips armor. X on an empty slot removes armor. R repairs the selected tool before it breaks. Each level multiplies maximum durability by 1.2, rounded from the original value after compounding. Each harvesting strike with an axe or pick grants one XP. Use one flint for a sword, one Shell for a Thorn Blade or one set of spines for a pike.
 
 C opens the workbench in range and hand crafting elsewhere. Discover ingredients over separate trips. Hold a gun and press R to reload for 1.5 seconds while moving at 40% speed. Switching items or getting stunned cancels the reload. A completed reload consumes one compatible material from the hotbar or backpack. Pulp restores 15 Caster shots or 25 Seed Shots. Fire Gill restores 9 Flare Gun shots. Click the search box or press / to type. Crafting searches both ingredients and products. Press Enter to finish typing. Use Ready to see affordable recipes. Inventory and chest filters keep existing slot positions so hidden stacks cannot be overwritten.
 
@@ -54,9 +54,9 @@ F5 opens the three slots during play. S saves and Q saves and quits from this me
 
 Press F to interact with the nearest available station, chest, fire, lab core, vault or bridge. Only one interaction fires per press. E toggles inventory and C toggles hand crafting. The health and hunger dials display current points out of 100.
 
-Wake up with an empty pack. Space skips the opening. Release it, then press Space while moving to dash out of an attack. Follow the arrow and use F or left-click to pick up sticks and loose flint. Left-click a vine twice, then pick up the drop. When F is assigned to a nearby building, click the item directly. Press C and use 2 sticks, 1 vine and 1 flint to craft the first workbench. Equip the kit and place it on a green tile. The first pickup of a material shows any recipes it unlocks. Cross Alder Ford for the green marshes and mossy trees of Mirewood.
+Wake up with an empty pack. Space skips the opening. Release it, then press Space while moving to dash out of an attack. Follow the arrow and use F or left-click to pick up sticks and loose flint. Left-click a vine twice, then pick up the drop. When F is assigned to a nearby building, click the item directly. Press C and use 2 sticks, 1 vine and 1 flint to craft the first workbench. Equip the kit and place it on a green tile. The first pickup of a material shows any recipes it unlocks. Cross Reed Ferry for the green marshes and mossy trees of Mirewood.
 
-Select an item in hotbar slots 1–8 to equip it. Drag between visible pack, hotbar and chest slots to move, swap or merge items. Release outside the slots to cancel. In the inventory, click an item and then a hotbar slot to move it. A construction item or an intact plant automatically shows a grid. Left click an open green tile within 200 units to use one item. Switch slots to leave. The original campfire remains fixed.
+Select an item in hotbar slots 1–8 to equip it. Drag between visible pack, hotbar and chest slots to move, swap or merge items. Release outside the slots to cancel. In the inventory, click an item and then a hotbar slot to move it. A construction item or an intact plant automatically shows a grid. Left click an open green tile within 200 units to use one item. Switch slots to leave. Hover over the campfire within 200 units and press M. Walk to the new spot and click a valid grid tile. Esc cancels. The original fire stays lit until placed and keeps its remaining fuel.
 
 | Item | Where | Cost |
 |---|---|---|
@@ -70,17 +70,17 @@ Select an item in hotbar slots 1–8 to equip it. Drag between visible pack, hot
 
 Press C for hand crafting. You can make basic single-material recipes and the workbench kit. F opens the nearest station. The workbench also lists hand recipes. Each menu shows a recipe once you have at least one of every required material type in your pack or a nearby chest. The first match triggers an unlock message. Red quantities show shortages. The recipe leaves the list if you run out of an ingredient. Scroll or use arrows to select and press Enter to craft.
 
-Follow the white flask signs north of camp. Either branch around the lake leads to the abandoned lab under a sandstone ridge. Approach the entrance and press F or click the core. Bring it and the other materials to the workbench, craft a Deconstructor kit, equip it and place it on a green tile. Press F there to process plants and combine their matter with raw enemy drops. Salvaging a placed deconstructor returns its core.
+Follow the white flask signs northeast from the starting clearing to the abandoned lab at the fork. Approach the entrance and press F or click the core. Bring it and the other materials to the workbench, craft a Deconstructor kit, equip it and place it on a green tile. Press F there to process plants and combine their matter with raw enemy drops. Salvaging a placed deconstructor returns its core.
 
-Placed chests access one shared camp inventory. Placed stations provide the same recipes as the originals. Hover the base of a structure to manage it. M moves, H repairs plants, U fuels posts and Delete salvages. Escape cancels a move. Original camp fixtures cannot be moved.
+Placed chests access one shared camp inventory. Placed stations provide the same recipes as the originals. Hover the base of a structure to manage it. M moves, H repairs plants, U fuels posts and Delete salvages. Escape cancels a move. The original chest stays in the clearing.
 
 ## Regions
 
-Press V for the map. Fog hides terrain and markers until you travel nearby. Exploration is saved per journey. Branching trails loop around the northern, western and eastern lakes. Passes between permanent outcrops give access to the three guardian clearings. Each boss returns to its home if drawn beyond its clearing. Wild enemies detect the player from up to 65% farther away as distance from the campfire increases from 850 to 2,300 units. The violet divides from the sketch became a western river, an eastern river and a southern branch. Irregular lakes, inlets and flooded bends break up the longer approaches. A gold circle marks the camp, white marks the player, red skulls mark living bosses and diamonds mark ten groves. In debug builds Shift-click the map to travel near the selected location.
+Press V for the map. Fog hides terrain and markers until you travel nearby. Exploration is saved per journey. Branching trails loop around the northern, western and eastern lakes. Passes between permanent outcrops give access to the three guardian clearings. Each boss returns to its home if drawn beyond its clearing. Wild enemies detect the player from up to 65% farther away as distance from the campfire increases from 850 to 2,300 units. The 10,400 × 5,000 Crossroads map branches at the old lab. Follow the flask signs northeast from the starting fire. Irregular lakes, inlets and flooded bends break up the longer approaches. A gold circle marks the camp, white marks the player, red skulls mark living bosses and diamonds mark ten groves. In debug builds Shift-click the map to travel near the selected location.
 
 | Region | Signature plants | Boss |
 |---|---|---|
-| Mirewood, west of camp | Honeyhazel and Burr Crown | Swamp Puppy |
+| Mirewood, northwest | Honeyhazel and Burr Crown | Swamp Puppy |
 | Honeyfen, northeast | Glass Reed and Stormbell | Rimefang |
 | Cinder Vale, southeast | Coalroot and Sunspire | Cinder Maw |
 
@@ -90,12 +90,12 @@ Each grove hosts one of the local plants. See [Stage 7](STAGE_7.md) for den and 
 
 Press V to check the current objective. Yellow squares mark repairs. Bring four wood and two Braided Cord in the pack per crossing. Four vines make the cord with C. Press F near the broken deck. Boss victories count automatically, so you can safely use the remains at the lab.
 
-1. Go west on the trail and repair Alder Ford. Explore the flower rings and defeat the Swamp Puppy in the northwest.
-2. Follow the trail east to Reed Crossing. Repair it to enter Honeyfen. Seek the Rimefang in the northeast.
-3. Follow the worn stones south from the trail to Ash Narrows. Repair the bridge to reach Cinder Vale and the Cinder Maw.
+1. Take the northwest fork at the lab to Reed Ferry. Follow the lily pools or the chest trail to Swamp Puppy.
+2. After Swamp Puppy, go north from the lab to Frost Pass. The glacier edge and high ridge meet at Rimefang.
+3. After Rimefang, follow the long southeast road around the lake to Ash Crossing. Choose the outer rim or the guarded caldera to reach Cinder Maw.
 4. Grey squares mark optional bridges. Lower each one for free from the newly reached bank with F. Mint squares indicate open crossings.
 
-The debug lab and Shift-click travel bypass normal exploration. Only defeating the actual regional guardians grants bridge progress. Repairs and victories are in-memory, like the rest of the run.
+The debug lab and Shift-click travel bypass normal exploration. Only defeating the actual regional guardians grants bridge progress. Repairs and victories are saved with the world.
 
 ## Combinations
 
@@ -168,7 +168,7 @@ The main trail crosses at Y 480. Rivers block walking, dashes, construction, nav
 
 The camp road narrows into both trail forks. Honeyfen's fractured ice and Cinder Vale's pits use the same blocking shapes as the crossing system. Cross on repaired bridges.
 
-Look for a crescent east of the Mirewood trail, twin snowy spurs south of the Honeyfen fork, and a hooked ravine west of the Cinder Vale trail. Approaching reveals a chest marker until collection. Defeat all local guards, stand within 74 units and press F. Make space for the entire reward before claiming it.
+Follow the alternate trail at each shelter. The Mirewood chest sits on the high bank, the Honeyfen chest on the northern ridge and the Cinder Vale chest inside the caldera. Approaching reveals a chest marker until collection. Defeat all local guards, stand within 74 units and press F. Make space for the entire reward before claiming it.
 
 | Area | Guards | Reward |
 | --- | --- | --- |

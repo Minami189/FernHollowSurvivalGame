@@ -3,6 +3,8 @@ extends RefCounted
 const DAMAGE_SCALE := 1.5
 const HEAL_DELAY := 10.0
 const HEAL_FRACTION := 0.02
+const Events = preload("res://scripts/arena_events.gd")
+var room := Events.new()
 var quiet_seconds := 0.0
 
 func recover(actor: CharacterBody2D,delta: float) -> void:
@@ -92,15 +94,16 @@ func launch(kind: String,origin: Vector2,phase := 0.0) -> void:
 		if kind=="gurgle":
 			angle = direction.angle()+(i-(count-1)*0.5)*0.19
 		rays.append(Vector2.RIGHT.rotated(angle+phase))
-	volleys.append({"kind":kind,"origin":origin,"distance":0.0,"rays":rays,"hit":[]})
+	volleys.append({"long":room.state.stream and kind=="gurgle","kind":kind,"origin":origin,"distance":0.0,"rays":rays,"hit":[]})
 
 func advance_volleys(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 	if volleys.is_empty():
 		return
-	if arena.player.position.distance_to(actor.home)>345*Atlas.arena_scale(actor.species):
+	var heroes := Events.players(arena,actor)
+	if heroes.is_empty():
 		volleys.clear()
 		return
-	var targets: Array = [arena.player]+arena.garden.allies
+	var targets: Array = heroes+arena.garden.allies
 	for j in range(volleys.size()-1,-1,-1):
 		var wave := volleys[j]
 		var info: Dictionary = SHOTS[wave.kind]
@@ -108,7 +111,8 @@ func advance_volleys(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 		var previous: float = wave.distance
 		# Snow travels at its own world speed, independent of cast tempo.
 		var speed: float = info.speed if wave.kind=="snow" else info.speed*attack_rate(actor.species)
-		wave.distance = minf(info.reach,previous+speed*delta)
+		var limit: float = 760.0 if wave.get("long",false) else info.reach
+		wave.distance = minf(limit,previous+speed*delta)
 		for i in range(wave.rays.size()-1,-1,-1):
 			var ray: Vector2 = wave.rays[i]
 			var a := origin+ray*previous
@@ -124,20 +128,20 @@ func advance_volleys(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 				if closest.distance_to(target.position)>info.size+10 or not arena.clear_path(closest,target.position):
 					continue
 				wave.hit.append(target.name)
-				if target==arena.player:
-					arena.hurt_player(info.damage*DAMAGE_SCALE,origin,Atlas.FAUNA[actor.species][0])
+				if target in heroes:
+					Events.damage(arena,target,info.damage*DAMAGE_SCALE,origin,Atlas.FAUNA[actor.species][0])
 				else:
 					arena.garden.hit_allies(target.position,0.1,info.damage*DAMAGE_SCALE,actor)
 				wave.rays.remove_at(i)
 				break
-		if wave.distance>=info.reach or wave.rays.is_empty():
+		if wave.distance>=limit or wave.rays.is_empty():
 			volleys.remove_at(j)
 
 static func diving(t: float) -> bool:
 	return t>=0 and sin(t*TAU*1.6)< -0.35
 
 func snapshot() -> Dictionary:
-	var data := {"quiet_seconds":quiet_seconds,"rng":rng.state,"extras":[]}
+	var data := {"room":room.state,"quiet_seconds":quiet_seconds,"rng":rng.state,"extras":[]}
 	for cast in extras:
 		data.extras.append(cast.snapshot())
 	for key in STATE:
@@ -145,6 +149,9 @@ func snapshot() -> Dictionary:
 	return data.duplicate(true)
 
 func restore(data: Dictionary,actor: CharacterBody2D) -> void:
+	room = Events.new()
+	if data.has("room"):
+		room.state = data.room.duplicate(true)
 	quiet_seconds = clampf(data.get("quiet_seconds",0.0),0.0,HEAL_DELAY)
 	rng.state = data.rng
 	for key in STATE:
@@ -198,7 +205,7 @@ func start(actor: CharacterBody2D,point: Vector2,repeat := false) -> void:
 		direction = Vector2.RIGHT
 	facing = -1.0 if direction.x<0 else 1.0
 	if move=="appetite":
-		aim = actor.home+(aim-actor.home).limit_length(214)
+		aim = Atlas.arena_limit(actor,aim,95)
 	elapsed = -windup()
 	next_hit = 0
 	pulses = 0
@@ -272,6 +279,7 @@ func advance_extras(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 				actor.rest = ICE_RECOVERY
 
 func finish(actor: CharacterBody2D) -> void:
+	room.state.stream = false
 	if not secondary:
 		actor.rest = ICE_RECOVERY if actor.species=="queen" else MOVES[move][2]/tempo()
 		actor.collision_layer = 4
@@ -315,7 +323,7 @@ func contains(origin: Vector2,point: Vector2) -> bool:
 			return offset.length()<34*BODY_SCALE
 	return point.distance_to(aim)<=radius()
 
-func steer(actor: CharacterBody2D,player: Node2D,delta: float) -> void:
+func steer(actor: CharacterBody2D,player: Node2D,delta: float,arena: Node2D) -> void:
 	var rolling := move=="furball"
 	if rolling:
 		direction = Vector2.RIGHT.rotated(rotate_toward(direction.angle(),actor.position.direction_to(player.position).angle(),delta*1.48))
@@ -324,12 +332,17 @@ func steer(actor: CharacterBody2D,player: Node2D,delta: float) -> void:
 		if trail.size()>12:
 			trail.pop_back()
 	var normal: Vector2 = actor.home.direction_to(actor.position)
-	if actor.position.distance_to(actor.home)>218*Atlas.arena_scale(actor.species) and normal.dot(direction)>0:
+	# Physical cave walls cause a fall. Open entrances only turn the roll back.
+	if actor.position.distance_to(actor.home)>Atlas.rim(actor.species,normal.angle())-(16 if rolling else 88) and normal.dot(direction)>0:
 		direction = direction.bounce(normal)
 	actor.velocity = direction*attack_rate(actor.species)*(player.settings.walk_speed*2.56 if rolling else 172.0)
 	actor.move_and_slide()
 	if actor.get_slide_collision_count()>0:
-		direction = direction.bounce(actor.get_slide_collision(0).get_normal()).normalized()
+		var collision := actor.get_slide_collision(0)
+		direction = direction.bounce(collision.get_normal()).normalized()
+		if rolling and room.state.impact_lock<=0 and collision.get_collider() is StaticBody2D:
+			room.state.impact_lock = 0.38
+			room.spikes(actor,arena)
 
 func tempo() -> float:
 	return 1.2*1.3 if move=="claw" else 2.0 if move=="screech" else 1.0
@@ -344,7 +357,7 @@ func aim_locked(species: String) -> bool:
 
 func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 	var hero: CharacterBody2D = arena.player
-	if hero.position.distance_to(actor.home)>345*Atlas.arena_scale(actor.species):
+	if not Atlas.inside(actor,hero.position):
 		finish(actor)
 		return
 	# Identical parallel casts keep their spread. Other casts use their own clock.
@@ -359,6 +372,10 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 					extra.aim = hero.position+(extra.aim-aim).rotated(turn)
 			direction = heading
 		aim = hero.position
+	if room.state.stream and elapsed>=0:
+		var angle := rotate_toward(direction.angle(),actor.position.angle_to_point(hero.position),delta*0.61)
+		direction = Vector2.RIGHT.rotated(angle)
+		facing = signf(direction.x) if absf(direction.x)>0.01 else facing
 	var timing: Array = MOVES[move]
 	delta *= cast_rate(actor.species)
 	var previous := elapsed
@@ -366,12 +383,12 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 	if elapsed<0:
 		return
 	if previous<0 and not secondary:
-		arena.attacked.emit("claw" if move in NORMAL else "ice_hit" if actor.species=="queen" else "thump")
+		arena.get_node("../Effects").world_sound("claw" if move in NORMAL else "ice_hit" if actor.species=="queen" else "thump",actor.position)
 	if pulses==0 and move=="appetite":
 		actor.position = aim
 		launch("sand",aim,PI/10)
 		actor.collision_layer = 4
-	if elapsed>=timing[1]:
+	if elapsed>=(Events.STREAM_TIME*cast_rate(actor.species) if room.state.stream else timing[1]):
 		if double_ready and actor.species=="queen":
 			# Queue the follow-up through the normal range and recovery checks.
 			pending = move
@@ -384,34 +401,34 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 			finish(actor)
 		return
 	if move in ["furball","breach"]:
-		steer(actor,hero,delta)
+		steer(actor,hero,delta,arena)
 		if move=="breach" and diving(previous)!=diving(elapsed):
 			launch("sand",actor.position,0.0 if diving(elapsed) else PI/10)
 	if elapsed+0.000001<next_hit:
 		return
 	var contact := move in ["furball","breach"]
 	var interval: float = {"gurgle":0.32,"ravage":RAVAGE_STEP,"screech":0.5}.get(move,99.0)
+	if room.state.stream:
+		interval = 0.25
 	if not contact:
+		if move=="screech" and pulses==0:
+			actor.boss.room.spikes(actor,arena)
 		next_hit += interval
 		pulses += 1
 		if move=="smack":
 			launch("bubble",aim)
 		elif move in ["claw","ravage"]:
 			launch("snow",actor.position,0.12 if pulses==2 else 0.0)
-		arena.attacked.emit({"gurgle":"boil","rift":"stone","meteor":"thunder","screech":"bud_charge","appetite":"stone"}.get(move,"swing"))
+		arena.get_node("../Effects").world_sound({"gurgle":"boil","rift":"stone","meteor":"thunder","screech":"bud_charge","appetite":"stone"}.get(move,"swing"),actor.position)
 	if move=="gurgle":
 		launch("gurgle",actor.position)
 		return
 	var amount: float = timing[3]*DAMAGE_SCALE
 	var struck := false
-	if contains(actor.position,hero.position) and arena.clear_path(actor.position,hero.position):
-		arena.hurt_player(amount,actor.position,Atlas.FAUNA[actor.species][0])
-		struck = true
-		if hero.shield_time<=0:
-			match move:
-				"tail": hero.recoil *= sqrt(5.0)
-				"furball": hero.stun_time = 0.42
-				"rift": hero.slow_time = maxf(2.4,hero.slow_time)
+	for body in Events.players(arena,actor):
+		if contains(actor.position,body.position) and arena.clear_path(actor.position,body.position):
+			Events.damage(arena,body,amount,actor.position,Atlas.FAUNA[actor.species][0],move)
+			struck = true
 	for ally in arena.garden.allies.duplicate():
 		if contains(actor.position,ally.position) and arena.garden.visible_target(actor,ally):
 			arena.garden.hit_allies(ally.position,0.1,amount,actor)

@@ -13,7 +13,7 @@ static func projectiles(v: Node2D,actor: CharacterBody2D) -> void:
 		var origin: Vector2 = wave.origin-actor.position
 		var info: Dictionary = Guardian.SHOTS[wave.kind]
 		var speed: float = info.speed if wave.kind=="snow" else info.speed*Guardian.attack_rate(actor.species)
-		var distance := minf(info.reach,wave.distance+v.pose_age*speed)
+		var distance := minf(760.0 if wave.get("long",false) else info.reach,wave.distance+v.pose_age*speed)
 		for ray in wave.rays:
 			var p: Vector2 = (origin+ray*distance).round()
 			match wave.kind:
@@ -96,6 +96,7 @@ static func aura(v: Node2D,id: String,clock: float,burst: float) -> void:
 				v.draw_rect(Rect2(p,Vector2(3,4)),Color(1,0.9,0.2,alpha))
 
 static func paint(v: Node2D,actor: CharacterBody2D,clock: float) -> void:
+	preload("res://scripts/arena_view.gd").paint(v,actor,clock)
 	if actor.species=="stag" and actor.boss.double_ready:
 		var glow := 0.6+0.35*sin(clock*15)
 		for ring in 2:
@@ -115,7 +116,7 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 			t = minf(t,-0.0001)
 	var active := t>=0 and move!=""
 	var target := b.aim-actor.position
-	var radius := b.radius()
+	var radius := 760.0 if b.room.state.stream else b.radius()
 	var frost: bool = actor.species=="queen"
 	var tone := SNOW if frost else FIRE if actor.species=="maw" else Color("bdffbf")
 	var fill := Color(tone,0.31) if active else WARN
@@ -227,6 +228,9 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 		if move=="appetite" and active:
 			scale_y += 1.1*sin(PI*t/0.62)
 		var lunge := b.direction*16*sin(progress*PI) if not active else Vector2.ZERO
+		if b.room.state.flight>0:
+			lunge.y = 108*sin(PI*b.room.state.flight/Guardian.Events.AIR_TIME)
+			scale_y *= 1.12
 		v.draw_set_transform(-lunge,0,Vector2(-b.facing,1)*Guardian.BODY_SCALE)
 		if wet:
 			wading_puppy(v,scale_y,clock,tint)
@@ -246,8 +250,10 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	if active and move in ["gurgle","bite"]:
 		mouth(v,move,spin,t,b)
 	var label: String = Atlas.FAUNA[actor.species][0]
+	if b.room.state.flight>0:
+		label = "Leap"
 	if move!="":
-		label = move.capitalize()
+		label = "Lily torrent" if b.room.state.stream else move.capitalize()
 		if b.extras.size()==2:
 			label = "Triple "+label
 		elif not b.extras.is_empty() and b.extras[0].move==move:

@@ -1,20 +1,34 @@
 extends RefCounted
 
 const AIM_LOCK_SECONDS := 0.30
-const BOUNDS := Rect2(-3200,-1440,8000,3840)
+const BOUNDS := Rect2(-300,-3360,10400,5000)
 const REGIONS := ["Mirewood","Honeyfen","Cinder Vale"]
-const ICE_ARENA_SCALE := 1.3
+const ICE_ARENA_SCALE := 1.68
+const LILY := Vector2(-104,-94)
+const VENTS := [Vector2(-212,88),Vector2(126,215),Vector2(202,-135)]
 
 static func arena_scale(species: String) -> float:
-	return ICE_ARENA_SCALE if species=="queen" else 1.0
+	return {"stag":1.44,"queen":ICE_ARENA_SCALE,"maw":1.65}.get(species,1.0)
 
-const LAIRS := [Vector2(-2680,-1000),Vector2(4400,-1050),Vector2(4360,1880)]
-const VAULTS := [Vector2(-1530,0),Vector2(3370,45),Vector2(2580,1740)]
-const GROVES := [
-	Vector2(-1840,-840),Vector2(-1610,-440),Vector2(-2580,1260),Vector2(-1900,2080),
-	Vector2(2320,-1120),Vector2(3020,-1080),Vector2(3740,-440),
-	Vector2(2230,1760),Vector2(3020,1540),Vector2(4260,1180)
-]
+# Shared polar outline for the baked floor, wall colliders and encounter limits.
+static func rim(id: String,a: float) -> float:
+	match id:
+		"stag": return 438+34*sin(3*a+0.6)+20*cos(5*a)
+		"queen": return 466.0/maxf(maxf(absf(cos(a))*0.86,absf(sin(a))),0.70*(absf(cos(a))+absf(sin(a))))+10*cos(8*a)
+		"maw": return 498+57*cos(2*a-0.6)+24*sin(6*a)
+	return 306
+
+static func inside(actor: Node2D,p: Vector2) -> bool:
+	var offset: Vector2 = p-actor.home
+	return offset.length()<=rim(actor.species,offset.angle())+15
+
+static func arena_limit(actor: Node2D,p: Vector2,margin: float) -> Vector2:
+	var offset: Vector2 = p-actor.home
+	return actor.home+offset.limit_length(rim(actor.species,offset.angle())-margin)
+
+const LAIRS := [Vector2(550,-2570),Vector2(5850,-2790),Vector2(9320,660)]
+const VAULTS := [Vector2(1650,-2570),Vector2(4880,-2930),Vector2(7830,-350)]
+const GROVES := [Vector2(1190,-2690),Vector2(440,-1100),Vector2(1810,-2270),Vector2(900,-2040),Vector2(3410,-2620),Vector2(4650,-1700),Vector2(5570,-2090),Vector2(6760,-690),Vector2(8150,-170),Vector2(9290,-1720)]
 const SPECIAL := [["hazel","burr"],["reed","bell"],["coal","flare"]]
 const BOSSES := ["stag","queen","maw"]
 const ROLES := {
@@ -104,16 +118,16 @@ const TRAITS := {
 
 # Terrain, map and spawn clearance share these bends.
 const TRAILS := [
-	[Vector2(-3020,1010),Vector2(-2490,858),Vector2(-1990,808),Vector2(-1740,526),Vector2(-1380,475),Vector2(-738,480),Vector2(-659,756),Vector2(-480,836),Vector2(-243,786),Vector2(0,480)],
-	[Vector2(-738,480),Vector2(-770,132),Vector2(-514,-35),Vector2(-180,64),Vector2(-124,332),Vector2(0,480)],
-	[Vector2(-1740,526),Vector2(-1910,238),Vector2(-1897,-72),Vector2(-1732,-317),Vector2(-1890,-688),Vector2(-2345,-827),Vector2(-2500,-862)],
-	[Vector2(800,0),Vector2(760,-171),Vector2(476,-253),Vector2(431,-481),Vector2(633,-676),Vector2(809,-871),Vector2(1047,-968),Vector2(1260,-1048)],
-	[Vector2(760,-171),Vector2(1051,-151),Vector2(1327,-266),Vector2(1436,-566),Vector2(1396,-856),Vector2(1260,-1048)],
-	[Vector2(2160,480),Vector2(2370,470),Vector2(2540,529),Vector2(2790,550),Vector2(2960,550),Vector2(3090,459),Vector2(3480,480),Vector2(3750,331),Vector2(3895,13)],
-	[Vector2(2160,480),Vector2(2360,208),Vector2(2390,-246),Vector2(2645,-358),Vector2(2988,-186),Vector2(3090,459)],
-	[Vector2(2988,-186),Vector2(3560,-292),Vector2(3708,-792),Vector2(3998,-1010),Vector2(4195,-961)],
-	[Vector2(3480,1120),Vector2(3345,1368),Vector2(3134,1546),Vector2(3204,1881),Vector2(3520,1950),Vector2(3740,1930),Vector2(3997,1726),Vector2(4175,1728)],
-	[Vector2(3480,1120),Vector2(3660,1215),Vector2(3950,1298),Vector2(4065,1476),Vector2(3997,1726)],
+	[Vector2(790,480),Vector2(970,90),Vector2(1510,-60),Vector2(1730,-420),Vector2(2240,-700)],
+	[Vector2(2240,-700),Vector2(1790,-920),Vector2(1610,-1260),Vector2(1440,-1260),Vector2(1280,-1260),Vector2(1430,-1620),Vector2(1110,-1860),Vector2(690,-1780),Vector2(390,-2090),Vector2(550,-2570)],
+	[Vector2(550,-2570),Vector2(190,-2420),Vector2(20,-2000),Vector2(130,-1510),Vector2(470,-1190),Vector2(250,-620),Vector2(410,-620),Vector2(570,-620),Vector2(760,-320),Vector2(790,480)],
+	[Vector2(1430,-1620),Vector2(1770,-2050),Vector2(1650,-2570),Vector2(1120,-2870),Vector2(550,-2570)],
+	[Vector2(2240,-700),Vector2(2460,-1220),Vector2(2890,-1200),Vector2(2890,-1370),Vector2(2890,-1540),Vector2(3270,-1900),Vector2(3170,-2470),Vector2(3710,-2770),Vector2(4210,-2580),Vector2(4480,-2120),Vector2(4940,-1950),Vector2(5290,-2330),Vector2(5410,-2730),Vector2(5850,-2790)],
+	[Vector2(5850,-2790),Vector2(6040,-2330),Vector2(5740,-1890),Vector2(5290,-1660),Vector2(4500,-1510),Vector2(3960,-1340),Vector2(3960,-1170),Vector2(3960,-1000),Vector2(3480,-820),Vector2(2940,-510),Vector2(2240,-700)],
+	[Vector2(4480,-2120),Vector2(4690,-2690),Vector2(4880,-2930),Vector2(5220,-3070),Vector2(5850,-2790)],
+	[Vector2(2240,-700),Vector2(2660,-150),Vector2(3320,50),Vector2(3780,550),Vector2(4540,620),Vector2(5240,320),Vector2(5530,-350),Vector2(5700,-350),Vector2(5870,-350),Vector2(6410,-520),Vector2(6730,-1140),Vector2(7230,-1420),Vector2(7950,-1220),Vector2(8370,-1610),Vector2(9040,-1310),Vector2(9450,-660),Vector2(9230,-240),Vector2(8760,-110),Vector2(8440,370),Vector2(8750,800),Vector2(9320,660)],
+	[Vector2(9320,660),Vector2(8920,1210),Vector2(7960,1160),Vector2(7400,740),Vector2(6530,1060),Vector2(6110,860),Vector2(5940,860),Vector2(5770,860),Vector2(5000,1270),Vector2(3760,1170),Vector2(2710,830),Vector2(1750,710),Vector2(790,480)],
+	[Vector2(7230,-1420),Vector2(7300,-780),Vector2(7830,-350),Vector2(8330,-600),Vector2(8760,-110)]
 ]
 
 static func trail_distance(p: Vector2) -> float:
@@ -128,22 +142,37 @@ static func trail_distance(p: Vector2) -> float:
 
 # Keep the through trail and north/south approaches open during world generation.
 static func travel_lane(p: Vector2) -> bool:
-	return (p.x>=0 and p.x<=2160 and absf(p.y-480)<76) or (absf(p.x-800)<46 and p.y>=-180 and p.y<1100) or (absf(p.x-3480)<48 and p.y>480 and p.y<1390) or trail_distance(p)<68
+	return trail_distance(p)<68
 
 static func wading(p: Vector2) -> bool:
 	var d: Vector2 = p-LAIRS[0]
-	return d.length_squared()<129600 and d.length()<340+10*sin(d.x/36)+8*cos(d.y/28)
+	return d.length_squared()<270400 and d.length()<rim("stag",d.angle())+17 and (d-LILY).length()>74
 
-static func east(y: float) -> float:
-	return 1850+150*sin(y/355.0)
+# Swamp and ash divide along Y. Frost divide along X.
+const DIVIDES := [
+	[Vector2(2600,-3410),Vector2(2400,-2790),Vector2(2450,-2310),Vector2(2100,-1860),Vector2(1660,-1590),Vector2(1440,-1380),Vector2(1440,-1140),Vector2(930,-860),Vector2(410,-730),Vector2(410,-510),Vector2(-420,-350)],
+	[Vector2(2290,-2390),Vector2(2490,-2220),Vector2(2700,-1610),Vector2(2790,-1370),Vector2(3000,-1370),Vector2(3400,-1480),Vector2(3860,-1170),Vector2(4060,-1170),Vector2(4600,-1390),Vector2(5370,-1500),Vector2(6250,-1730),Vector2(6600,-2300),Vector2(7240,-2540),Vector2(7630,-3170),Vector2(7730,-3460)],
+	[Vector2(10200,-3410),Vector2(9090,-2830),Vector2(8320,-2520),Vector2(7520,-2330),Vector2(6490,-1660),Vector2(6130,-890),Vector2(5700,-450),Vector2(5700,-250),Vector2(5560,250),Vector2(5940,760),Vector2(5940,960),Vector2(5660,1690)]
+]
 
-static func south(x: float) -> float:
-	return 750+150*sin(x/450.0)
+static func bank(i: int,t: float) -> float:
+	var points: Array = DIVIDES[i]
+	for j in range(1,points.size()):
+		var a: Vector2 = points[j-1]
+		var b: Vector2 = points[j]
+		if i!=1:
+			a = Vector2(a.y,a.x)
+			b = Vector2(b.y,b.x)
+		if t<=b.x:
+			return lerpf(a.y,b.y,clampf((t-a.x)/(b.x-a.x),0,1))
+	return points.back().y if i==1 else points.back().x
 
 static func region(p: Vector2) -> int:
-	if p.x < east(p.y):
-		return 0
-	return 1 if p.y < south(p.x) else 2
+	if p.x>=bank(2,p.y):
+		return 2
+	if p.x>=bank(0,p.y) and p.y<bank(1,p.x):
+		return 1
+	return 0
 
 static func habitat(id: String) -> String:
 	for i in 3:

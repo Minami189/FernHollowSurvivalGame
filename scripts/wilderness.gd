@@ -56,25 +56,32 @@ func approach_vaults() -> void:
 			guard.den_id = i
 
 func nearby_vault(limit: float) -> int:
+	return vault_at(arena.player.position,limit)
+
+func vault_at(point: Vector2,limit: float) -> int:
 	for i in Atlas.VAULTS.size():
-		if not looted[i] and arena.player.position.distance_to(Atlas.VAULTS[i])<=limit:
+		if not looted[i] and point.distance_to(Atlas.VAULTS[i])<=limit:
 			return i
 	return -1
+
+func check_vault(i: int) -> String:
+	approach_vaults()
+	if not awakened[i] or looted[i]:
+		return "Treasure unavailable"
+	var count := 0
+	for enemy in arena.enemies:
+		if enemy.origin=="guard" and enemy.den_id==i:
+			count += 1
+	return "Defeat the guards • %d left"%count if count else ""
 
 func open_vault() -> void:
 	var field: Node = arena.field
 	var i := nearby_vault(field.reach)
 	if i<0:
 		return
-	approach_vaults()
-	if not awakened[i]:
-		return
-	var count := 0
-	for enemy in arena.enemies:
-		if enemy.origin=="guard" and enemy.den_id==i:
-			count += 1
-	if count:
-		field.tell("Defeat the guards • %d left"%count)
+	var message := check_vault(i)
+	if message!="":
+		field.tell(message)
 		return
 	var trial := Pack.new(0)
 	trial.slots = field.bag.snapshot()
@@ -152,7 +159,7 @@ func populate() -> void:
 	queue_redraw()
 
 # Hand-picked outlying clearings with a short search around occupied sites.
-const OUTSKIRTS := [Vector2(-560,-1010),Vector2(360,-1190),Vector2(-540,1860),Vector2(1430,2090)]
+const OUTSKIRTS := [Vector2(80,540),Vector2(2400,1260),Vector2(3510,-530),Vector2(4740,180)]
 func outer_dens(day: int) -> void:
 	for i in OUTSKIRTS.size():
 		var center: Vector2 = OUTSKIRTS[i].snapped(Vector2.ONE*40)
@@ -216,7 +223,7 @@ func random_site(spacing: float,basin := false,den := false) -> Vector2:
 		var starter := p.x>preload("res://scripts/waters.gd").axis(0,p.y) and Atlas.region(p)==0
 		if den and (starter!=basin or p.distance_to(arena.field.ruin_position)<800):
 			continue
-		if basin and (not starter or outside(p)):
+		if basin and (not starter or p.distance_to(session.fire.position)>1350):
 			continue
 		if edge and not outside(p):
 			continue

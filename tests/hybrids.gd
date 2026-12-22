@@ -29,9 +29,9 @@ func run() -> void:
 	var tank = g.add_pet("pumpkin",point)
 	var foe = c._spawn("Biter",Vector2(904,480))
 	foe.advance(0.01,c)
-	check(tank.maximum==96 and foe.target==point and foe.windup>0,"three times Light Plant HP and taunt")
+	check(tank.maximum==192 and foe.target==point and foe.windup>0,"three times Light Plant HP and taunt")
 	foe.advance(1,c)
-	check(tank.hp<96 and life.health==100 and foe.life.current==43,"slam on actual enemy impact")
+	check(tank.hp<192 and life.health==100 and foe.life.current==45.5,"slam on actual enemy impact")
 	g.order = 2
 	check(not g.taunting_pet(foe),"passive releases taunt")
 	g.restore_party(empty)
@@ -92,14 +92,14 @@ func run() -> void:
 	var third = c._spawn("Third",Vector2(970,480))
 	var fourth = c._spawn("Fourth",Vector2(1004,480))
 	bird._physics_process(0.016)
-	check(bird.bolts.size()==4 and second.life.current==43 and third.life.current==43 and fourth.life.current==48,"three lightning targets only")
+	check(bird.bolts.size()==4 and second.life.current==45.5 and third.life.current==45.5 and fourth.life.current==48,"three lightning targets only")
 	g.restore_party(empty)
 	var cub = g.add_pet("coal",point)
 	var before: float = foe.life.current
 	cub._physics_process(0.016)
 	for i in 32:
 		cub._physics_process(0.016)
-	check(cub.remaining>2 and foe.life.current==before-10,"bite and burn")
+	check(cub.remaining>2 and foe.life.current==before-5,"bite and burn")
 	g.restore_party(empty)
 	var wisp = g.add_pet("flare",point)
 	wisp._physics_process(0.016)

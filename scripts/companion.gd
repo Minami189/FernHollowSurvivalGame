@@ -35,7 +35,7 @@ func _ready() -> void:
 		pulse = 2.0
 	if role=="Armored":
 		maximum = Atlas.TRAITS.light_plant.hp*3 if kind=="pumpkin" else 80
-	maximum += garden.hp_bonus
+	maximum = maximum*2+garden.hp_bonus
 	hp = maximum
 	collision_layer = 0
 	collision_mask = 1
@@ -85,8 +85,10 @@ func lights() -> Array[Vector2]:
 	return result
 
 func slam() -> void:
+	if garden.session.state.health<=0:
+		return
 	flash = 0.36
-	garden.plant_effect.emit("thump",position,Color("ffb44f"))
+	garden.companion_effect("thump",position,Color("ffb44f"))
 	for enemy in garden.targets(self,position,84):
 		if garden.boss_engaged(enemy):
 			garden.hurt_foe(enemy,5,position)
@@ -119,11 +121,11 @@ func chain(first: Node2D) -> void:
 			break
 		target = next
 	tracer = 0.26
-	garden.plant_effect.emit("thunder",first.position,Color("92e9ff"))
+	garden.companion_effect("thunder",first.position,Color("92e9ff"))
 
 func burst() -> void:
 	garden.heal_circle(mark,148,18)
-	garden.plant_effect.emit("thump",mark,Color("fff597"))
+	garden.companion_effect("thump",mark,Color("fff597"))
 	flash = 0.42
 
 func channel(delta: float) -> bool:
@@ -147,7 +149,7 @@ func channel(delta: float) -> bool:
 			if foe is CharacterBody2D and not foe.boss:
 				foe.stunned = 1.6
 				foe.windup = 0
-			garden.plant_effect.emit("burr_snap",mark,Color("edb670"))
+			garden.companion_effect("burr_snap",mark,Color("edb670"))
 			remaining = 0
 			flash = 0.24
 		else:
@@ -159,7 +161,7 @@ func channel(delta: float) -> bool:
 		if pulse<=0 and offset.length()<=42:
 			pulse = 0.5
 			garden.hurt_foe(foe,3,position)
-			garden.plant_effect.emit("fire",mark,Color("ff7839"))
+			garden.companion_effect("fire",mark,Color("ff7839"))
 	remaining = maxf(0,remaining-delta)
 	return true
 
@@ -253,6 +255,13 @@ func _physics_process(delta: float) -> void:
 	if absf(velocity.x)>2:
 		facing = signf(velocity.x)
 	queue_redraw()
+	if garden.session.state.health<=0:
+		remaining = 0
+		tracer = 0
+		flash = 0
+		focus = ""
+		velocity = Vector2.ZERO
+		return
 	var hero: Vector2 = guard if garden.order==1 else garden.player.position
 	var index: int = garden.allies.find(self)
 	var melee := role=="Armored"
@@ -307,7 +316,7 @@ func _physics_process(delta: float) -> void:
 					pulse = 0.5
 					if kind=="coal":
 						garden.hurt_foe(foe,7,position)
-					garden.plant_effect.emit("bud_charge",position,Color.WHITE)
+					garden.companion_effect("bud_charge",position,Color.WHITE)
 				_:
 					tracer = 0.16
 					if kind=="melon":

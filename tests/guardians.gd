@@ -55,7 +55,8 @@ func run() -> void:
 			b.pending = "claw"
 			hero.position = actor.home+Vector2.LEFT*210
 			actor.advance(1.0/60,arena)
-			check(is_equal_approx(actor.velocity.length(),maxf(84.5,hero.settings.walk_speed*0.85)),"Rimefang pursuit respects the speed floor")
+			check(b.room.state.flight>0 and actor.velocity.is_zero_approx(),"Rimefang jumps instead of walking")
+			b.room.state.flight = 0.0
 		b.rng.seed = 147
 		var rate := 0.5 if id=="queen" else 1.25
 		var normal := 0
@@ -79,6 +80,7 @@ func run() -> void:
 			var base_rate := Guardian.attack_rate(id)
 			rate = base_rate*(1.2 if id=="queen" else 1.0)*(1.56 if move=="claw" else 2.0 if move=="screech" else 1.0)
 			b.cooldowns.clear()
+			b.room = Guardian.Events.new()
 			b.pending = move
 			actor.position = actor.home
 			b.volleys.clear() # Isolate each attack when skipping recovery.
@@ -195,7 +197,7 @@ func run() -> void:
 			if move=="smack":
 				check(not b.volleys.is_empty() and health.health==61,"one bubble hit at center and ring lasts into recovery")
 			if move=="screech":
-				check(health.health==55,"six screech hits")
+				check(health.health==40,"six screech hits and one icicle impact")
 			check(b.move=="" and actor.rest>0 and absf(b.elapsed-timing[1])<0.021,"duration and recovery "+move)
 			if id=="queen":
 				check(actor.rest==2.0,"two second recovery "+move)

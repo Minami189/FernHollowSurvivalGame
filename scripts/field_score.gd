@@ -41,7 +41,7 @@ func select_track() -> String:
 	var point: Vector2 = arena.player.position
 	for actor in arena.enemies:
 		if actor.boss:
-			if point.distance_to(actor.home)<=345*wild.Atlas.arena_scale(actor.species) and (actor.alerted or actor.flash>0 or not actor.boss.move.is_empty()):
+			if wild.Atlas.inside(actor,point) and (actor.alerted or actor.flash>0 or not actor.boss.move.is_empty()):
 				return actor.species
 		elif not actor.neutral() and actor.origin!="retreat" and point.distance_to(actor.position)<335:
 			if actor.alerted or actor.attached or actor.windup>0 or actor.flash>0:

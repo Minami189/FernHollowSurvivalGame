@@ -2,7 +2,7 @@ extends RefCounted
 
 const Atlas = preload("res://scripts/atlas.gd")
 const CELL := 20
-const SIZE := Vector2i(400,192)
+const SIZE := Vector2i(520,250)
 const COUNT := SIZE.x*SIZE.y
 const RADIUS := 20
 var cover := PackedByteArray()

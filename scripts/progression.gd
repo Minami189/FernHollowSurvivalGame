@@ -3,7 +3,7 @@ extends RefCounted
 const Pack = preload("res://scripts/pack.gd")
 const Atlas = preload("res://scripts/atlas.gd")
 const Art = preload("res://scripts/hud_art.gd")
-const CAMPS := [Vector2(280,10),Vector2(-1440,970),Vector2(2730,-720),Vector2(3380,2020)]
+const CAMPS := [Vector2(1650,140),Vector2(1430,-1620),Vector2(4480,-2120),Vector2(7230,-1420)]
 const NAMES := ["Survey camp","Sunken hideout","Frost shelter","Ash refuge"]
 var state := {}
 var sites: Array = []
@@ -24,8 +24,8 @@ func near(p: Vector2) -> int:
 			return i
 	return -1
 
-func search(c: Node) -> bool:
-	var i := near(c.player.position)
+func search(c: Node,at := Vector2.INF) -> bool:
+	var i := near(at if at.is_finite() else c.player.position)
 	if i<0 or state.has(20+i):
 		return false
 	state[20+i] = 1

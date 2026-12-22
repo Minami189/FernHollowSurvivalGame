@@ -14,7 +14,7 @@ const SOURCES := {
 	"wood":"Chop a tree with an axe and collect the logs. Press F beside a fire to add fuel.",
 	"berries":"Gather from berry bushes in the wild. Eat directly or preserve as a ration.",
 	"vine":"Harvest leafy vine clumps growing in the grass.",
-	"lab_core":"Search the abandoned lab north of camp. Press F near the ruins to recover the core."
+	"lab_core":"Search the abandoned lab northeast of the starting clearing. Press F near the ruins to recover the core."
 }
 const CLOSE := Rect2(716,16,46,32)
 const SKIP := Rect2(209,330,362,44)

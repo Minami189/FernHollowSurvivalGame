@@ -201,11 +201,11 @@ func run() -> void:
 	var defender = g.spawn("light_plant",plant.position+Vector2.DOWN*56,false)
 	p.position = start+Vector2.LEFT*360
 	g.hostile(plant,0.6)
-	check(defender.hp==23,"stomp damages planted ally")
+	check(defender.hp==55,"stomp damages planted ally")
 	var mage = g.spawn("bell",defender.position+Vector2.RIGHT*85,true)
 	g.hostile(mage,0.01)
 	g.hostile(mage,0.65)
-	check(mage.aim==defender.position and defender.hp==14,"wild plant targets defense without player")
+	check(mage.aim==defender.position and defender.hp==46,"wild plant targets defense without player")
 	j.restore(base)
 	c.barrage.launch("quiller",start,start+Vector2.RIGHT*40,10.0)
 	p.position = start+Vector2.DOWN*100

@@ -76,17 +76,17 @@ func run() -> void:
 	c.hurt_player(20)
 	check(s.health==27,"protector reduction applies once")
 	g.hit_allies(p.position,10,20,p)
-	check(shield.hp==33,"protection covers party")
+	check(shield.hp==81,"protection covers party")
 	g.restore_party(empty)
 	var tank = g.add_pet("pumpkin",p.position)
 	g.hit_allies(p.position,10,20,p)
 	g.tend_party(20)
-	check(tank.hp==84,"armor and immunity to darkness")
+	check(tank.hp==180,"armor and immunity to darkness")
 	s.fuel = 60
 	s.night = false
 	g.tend_party(1)
-	check(tank.hp==85,"regeneration in light")
-	g.hit_allies(p.position,10,300,p)
+	check(tank.hp==181,"regeneration in light")
+	g.hit_allies(p.position,10,400,p)
 	check(g.allies.is_empty() and g.summon("melon"),"death frees capacity")
 	var archer = g.allies[0]
 	archer.position = Vector2(760,480)
@@ -98,7 +98,7 @@ func run() -> void:
 	check(g.order==2 and foe.life.current==48,"passive holds fire")
 	press(KEY_J)
 	archer._physics_process(0.016)
-	check(g.order==0 and foe.life.current==40,"follow and ranged attack")
+	check(g.order==0 and foe.life.current==44,"follow and ranged attack")
 	c.remove_child(foe)
 	c.enemies.erase(foe)
 	foe.queue_free()
@@ -156,7 +156,15 @@ func run() -> void:
 		enemy.free()
 	var stag := c.get_node("stag") as CharacterBody2D
 	var stag_hp: float = stag.life.current
-	var outside: Vector2 = stag.home+Vector2(360,0)
+	# Isolate the arena boundary from other targets near the new eastern gate.
+	for plant in g.plants.duplicate():
+		if plant.wild and plant.position.distance_to(stag.home)<650:
+			g.remove(plant)
+	for other_actor in c.enemies.duplicate():
+		if other_actor!=stag and other_actor.position.distance_to(stag.home)<650:
+			c.enemies.erase(other_actor)
+			other_actor.free()
+	var outside: Vector2 = stag.home+Vector2(530,0)
 	p.position = outside
 	stag.position = stag.home+Vector2(200,0)
 	for kind in ["melon","pumpkin","bell"]:

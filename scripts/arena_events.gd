@@ -1,0 +1,148 @@
+extends RefCounted
+
+const Atlas = preload("res://scripts/atlas.gd")
+const AIR_TIME := 0.72
+const STREAM_TIME := 5.0
+const SPIKE_RADIUS := 31.0
+const GAP := 0.69
+var state := {"hazards":[],"timer":3.0,"cycle":0,"pad":11.0,"seeking":false,"stream":false,
+	"flight":0.0,"takeoff":Vector2.ZERO,"landing":Vector2.ZERO,"impact_lock":0.0}
+
+static func players(arena: Node2D,actor: CharacterBody2D) -> Array:
+	var group: Array = arena.coop.live_players() if arena.coop!=null and arena.coop.host else [arena.player]
+	return group.filter(func(body: Node2D) -> bool: return Atlas.inside(actor,body.position))
+
+static func damage(arena: Node2D,body: CharacterBody2D,power: float,source: Vector2,attacker: String,effect := "") -> void:
+	if arena.coop!=null and arena.coop.host and body!=arena.coop.hero:
+		arena.coop.damage(body,power,source,attacker,true,effect)
+	else:
+		arena.boss_hit(body,power,source,attacker,effect)
+
+func spikes(actor: CharacterBody2D,arena: Node2D) -> void:
+	var points := PackedVector2Array()
+	for hero in players(arena,actor):
+		var spin: float = actor.boss.rng.randf_range(0,TAU)
+		for i in 6:
+			var point: Vector2 = hero.position
+			if i>0:
+				point += Vector2.RIGHT.rotated(spin+i*TAU/5)*104
+			if Atlas.inside(actor,point):
+				points.append(point)
+	if not points.is_empty():
+		state.hazards.append({"kind":"ice","points":points,"left":1.05,"duration":1.05})
+		arena.get_node("../Effects").world_sound("ice_hit",points[0])
+
+func eruption(actor: CharacterBody2D) -> void:
+	# Successive rings open a corridor that turns as it moves outward.
+	var angle: float = actor.boss.rng.randf_range(0,TAU)
+	var turn := 0.46 if state.cycle%2==0 else -0.46
+	for i in 4:
+		var delay := 1.35+i*0.82
+		state.hazards.append({"kind":"lava","points":PackedVector2Array([actor.home]),"left":delay,
+			"duration":1.35,"radius":58.0+i*110,"angle":angle+i*turn})
+
+static func overlaps(h: Dictionary,p: Vector2) -> bool:
+	if h.kind=="lava":
+		var v: Vector2 = p-h.points[0]
+		return absf(v.length()-h.radius)<=58 and absf(angle_difference(v.angle(),h.angle))>GAP
+	for point in h.points:
+		if point.distance_to(p)<=SPIKE_RADIUS:
+			return true
+	return false
+
+func tick_hazards(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
+	for hazard in state.hazards.duplicate():
+		var before: float = hazard.left
+		hazard.left -= delta
+		if before>0 and hazard.left<=0:
+			if hazard.kind=="vent":
+				var origin: Vector2 = hazard.points[0]
+				arena.get_node("../Effects").world_sound("boil",origin)
+				var alive := 0
+				for enemy in arena.enemies:
+					if enemy.origin=="geyser":
+						alive += 1
+				for i in mini(3,6-alive):
+					var leech = arena.wild.spawn("leech",origin,"geyser")
+					leech.charge = Vector2.RIGHT.rotated(i*TAU/3+state.cycle)*115
+					leech.alerted = true
+			else:
+				var power := 15.0 if hazard.kind=="ice" else 21.0
+				for body in players(arena,actor):
+					if overlaps(hazard,body.position):
+						damage(arena,body,power,hazard.points[0],Atlas.FAUNA[actor.species][0])
+				arena.get_node("../Effects").world_sound("ice_hit" if hazard.kind=="ice" else "fire",hazard.points[0])
+		if hazard.left< -0.38:
+			state.hazards.erase(hazard)
+
+func clear(actor: CharacterBody2D,arena: Node2D) -> void:
+	state.hazards.clear()
+	state.flight = 0.0
+	state.seeking = false
+	state.stream = false
+	state.timer = 3.0
+	state.pad = 11.0
+	if actor.species=="stag":
+		for enemy in arena.enemies.duplicate():
+			if enemy.origin=="geyser":
+				arena.wild.hide_actor(enemy)
+
+func tick(actor: CharacterBody2D,arena: Node2D,delta: float) -> bool:
+	var boss = actor.boss
+	state.impact_lock = maxf(0,state.impact_lock-delta)
+	if not Atlas.inside(actor,arena.player.position):
+		if actor.species=="queen" and state.flight>0 and state.landing==actor.home:
+			state.flight = maxf(0,state.flight-delta)
+			actor.position = state.takeoff.lerp(actor.home,smoothstep(0,1,1.0-state.flight/AIR_TIME))
+			return true
+		if actor.alerted or not state.hazards.is_empty() or state.flight>0 or state.seeking or state.stream:
+			clear(actor,arena)
+		return false
+	tick_hazards(actor,arena,delta)
+	if actor.species=="queen" and state.flight>0:
+		state.flight = maxf(0,state.flight-delta)
+		var progress: float = 1.0-state.flight/AIR_TIME
+		actor.position = state.takeoff.lerp(state.landing,smoothstep(0,1,progress))
+		if state.flight<=0:
+			actor.rest = 0.6 if boss.enraged else 1.0
+			arena.get_node("../Effects").world_sound("thump",actor.position)
+			if boss.rng.randf()<0.30:
+				spikes(actor,arena)
+		return true
+	if not actor.alerted:
+		return false
+	state.timer -= delta
+	if actor.species=="maw" and state.timer<=0:
+		eruption(actor)
+		state.cycle += 1
+		state.timer = 8.5 if boss.enraged else 12.0
+	if actor.species!="stag":
+		return false
+	state.pad -= delta
+	if state.timer<=0:
+		var point: Vector2 = actor.home+Atlas.VENTS[state.cycle%3]
+		state.hazards.append({"kind":"vent","points":PackedVector2Array([point]),"left":3.0,"duration":3.0})
+		state.cycle += 1
+		state.timer = 10.0 if boss.enraged else 14.0
+		arena.get_node("../Effects").world_sound("boil",point)
+	if not boss.move.is_empty() or not boss.extras.is_empty() or actor.rest>0:
+		return false
+	if state.pad<=0 and not boss.cooldowns.has("gurgle"):
+		state.seeking = true
+		var pad: Vector2 = actor.home+Atlas.LILY
+		actor.velocity = actor.position.direction_to(pad)*175
+		actor.position = actor.position.move_toward(pad,175*delta)
+		if actor.position==pad:
+			state.seeking = false
+			state.stream = true
+			state.pad = 23.0
+			boss.pending = "gurgle"
+			boss.start(actor,arena.player.position)
+		return true
+	return false
+
+func jump(actor: CharacterBody2D,point: Vector2) -> void:
+	state.takeoff = actor.position
+	state.landing = Atlas.arena_limit(actor,point+point.direction_to(actor.position)*52,105)
+	state.flight = AIR_TIME
+	actor.velocity = Vector2.ZERO

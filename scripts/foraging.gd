@@ -38,7 +38,7 @@ var selected := 0:
 		selected = value
 @export var storage_reach := 145.0
 @export var station_reach := 88.0
-@export var ruin_position := Vector2(1260,-1110)
+@export var ruin_position := Vector2(2240,-780)
 var core_taken := false
 var planted_once := false
 var summoned_once := false
@@ -277,7 +277,7 @@ func spawn_drop(stack: Dictionary, point: Vector2) -> void:
 	var key := str(next_drop)
 	next_drop += 1
 	drops[key] = {"item":stack,
-		"pos":point.clamp(Vector2(-3186,-1426),Vector2(4786,2386)),"wait_life":lifetime}
+		"pos":point.clamp(Pack.Atlas.BOUNDS.position+Vector2.ONE*14,Pack.Atlas.BOUNDS.end-Vector2.ONE*14),"wait_life":lifetime}
 	queue_redraw()
 
 func gather(key: String) -> void:
@@ -304,12 +304,12 @@ func gather(key: String) -> void:
 		if not loose:
 			struck.emit(key)
 			if item.tool!="":
-				wear_tool()
+				wear_tool(true)
 		return
 	if loose and not collect(Pack.make(item.id,amount)):
 		return
 	if item.tool != "" and not site.get("loose",false):
-		wear_tool()
+		wear_tool(true)
 	else:
 		notice_left = 0.0
 	cooldown = strike_delay
@@ -332,8 +332,14 @@ func gather(key: String) -> void:
 			site_changed.emit(key)
 	queue_redraw()
 
-func wear_tool() -> void:
+func wear_tool(harvesting := false) -> void:
 	var stack := bag.slots[selected]
+	if harvesting and stack.id in ["axe","pick"]:
+		var level := Pack.level(stack)
+		Pack.set_xp(stack,stack.get("xp",0)+1)
+		if Pack.level(stack)>level:
+			tell("%s   •   Level %d   •   %d max durability"%[Pack.CATALOG[stack.id].title,Pack.level(stack),Pack.max_durability(stack)])
+			processed.emit("discover")
 	stack.durability -= 1
 	if stack.durability<=0:
 		tell(Pack.CATALOG[stack.id].title+" broke")
@@ -495,13 +501,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif key == KEY_F:
 		if network()!=null and network().helping():
 			return
-		if not opened and $"../Combat".trials.progress.search($"../Combat"):
+		if not opened:
+			var combat := $"../Combat"
+			if guest():
+				var camp: int = combat.trials.progress.near(player.position)
+				if camp>=0 and not combat.trials.progress.state.has(20+camp):
+					network().request("camp")
+					return
+			elif combat.trials.progress.search(combat):
+				return
+		if not opened and guest() and $"../Combat".trials.drops.any(func(entry): return player.position.distance_to(entry.point)<=95):
+			network().request("augment")
 			return
-		var before: Array = $"../Combat".trials.drops.duplicate() if guest() else []
-		if not opened and $"../Combat".trials.pickup(player.position):
-			for entry in before:
-				if entry not in $"../Combat".trials.drops:
-					network().request("augment","",entry.point)
+		if not opened and not guest() and $"../Combat".trials.pickup(player.position):
 			processed.emit("discover")
 			tell("Augment collected   •   Press Y")
 			return
@@ -518,7 +530,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not waters.repair(waters.nearby()):
 				tell("Check V for requirements")
 		elif target == "Treasure":
-			$"../Wilderness".open_vault()
+			if guest():
+				network().request("vault")
+			else:
+				$"../Wilderness".open_vault()
 		elif target == "Recover core":
 			recover_core()
 		elif target != "":

@@ -54,7 +54,8 @@ static func tick(garden: Node2D,plant: StaticBody2D,delta: float) -> void:
 			if gap.length()>h.radius or (stream and absf(angle_difference(h.heading,gap.angle()))>HALF_ANGLE):
 				continue
 			if not plant.wild:
-				garden.hurt_foe(target,power*(1.05 if plant.boosted else 1.0),plant.position)
+				if garden.arena.coop==null or garden.arena.coop.host:
+					garden.hurt_foe(target,power*(1.05 if plant.boosted else 1.0),plant.position)
 			elif target==garden.player:
 				garden.arena.hurt_player(power,plant.position,"cinders" if stream else "sunfire",false)
 			elif target is StaticBody2D:

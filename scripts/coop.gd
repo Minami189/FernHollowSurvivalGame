@@ -52,6 +52,7 @@ var chunks := {}
 var ready_to_play := false
 var checkpoint := {}
 var revision := 0
+var fire_origins := {}
 var previous_sites := {}
 var companions := {}
 
@@ -132,6 +133,11 @@ func finish_leave(to_menu: bool) -> void:
 		if OS.has_feature("editor"):
 			args = PackedStringArray(["--path",ProjectSettings.globalize_path("res://")])+args
 		OS.set_restart_on_exit(true,args)
+	# Let the mixer release the looping track before the audio driver closes.
+	leaving = true
+	$"../Score".set_process(false)
+	$"../Score".music.stop()
+	await get_tree().create_timer(0.09,true,false,true).timeout
 	get_tree().quit()
 
 func _notification(what: int) -> void:
@@ -330,6 +336,8 @@ func register_name(value: String,ticket: String) -> void:
 	data.map_cover = base.map_cover
 	data.has_dashed = false
 	data.hero = base.hero.duplicate(true)
+	if data.campfire!=base.campfire:
+		data.hero.position = data.campfire
 	data.combat.shots = []
 	data.combat.recovery = 0.0
 	bootstrap.rpc_id(id,data,revision,roster[id].color,account.state,profiles.dawn.get(key,{}))
@@ -357,6 +365,7 @@ func make_body(id: int) -> void:
 	bodies[id] = body
 
 func left(id: int) -> void:
+	fire_origins.erase(id)
 	waiting_for.erase(id)
 	identifying.erase(id)
 	if host and roster.has(id) and ready_to_play and not save_world():
@@ -373,6 +382,7 @@ func left(id: int) -> void:
 		get_tree().paused = true
 
 func reset_local() -> void:
+	fire_origins.clear()
 	chunks.clear()
 	latest_part = -1
 	for body in bodies.values():
@@ -385,7 +395,7 @@ func reset_local() -> void:
 	journal.restore(checkpoint)
 	c.player = hero
 	hero.stun_time = 0
-	c.survival.health = c.survival.life.maximum
+	c.survival.health = 20.0
 	f.tell("Team down   •   Back at dawn")
 
 @rpc("authority","call_remote","reliable")
@@ -446,7 +456,7 @@ func local_state() -> Dictionary:
 		shots.append(shot.point)
 	var pets := []
 	for pet in garden.allies:
-		pets.append([pet.kind,pet.position])
+		pets.append([pet.kind,pet.position,pet.facing,pet.remaining,pet.mark,pet.flash,pet.tracer,pet.goal,pet.bolts,pet.hp,pet.maximum])
 	return {"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots}
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
@@ -467,7 +477,14 @@ func update_player(epoch: int,data: Dictionary) -> void:
 	if not data.get("pets") is Array or data.pets.size()>32:
 		return
 	for pet in data.pets:
-		if not pet is Array or pet.size()!=2 or not pet[1] is Vector2 or not pet[0] is String or not Atlas.ROLES.has(pet[0]) or not pet[1].is_finite():
+		if not pet is Array or pet.size()!=11 or not pet[1] is Vector2 or not pet[0] is String or not Atlas.ROLES.has(pet[0]) or not pet[1].is_finite():
+			return
+		for i in [2,3,5,6,9,10]:
+			if not pet[i] is float or not is_finite(pet[i]):
+				return
+		if not pet[4] is Vector2 or not pet[4].is_finite() or not pet[7] is Vector2 or not pet[7].is_finite():
+			return
+		if not pet[8] is PackedVector2Array or pet[8].size()>4 or pet[9]<0 or pet[10]<=0:
 			return
 	for k in ["tick","pos","hp","aim","held","help","gear","swing","pets","shots"]:
 		roster[id][k] = data[k]
@@ -493,26 +510,30 @@ func show_bullets(epoch: int,fans: Array) -> void:
 		c.barrage.fans.assign(fans)
 		queue_redraw()
 
-func nearest(p: Vector2) -> CharacterBody2D:
+func nearest(p: Vector2,boss: Node2D = null) -> CharacterBody2D:
 	var best := INF
 	var target = hero
 	for id in roster:
 		if roster[id].hp<=0 or not bodies.has(id):
 			continue
 		var d := p.distance_squared_to(roster[id].pos)
+		if boss!=null and not Atlas.inside(boss,roster[id].pos):
+			d += 1.0e10
 		if d<best:
 			best = d
 			target = bodies[id]
 	return target
 
-func damage(body: Node,amount: float,source: Vector2,attacker: String,knockback: bool) -> void:
+func damage(body: Node,amount: float,source: Vector2,attacker: String,knockback: bool,effect := "") -> void:
 	var id = bodies.find_key(body)
 	if id!=null and id!=1:
-		wound.rpc_id(id,amount,source,attacker,knockback)
+		wound.rpc_id(id,amount,source,attacker,knockback,effect)
 
 @rpc("authority","call_remote","reliable")
-func wound(amount: float,source: Vector2,attacker: String,knockback: bool) -> void:
-	if hero.shield_time<=0 and hero.dash_left<=0:
+func wound(amount: float,source: Vector2,attacker: String,knockback: bool,effect := "") -> void:
+	if effect!="":
+		c.boss_hit(hero,amount,source,attacker,effect)
+	elif hero.shield_time<=0 and hero.dash_left<=0:
 		c.hurt_player(amount,source,attacker,knockback)
 		if attacker=="frost_maw" and hero.shield_time<=0:
 			hero.slow_time = 3.0
@@ -537,7 +558,7 @@ func team(delta: float) -> void:
 		a.revive = a.revive+delta if assisting else 0.0
 		if a.revive>=2:
 			a.revive = 0.0
-			a.hp = 50.0
+			a.hp = 20.0
 			if id==1:
 				raise_player()
 			else:
@@ -552,14 +573,14 @@ func team(delta: float) -> void:
 		previous_plants.clear()
 		previous_drops.clear()
 		for id in roster:
-			roster[id].hp = 100.0
+			roster[id].hp = 20.0
 			if id!=1:
 				rewind.rpc_id(id,revision,checkpoint.field.garden,checkpoint.field.drops)
 		send_bullets()
 
 @rpc("authority","call_remote","reliable")
 func raise_player() -> void:
-	c.survival.health = 50
+	c.survival.health = 20
 	hero.shield_time = 2.0
 	c.survival.cause = ""
 	c.survival.exposure = 0.0
@@ -617,6 +638,8 @@ func _physics_process(delta: float) -> void:
 		if roster.size()>int(playing_host):
 			# Keep player poses independent of the larger enemy snapshots.
 			if frame%2==0:
+				if $"../Overlay/Guide".page==1:
+					$"../Overlay/Guide".queue_redraw()
 				for id in roster:
 					if id!=1:
 						team_pose.rpc_id(id,revision,roster)
@@ -639,6 +662,8 @@ func dawn(day: int,morning: Dictionary) -> void:
 func team_pose(epoch: int,players: Dictionary) -> void:
 	if not host and ready_to_play and epoch==revision:
 		roster = players
+		if $"../Overlay/Guide".page==1:
+			$"../Overlay/Guide".queue_redraw()
 		if roster.has(multiplayer.get_unique_id()):
 			username = roster[multiplayer.get_unique_id()].username
 
@@ -672,12 +697,73 @@ func draw_team() -> void:
 					views[i] = pet
 				else:
 					views.append(pet)
-			views[i].network_motion.push(a.tick,record[1])
+			var view = views[i]
+			view.network_motion.push(a.tick,record[1])
+			for j in range(2,record.size()):
+				view.set(["facing","remaining","mark","flash","tracer","goal","bolts","hp","maximum"][j-2],record[j])
 		companions[id] = views
 	queue_redraw()
 
+@rpc("any_peer","call_remote","unreliable")
+func relay_player_sound(epoch: int,kind: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not host or epoch!=revision or not roster.has(id) or roster[id].hp<=0 or kind not in $"../Effects".PLAYER_CUES:
+		return
+	var point: Vector2 = roster[id].pos
+	$"../Effects".world_sound(kind,point,false)
+	send_world_sound(kind,point,id)
+
+func send_world_sound(kind: String,point: Vector2,sender := 1) -> void:
+	for id in roster:
+		if id!=1 and id!=sender and roster[id].pos.distance_to(point)<660:
+			play_world_sound.rpc_id(id,revision,kind,point)
+
+@rpc("authority","call_remote","unreliable")
+func play_world_sound(epoch: int,kind: String,point: Vector2) -> void:
+	if epoch==revision:
+		$"../Effects".world_sound(kind,point,false)
+
+func companion_effect(cue: String,point: Vector2,tint: Color) -> void:
+	if cue.begins_with("heal_") and $"../Effects".petal_wait>0:
+		return
+	show_companion_effect(revision,cue,point,tint)
+	if host:
+		send_companion_effect(1,cue,point,tint)
+	elif ready_to_play:
+		relay_companion_effect.rpc_id(1,revision,cue,point,tint)
+
+func send_companion_effect(sender: int,cue: String,point: Vector2,tint: Color) -> void:
+	for id in roster:
+		if id!=1 and id!=sender:
+			show_companion_effect.rpc_id(id,revision,cue,point,tint)
+
+@rpc("any_peer","call_remote","unreliable")
+func relay_companion_effect(epoch: int,cue: String,point: Vector2,tint: Color) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if epoch!=revision or not roster.has(sender) or not point.is_finite() or not Vector4(tint.r,tint.g,tint.b,tint.a).is_finite() or point.distance_to(roster[sender].pos)>650:
+		return
+	if cue not in ["thump","thunder","fire","burr_snap","bud_charge","grass_spell","heal_balm","heal_reed"]:
+		return
+	show_companion_effect(epoch,cue,point,tint)
+	send_companion_effect(sender,cue,point,tint)
+
+@rpc("authority","call_remote","unreliable")
+func show_companion_effect(epoch: int,cue: String,point: Vector2,tint: Color) -> void:
+	if epoch!=revision:
+		return
+	if cue in ["heal_balm","heal_reed"]:
+		$"../Effects".petals(point,cue.trim_prefix("heal_"))
+	else:
+		$"../Effects"._plant_effect(cue,point,tint)
+
+func remote_pets() -> Array:
+	var pets := []
+	for views in companions.values():
+		pets.append_array(views)
+	return pets
+
 func _process(delta: float) -> void:
-	if not ready_to_play or dedicated:
+	if not ready_to_play:
 		return
 	for views in companions.values():
 		for pet in views:
@@ -728,7 +814,7 @@ func publish() -> void:
 	var s = c.survival
 	var foes := {}
 	for foe in c.enemies:
-		foes[str(foe.name)] = [foe.species,foe.position,foe.velocity,foe.windup,foe.target,foe.swing,foe.life.current,foe.flash,foe.attack_facing,foe.boss.snapshot() if foe.boss else {},foe.origin,foe.giant,foe.life.maximum,foe.grass_time,foe.charge,foe.stunned,foe.attached]
+		foes[str(foe.name)] = [foe.species,foe.position,foe.velocity,foe.windup,foe.target,foe.swing,foe.life.current,foe.flash,foe.attack_facing,foe.boss.snapshot() if foe.boss else {},foe.origin,foe.giant,foe.life.maximum,foe.grass_time,foe.charge,foe.stunned,foe.attached,foe.home]
 	var casts := {}
 	for plant in garden.plants:
 		if plant.wild and plant.kind in ["melon","balm"] and (plant.warning>0 or plant.beam>0):
@@ -812,6 +898,7 @@ func state(packet: Array) -> void:
 		foe.life.current = row[6]
 		foe.flash = row[7]
 		foe.attack_facing = row[8]
+		foe.home = row[17]
 		if foe.boss:
 			foe.boss.restore(row[9],foe)
 		foe.origin = row[10]
@@ -853,7 +940,7 @@ func sync_world() -> void:
 		if not f.drops.has(key):
 			drops[key] = {}
 	previous_drops = f.drops.duplicate()
-	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity])
+	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity,c.wild.awakened,c.wild.looted,c.trials.progress.state,f.session.fire.position])
 	var data := payload.compress(FileAccess.COMPRESSION_FASTLZ)
 	for id in roster:
 		if id!=1:
@@ -904,6 +991,11 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 	c.trials.active = rows[9]
 	c.trials.cleared = rows[10]
 	c.trials.intensity = rows[11]
+	c.wild.awakened.assign(rows[12])
+	c.wild.looted.assign(rows[13])
+	c.trials.progress.state = rows[14]
+	garden.set_fire_position(rows[15])
+	c.wild.queue_redraw()
 
 func request(action: String,key := "",point := Vector2.ZERO,amount := 0.0,stack := {}) -> void:
 	command.rpc_id(1,revision,action,key,point,float(amount),stack)
@@ -945,6 +1037,14 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 					f.spawn_drop(Pack.make(site.id,item.yield_count),site.pos+site.pos.direction_to(pos)*30)
 				f.site_changed.emit(key)
 			f.queue_redraw()
+		"select_fire":
+			if pos.distance_to(f.session.fire.position)<=230:
+				fire_origins[id] = f.session.fire.position
+		"move_fire":
+			if fire_origins.get(id)==f.session.fire.position and pos.distance_to(p)<=230 and pos.distance_to(p)>=30 and garden.valid(p):
+				fire_origins.clear()
+				garden.set_fire_position(p)
+				sync_world()
 		"fire":
 			if pos.distance_to(f.session.fire.position)<=c.survival.tuning.reach+30:
 				c.survival.fuel = minf(c.survival.tuning.capacity,c.survival.fuel+c.survival.tuning.wood_seconds)
@@ -984,11 +1084,31 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 			if i>=0 and i<waters.opened.size():
 				waters.opened[i] = true
 				waters.sync()
+		"camp":
+			c.trials.progress.search(c,pos)
 		"augment":
-			for entry in c.trials.drops:
-				if entry.point==p and pos.distance_to(p)<125:
-					c.trials.drops.erase(entry)
-					break
+			var entry: Dictionary = c.trials.take_drop(pos)
+			if not entry.is_empty():
+				receive_augment.rpc_id(id,entry.cards)
+		"vault":
+			var i: int = c.wild.vault_at(pos,f.reach)
+			if i>=0 and c.wild.check_vault(i).is_empty():
+				c.wild.looted[i] = true
+				for prize in c.wild.PRIZES[i]:
+					grant.rpc_id(id,Pack.make(prize,c.wild.PRIZES[i][prize]))
+				c.wild.queue_redraw()
+			elif i>=0:
+				vault_notice.rpc_id(id,c.wild.check_vault(i))
+
+@rpc("authority","call_remote","reliable")
+func vault_notice(message: String) -> void:
+	f.tell(message)
+
+@rpc("authority","call_remote","reliable")
+func receive_augment(cards: Array) -> void:
+	c.trials.offers.append(cards)
+	f.processed.emit("discover")
+	f.tell("Augment collected   •   Press Y")
 
 @rpc("authority","call_remote","reliable")
 func placement_failed(key: String,p: Vector2) -> void:

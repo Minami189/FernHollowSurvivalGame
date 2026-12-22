@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var c := creature
-	if c.position.distance_squared_to(c.get_parent().player.position)>1100000:
+	if c.position.distance_squared_to(c.get_parent().player.position)>(2400000 if c.boss else 1100000):
 		return
 	if c.grass_time>0:
 		Art.draw(self,"grass",Vector2(0,6))
@@ -166,7 +166,7 @@ func _draw() -> void:
 func draw_status() -> void:
 	var c := creature
 	var boss: bool = c.boss!=null
-	if c.grass_time>0 or (boss and c.boss.hidden()) or c.position.distance_squared_to(c.get_parent().player.position)>1100000:
+	if c.grass_time>0 or (boss and c.boss.hidden()) or c.position.distance_squared_to(c.get_parent().player.position)>(2400000 if c.boss else 1100000):
 		return
 	var max_hp: float = c.stats.health
 	if boss:

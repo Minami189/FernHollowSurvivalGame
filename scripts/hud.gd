@@ -23,6 +23,10 @@ func _ready() -> void:
 func _collected(id: String,count: int,fresh: bool,recipes: PackedStringArray) -> void:
 	finds.append({"id":id,"count":count,"fresh":fresh or not recipes.is_empty(),"recipes":recipes})
 
+func add_light(lights: PackedVector3Array,center: Vector2,radius: float) -> void:
+	if lights.size()<128 and Rect2(Vector2.ZERO,size).grow(radius*1.39).has_point(center):
+		lights.append(Vector3(center.x,center.y,radius))
+
 func _process(_delta: float) -> void:
 	guide.wait -= _delta
 	if guide.wait<=0 and not get_tree().paused:
@@ -45,22 +49,21 @@ func _process(_delta: float) -> void:
 	var implants = garden.arena.implants
 	if implants.held(garden.arena).get("implant")=="glow":
 		var spot: Vector2 = garden.player.get_global_transform_with_canvas().origin
-		lights.append(Vector3(spot.x,spot.y,radius))
+		add_light(lights,spot,radius)
 	for sun in implants.suns:
 		if sun.left<=0 or lights.size()>=128:
 			continue
 		var spot: Vector2 = garden.get_global_transform_with_canvas()*sun.point
-		lights.append(Vector3(spot.x,spot.y,radius))
-	for pet in garden.allies:
+		add_light(lights,spot,radius)
+	for pet in garden.light_allies():
 		if pet.kind in ["flare","light_plant"]:
 			for point in pet.lights():
 				var center: Vector2 = garden.get_global_transform_with_canvas()*point
-				lights.append(Vector3(center.x,center.y,radius))
+				add_light(lights,center,radius)
 	for plant in garden.plants:
 		if garden.shines(plant) and lights.size()<128:
 			var center: Vector2 = plant.get_global_transform_with_canvas().origin
-			if Rect2(Vector2.ZERO,size).grow(radius*1.4).has_point(center):
-				lights.append(Vector3(center.x,center.y,garden.light_radius(plant)*transform.x.length()))
+			add_light(lights,center,garden.light_radius(plant)*transform.x.length())
 	shade.set_shader_parameter("count",lights.size())
 	if not lights.is_empty():
 		lights.resize(128)
@@ -189,7 +192,11 @@ func _draw() -> void:
 				var ally = garden.allies[i]
 				var nameplate := "%s    •    %s    %d / %d" % [garden.Atlas.FLORA[ally.kind][4],ally.role,ceili(ally.hp),ally.maximum]
 				stamp(mid-170,66+i*20,nameplate,Art.CREAM,340)
-	if garden.active or (not garden.field.opened and garden.hovered()):
+	if garden.moving_fire:
+		stamp(mid-255,73,"Move campfire    •    Click to place    /    Esc to cancel",MINT,510)
+	elif not garden.field.opened and garden.cursor().distance_to(garden.session.fire.position)<40 and garden.session.distance()<=200:
+		stamp(mid-150,73,"M    Move campfire",GOLD,300)
+	elif garden.active or (not garden.field.opened and garden.hovered()):
 		var id: String = garden.TYPES[garden.choice]
 		var title := "%s  ×%d     Click to place    /    Switch slot to exit" % [garden.Pack.CATALOG[id].title,garden.field.bag.total(id)]
 		var target = garden.hovered()

@@ -30,7 +30,8 @@ var active := false
 var pointer := Vector2.ZERO
 var choice := 0
 var moving: Plant
-var preview: Plant
+var preview: Node2D
+var moving_fire := false
 
 func party_snapshot() -> Dictionary:
 	var records := []
@@ -182,7 +183,7 @@ func spawn(kind: String, p: Vector2, wild: bool) -> Plant:
 	var plant := Plant.new()
 	plant.setup(kind,wild)
 	if breakable(plant):
-		plant.maximum += hp_bonus
+		plant.maximum = plant.maximum*2+hp_bonus
 		plant.hp = plant.maximum
 	plant.position = p
 	plant.phase = fposmod(p.x*0.037+p.y*0.073,TAU)
@@ -240,10 +241,13 @@ func visible_target(source: CollisionObject2D, target: CollisionObject2D) -> boo
 func shines(plant: Plant) -> bool:
 	return not plant.wild and (plant.traits.get("light",false) or (plant.kind=="post" and session.state.night and plant.fuel>0))
 
+func light_allies() -> Array:
+	return allies if arena.coop==null else allies+arena.coop.remote_pets()
+
 func in_light(point: Vector2, include_lantern := true) -> bool:
 	if arena.implants.lit(arena,point):
 		return true
-	for pet in allies:
+	for pet in light_allies():
 		if pet.kind=="flare" or (include_lantern and pet.kind=="light_plant"):
 			for center in pet.lights():
 				if point.distance_to(center)<=LIGHT:
@@ -261,7 +265,7 @@ func illuminated(p: Vector2, include_lantern := true) -> bool:
 	return not s.night or (s.fuel>0 and p.distance_to(session.fire.position)<=s.tuning.light_radius) or in_light(p,include_lantern)
 
 func taunting_pet(actor: Node2D) -> Node2D:
-	if order!=2:
+	if order!=2 and session.state.health>0:
 		for pet in allies:
 			if pet.kind=="pumpkin" and actor.position.distance_to(pet.position)<=160 and visible_target(actor,pet):
 				return pet
@@ -280,9 +284,10 @@ func targets(source: Node2D,center: Vector2,radius: float) -> Array[Node2D]:
 func boss_engaged(foe: Node2D) -> bool:
 	if not (foe is CharacterBody2D and foe.boss):
 		return true
-	return player.position.distance_to(foe.home)<=335.0*Atlas.arena_scale(foe.species)
+	return Atlas.inside(foe,player.position)
 
 func hurt_foe(foe: Node2D,power: float,source := Vector2.INF) -> float:
+	power *= 0.5
 	if foe is Plant:
 		var before: float = foe.hp
 		damage(foe,arena.trials.damage(power,false))
@@ -300,7 +305,7 @@ func protect_player() -> bool:
 		if pet.kind=="hazel" and pet.hp>0:
 			player.shield_time = player.SHIELD_SECONDS
 			player.hart_cooldown = player.HART_COOLDOWN
-			plant_effect.emit("grass_spell",player.position,Color("baf877"))
+			companion_effect("grass_spell",player.position,Color("baf877"))
 			return true
 	return false
 
@@ -326,20 +331,29 @@ func supported(point: Vector2,role: String) -> bool:
 func damage_factor(point: Vector2) -> float:
 	return 1.0-protection if supported(point,"Protector") else 1.0
 
+func companion_effect(cue: String,point: Vector2,tint: Color) -> void:
+	if arena.coop==null:
+		if cue.begins_with("heal_"):
+			$"../Effects".petals(point,cue.trim_prefix("heal_"))
+		else:
+			plant_effect.emit(cue,point,tint)
+	else:
+		arena.coop.companion_effect(cue,point,tint)
+
 func tend_party(delta: float) -> void:
 	var life = session.state
 	if life.health>0 and supported(player.position,"Healer"):
 		if life.health<life.life.maximum:
-			$"../Effects".petals(player.position,"reed")
+			companion_effect("heal_reed",player.position,Color.WHITE)
 		life.heal(delta*healing_rate)
 	for rose in allies:
-		if rose.kind!="balm":
+		if life.health<=0 or rose.kind!="balm":
 			continue
 		rose.pulse -= delta
 		if rose.pulse<=0.000001:
 			rose.pulse += 2.0
 			if player.position.distance_to(rose.position)<=support_radius and life.health<life.life.maximum:
-				$"../Effects".petals(player.position,"balm")
+				companion_effect("heal_balm",player.position,Color.WHITE)
 			heal_circle(rose.position,support_radius,5)
 	for pet in allies:
 		var rate := 1.0 if illuminated(pet.position,false) else 0.0
@@ -599,9 +613,10 @@ func defend(plant: Plant, delta: float) -> void:
 		return
 	var power := 10.5 if plant.boosted else 10.0
 	if nearest is Plant:
-		damage(nearest,arena.trials.damage(power,false))
+		damage(nearest,arena.trials.damage(power*0.5,false))
 	else:
-		arena.strike(nearest,power,false,plant.position)
+		if arena.coop==null or arena.coop.host:
+			arena.strike(nearest,power*0.5,false,plant.position)
 
 func cursor() -> Vector2:
 	return (get_canvas_transform().affine_inverse()*pointer).snapped(Vector2.ONE*GRID)
@@ -612,7 +627,30 @@ func hovered() -> Plant:
 			return plant
 	return null
 
+func set_fire_position(point: Vector2) -> void:
+	if session.fire.position==point:
+		return
+	if moving_fire:
+		cancel()
+	session.fire.position = point
+	if arena.coop!=null and arena.coop.host:
+		arena.coop.fire_origins.clear()
+	field.guide.checked.clear()
+
+func begin_fire_move() -> void:
+	cancel()
+	active = true
+	moving_fire = true
+	if field.guest():
+		arena.coop.request("select_fire")
+	arena.held = false
+	arena.requested = false
+	preview = session.fire.duplicate()
+	preview.z_index = 4
+	add_child(preview)
+
 func cancel() -> void:
+	moving_fire = false
 	active = false
 	moving = null
 	if preview:
@@ -634,7 +672,13 @@ func select(index: int) -> void:
 func place(p: Vector2) -> bool:
 	if not valid(p) or p.distance_to(player.position)>200:
 		return false
-	if moving:
+	if moving_fire:
+		if field.guest():
+			arena.coop.request("move_fire","",p)
+			cancel()
+		else:
+			set_fire_position(p)
+	elif moving:
 		if field.guest():
 			arena.coop.request("remove","",moving.position)
 			arena.coop.request("place",moving.kind,p)
@@ -688,11 +732,11 @@ func _input(event: InputEvent) -> void:
 
 func equip() -> void:
 	var id: String = field.bag.slots[field.selected].get("id","")
-	if field.opened or not is_inside_tree():
+	if not is_inside_tree() or field.opened or session.state.health<=0:
 		if active:
 			cancel()
 		return
-	if moving:
+	if moving or moving_fire:
 		return
 	if id not in TYPES:
 		if active:
@@ -718,17 +762,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				if not active:
 					return
-				if not moving:
+				if not moving and not moving_fire:
 					field.selected = 0 if field.selected!=0 else 1
 				cancel()
 			KEY_M,KEY_H,KEY_U,KEY_DELETE:
+				if event.keycode==KEY_M and cursor().distance_to(session.fire.position)<40 and session.distance()<=200:
+					begin_fire_move()
+					get_viewport().set_input_as_handled()
+					return
+				if moving_fire:
+					return
 				if not hovered():
 					return
 				manage(hovered(),event.keycode)
 			_: return
 	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var id: String = field.bag.slots[field.selected].get("id","")
-		if id.begins_with("ally_"):
+		if not moving_fire and id.begins_with("ally_"):
 			if summon(id.trim_prefix("ally_"),field.bag.slots[field.selected]):
 				field.bag.take(field.selected,1)
 		elif active:
@@ -749,7 +799,7 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 func allowed() -> bool:
-	return cursor().distance_to(player.position)<=200 and valid(cursor()) and (moving!=null or field.bag.total(TYPES[choice])>0)
+	return cursor().distance_to(player.position)<=200 and valid(cursor()) and (moving_fire or moving!=null or field.bag.total(TYPES[choice])>0)
 
 func _draw() -> void:
 	for point in fallen_burrs:
@@ -762,6 +812,9 @@ func _draw() -> void:
 			draw_rect(Rect2(p+Vector2(i,j)*GRID-Vector2(20,20),Vector2(40,40)),Color("ffffdd44"),false)
 	var tint := Color("aeff98") if allowed() else Color("ff685e")
 	draw_rect(Rect2(p-Vector2(20,20),Vector2(40,40)),tint,false,2)
+	if moving_fire:
+		draw_arc(p,session.state.tuning.light_radius,0,TAU,80,tint,1.5)
+		return
 	var traits: Dictionary = Atlas.TRAITS.get(TYPES[choice],{})
 	var radius: float = traits.get("range",traits.get("aura",traits.get("hex",0)))
 	if traits.get("light",false) or TYPES[choice]=="post":

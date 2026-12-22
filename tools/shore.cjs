@@ -1,15 +1,12 @@
 // The visual waterline follows the union of the actual Godot collision strips.
-module.exports = function shore({w,h,rect,oval,line,rand,r,pick}) {
+module.exports = function shore({w,h,rect,oval,line,rand,r,pick,mireEdge,frostEdge,ashEdge}) {
  const boxes = JSON.parse(require('fs').readFileSync('outputs/.godot/banks.json'))
  const wet = new Uint8Array(w*h), depth = new Float32Array(w*h)
  for(const [x,y,a,b] of boxes){
-  const l=Math.max(0,Math.round((x+3200)/2)),right=Math.min(w,Math.round((x+3200+a)/2))
-  for(let j=Math.max(0,Math.round((y+1440)/2));j<Math.min(h,Math.round((y+1440+b)/2));j++)
+  const l=Math.max(0,Math.round((x+300)/2)),right=Math.min(w,Math.round((x+300+a)/2))
+  for(let j=Math.max(0,Math.round((y+3360)/2));j<Math.min(h,Math.round((y+3360+b)/2));j++)
    wet.fill(1,j*w+l,j*w+right)
  }
- // Keep the palette breaks on dry land. Catch new lakes crossing a boundary.
- for(const [x,,width] of boxes)for(const divide of [-730,1420])
-  if(x<divide&&x+width>divide)throw Error('Water crosses palette boundary at '+divide)
  // Distance from both sides of the bank, including the river junctions.
  depth.fill(99)
  for(const step of [1,-1]){
@@ -33,9 +30,9 @@ module.exports = function shore({w,h,rect,oval,line,rand,r,pick}) {
   const grain=sin(x*.53+y*.71)*.45+rand()*.57
   const bank=dist+shoal*1.65+grain
   const north=wet[k-w*5]===0
-  const X=x*2-3200,Y=y*2-1440
-  if(X>1420){
-   const join=Y-610-150*sin(X/450)+shoal*4+sin(x*.19)*6
+  const X=x*2-300,Y=y*2-3360
+  if(X>ashEdge[y]-190 || (X>mireEdge[y]+95 && Y<frostEdge[x]+170)){
+   const join=X-ashEdge[y]+190+shoal*4+sin(x*.19)*6
    const pit=join>0
    if(Math.abs(join)<20&&wet[k]){
     rect(x,y,1,1,join< -13?'bce6ef':join< -7?'687c98':join<5?'403449':join<12?'2d1e32':'201322')
@@ -79,7 +76,7 @@ module.exports = function shore({w,h,rect,oval,line,rand,r,pick}) {
   const deep=x>2520?'315e72':'306874'
   let c=d<1.3?'aed5af':d<4?'84bd98':d<10?'5aaa96':d<18?'46988f':d<28?'398287':deep
   if(north&&dist<4)c=dist<1?'425644':'537e69'
-  if(x<1235){
+  if(x*2-300<mireEdge[y]+135){
    c=d<2?'c1b755':d<6?'97a13f':d<11?'788c35':d<22?'576f32':'3d542a'
    const slime=sin(x*.22+y*.04)+cos(y*.27+x*.16)+sin(y*.1-x*.05)
    if(slime>1.27&&d<25)c=slime>2.1?'a4ab35':'7c932e'
@@ -98,7 +95,7 @@ module.exports = function shore({w,h,rect,oval,line,rand,r,pick}) {
   }
  }
  for(const [x,y] of currents){
-  rect(x,y,3+r(9),1,x<1235?'c5cd63':'a2e0cd',.18+rand()*.32)
+  rect(x,y,3+r(9),1,x*2-300<mireEdge[y]+135?'c5cd63':'a2e0cd',.18+rand()*.32)
   if(!r(3))rect(x-2,y+2,3,1,'abdfcb',.36)
  }
  function stone(x,y,a){

@@ -2,6 +2,19 @@ extends RefCounted
 
 const Art = preload("res://scripts/botanical_art.gd")
 
+static var halo: GradientTexture2D
+
+static func light_halo() -> GradientTexture2D:
+	if halo == null:
+		halo = GradientTexture2D.new()
+		halo.fill = GradientTexture2D.FILL_RADIAL
+		halo.fill_from = Vector2(0.5,0.5)
+		halo.fill_to = Vector2(1.0,0.5)
+		halo.gradient = Gradient.new()
+		halo.gradient.offsets = PackedFloat32Array([0.0,0.38,1.0])
+		halo.gradient.colors = PackedColorArray([Color("ffed6b80"),Color("ffed6b49"),Color("ffed6b00")])
+	return halo
+
 static func paint(pet: CharacterBody2D) -> void:
 	var t: float = pet.clock
 	var id: String = pet.kind
@@ -20,8 +33,8 @@ static func paint(pet: CharacterBody2D) -> void:
 			pet.draw_rect(Rect2(badge,Vector2(4,7)),Color("ffbf49"))
 			pet.draw_rect(Rect2(badge+Vector2(0,9),Vector2(4,3)),Color("fff2a7"))
 	if id in ["light_plant","flare"]:
-		for radius in [27,22,17]:
-			pet.draw_circle(center,radius+sin(t*4)*2,Color("ffed6b28"))
+		var span := Vector2.ONE*(35.0+sin(t*4)*2.0)
+		pet.draw_texture_rect(light_halo(),Rect2(center-span,span*2),false)
 		for i in 4:
 			var drift := Vector2(sin(i*13+t)*19,14-fmod(i*7+t*10,34))
 			pet.draw_rect(Rect2(center+drift.round(),Vector2(3,3)),Color("fffbac"))

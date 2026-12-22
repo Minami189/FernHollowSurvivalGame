@@ -209,7 +209,7 @@ func run() -> void:
 		c._physics_process(0.016)
 	check(nest.hp==141,"shoot nest from shore")
 	j.restore(old)
-	p.position = Vector2(2910,1010)
+	p.position = Vector2(7240,50)
 	w.check_pits()
 	check(not w.pit_days.is_empty(),"fire pit activation")
 	if not w.pit_days.is_empty():
@@ -270,7 +270,7 @@ func run() -> void:
 	other.position = start+Vector2(30,0)
 	fighter.cooldown = 0
 	fighter._physics_process(0.01)
-	check(fighter.find_focus()==near and near.life.current==32,"sticky target")
+	check(fighter.find_focus()==near and near.life.current==40,"sticky target")
 	fighter.position = start+Vector2(-265,0)
 	fighter._physics_process(0.01)
 	check(fighter.regroup and fighter.focus=="","recall on leash")

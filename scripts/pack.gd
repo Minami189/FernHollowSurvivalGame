@@ -1,6 +1,23 @@
 extends RefCounted
 
 const Item = preload("res://scripts/item.gd")
+const XP := [0,50,150,350,750]
+
+static func level(stack: Dictionary) -> int:
+	for i in range(XP.size()-1,0,-1):
+		if stack.get("xp",0)>=XP[i]:
+			return i
+	return 0
+
+static func max_durability(stack: Dictionary) -> int:
+	return roundi(CATALOG[stack.id].durability*pow(1.2,level(stack)))
+
+static func set_xp(stack: Dictionary,value: int) -> void:
+	var before := max_durability(stack)
+	stack.xp = mini(XP.back(),value)
+	if stack.durability>0:
+		stack.durability += max_durability(stack)-before
+
 const BAR := 8
 const CAPACITY := 20
 const STORAGE := 30
@@ -200,7 +217,7 @@ func repair_hint(index: int) -> String:
 	if slot.is_empty() or CATALOG[slot.id].repair.is_empty():
 		return "Select a repairable tool"
 	var item: Item = CATALOG[slot.id]
-	if slot.durability>=item.durability:
+	if slot.durability>=max_durability(slot):
 		return "Already at full durability"
 	var need := PackedStringArray()
 	for id in item.repair:
@@ -212,14 +229,14 @@ func repair(index: int) -> bool:
 	if slot.is_empty():
 		return false
 	var item: Item = CATALOG[slot.id]
-	if slot.durability >= item.durability or item.repair.is_empty():
+	if slot.durability >= max_durability(slot) or item.repair.is_empty():
 		return false
 	for id in item.repair:
 		if total(id) < item.repair[id]:
 			return false
 	for id in item.repair:
 		spend(id,item.repair[id])
-	slot.durability = item.durability
+	slot.durability = max_durability(slot)
 	return true
 
 func snapshot() -> Array[Dictionary]:

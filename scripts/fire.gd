@@ -16,7 +16,10 @@ func _draw() -> void:
 		draw_rect(Rect2(p-Vector2(2,2),Vector2(3,2)), Color("a69494"))
 	for side in [-1,1]:
 		draw_line(Vector2(6*side,-3), Vector2(-6*side,2), Color("a35440"), 3)
-	if $"../Session".state.fuel <= 0:
+	var session := get_node_or_null("../Session")
+	if session==null:
+		session = get_node("../../Session")
+	if session.state.fuel <= 0:
 		return
 	for x in range(-6,7):
 		var height: float = 13 - abs(x) * 1.4 + sin(x*1.5 + time*9)*2

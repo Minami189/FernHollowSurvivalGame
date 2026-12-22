@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Pack = preload("res://scripts/pack.gd")
-const XP := [0,50,150,350,750]
+const XP := Pack.XP
 const TINT := ["ad9986","94dd83","87ceff","ce99ff","ffca56"]
 const PLANTS := {
 	"glow":"Light Plant   •   Light while held",
@@ -31,10 +31,7 @@ func mark(target: Node2D,point: Vector2,power: float) -> void:
 	suns.append({"target":target,"point":point,"left":2.0,"power":power})
 
 static func level(w: Dictionary) -> int:
-	for i in range(4,0,-1):
-		if w.get("xp",0)>=XP[i]:
-			return i
-	return 0
+	return Pack.level(w)
 
 static func allows(main: String,id: String) -> bool:
 	if not MODS.has(id) or not PLANTS.has(main):
@@ -118,7 +115,7 @@ func hit(c: Node,w: Dictionary,point: Vector2,damage: float,target: Node2D = nul
 	if damage<=0 or w.is_empty():
 		return
 	var old := level(w)
-	w.xp = mini(750,w.get("xp",0)+1)
+	Pack.set_xp(w,w.get("xp",0)+1)
 	if level(w)>old:
 		w.socket_tip = true
 		c.field.tell(Pack.CATALOG[w.id].title+"   •   Level "+str(level(w))+"   •   Right-click to implant")

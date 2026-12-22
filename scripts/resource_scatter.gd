@@ -13,7 +13,7 @@ func place(field: Node2D, key: String) -> bool:
 		if site.get("starter",false) and attempt<300:
 			point = Vector2(rng.randi_range(400,1200),rng.randi_range(308,640))
 		if site.get("outer",false):
-			point = Vector2(rng.randi_range(-3150,4750),rng.randi_range(-1390,2350))
+			point = Vector2(rng.randi_range(-250,10050),rng.randi_range(-3310,1590))
 			if Rect2(0,0,1600,960).has_point(point):
 				continue
 		if site.has("radius") and preload("res://scripts/atlas.gd").travel_lane(point):

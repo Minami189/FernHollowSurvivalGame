@@ -370,3 +370,26 @@ Starter guidance now checks routes and supplies missing tutorial materials near 
 - Settings stores Music, Game sounds and Skip tutorial on this device. Both sliders span 0–150% with 100% as the original mix. Skip suppresses guide prompts and removes tutorial crafting locks. It preserves normal recipe discovery and progress. Re-enable to resume.
 - The old lab has two Briars. Dens stay at least 800 units away. Older saves relocate nearby active dens when a valid site is available.
 - Run tests/field_book_test.gd with an isolated, fresh Godot profile. Run tests/progression.gd and tests/encounters.gd for the lab and surrounding wilderness.
+
+## Co-op combat and exploration
+
+Teammate markers are shown on the V map. Mobile lanterns light the ground for teammates, and co-op companions share ability visuals. Resource and creature sounds fade with distance. Sword swings take precedence over resource interactions. The host handles single claims for augment drops and guarded vault rewards. Downed players' mobile companions stop attacking. Revives and team-wipe respawns return with 20 HP.
+
+Planted allies and mobile companions have twice their previous base HP. Base ally damage is halved before augments. Bosses have triple their previous HP. Existing boss saves retain their remaining health percentage.
+
+To check co-op interactions, run tests/coop_interactions.gd with a local playing host and one guest, each with a fresh profile.
+
+## Night lighting
+
+At night, place a Light Plant about 235 units from a lit campfire and walk a Lantern Imp past both. Verify smooth falloff between sources, including when the plant crosses the screen edge. Darkness damage still uses the individual shelter radii.
+
+
+## Crossroads, co-op audio and equipment
+
+The old lab now links three gated routes with guarded detours and return bridges. The terrain generator uses the same borders as collision and the atlas. Save version 9 rebuilds the wilderness and fog for old maps. Characters and pets return to the clearing with inventory, unlocks and trophies. Structures and planted allies move to open tiles in the clearing. The first save retains the previous file with a .before-crossroads suffix.
+
+Manual checks
+- Walk the three forks, check each shortcut from both banks and inspect the V map.
+- Hover the campfire and press M, then walk and click a green tile. Check Esc, fuel, darkness, resuming a save and dawn rollback.
+- Connect a guest, move the fire and compare positions. Walk and swing close together, then repeat beyond 620 units.
+- Level a worn tool, check the additional uses, repair it and compare the tooltip after reloading.

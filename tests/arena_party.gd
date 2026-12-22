@@ -1,0 +1,104 @@
+extends SceneTree
+
+# Run in separate profiles as --host and two --join clients using one code.
+# Advance the shared clock in steps to synchronize three scripted fights.
+const Atlas = preload("res://scripts/atlas.gd")
+var seen := {}
+var slot := 0
+var net: Node
+var arena: Node2D
+var phase := 0
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func run() -> void:
+	var scene := preload("res://scenes/main.tscn").instantiate()
+	root.add_child(scene)
+	net = scene.get_node("Coop")
+	arena = net.c
+	for i in 1300:
+		await physics_frame
+		if net.ready_to_play and net.roster.size()==3:
+			break
+	assert(net.roster.size()==3)
+	slot = net.roster[net.multiplayer.get_unique_id()].color
+	for path in ["Combat","Garden","Waves","Wilderness","Session","Player/Desktop"]:
+		scene.get_node(path).set_physics_process(false)
+	var last := 0
+	var frames := 0
+	for i in 1200:
+		await physics_frame
+		if net.host:
+			phase = 1 if i<300 else 2 if i<490 else 3 if i<674 else 4
+			arena.survival.elapsed = phase*50.0
+		else:
+			phase = floori(arena.survival.elapsed/50.0)
+		if phase==0:
+			continue
+		if phase!=last:
+			if last!=0:
+				print("peer ",slot," phase ",last," hp ",arena.survival.health," effects ",seen)
+				if last==1:
+					assert(seen.has("geyser") and seen.has("leeches") and seen.has("stream"))
+				if last==2:
+					assert(seen.has("ice") and seen.has("jump") and arena.survival.health==85)
+				if last==3:
+					assert(seen.has("lava") and arena.survival.health==(100 if slot==1 else 79))
+			last = phase
+			frames = 0
+			arena.survival.health = 100
+		if phase==4:
+			print("PASS synchronized boss arenas on peer ",slot)
+			if net.host:
+				await create_timer(1.0).timeout
+			net.leave(false)
+			return
+		var actor = arena.get_node(Atlas.BOSSES[phase-1])
+		var b = actor.boss
+		var room = b.room
+		var offset := Vector2.RIGHT.rotated(TAU*slot/3)*168
+		net.hero.position = Atlas.LAIRS[phase-1]+offset
+		if net.host:
+			if phase==1:
+				if frames==45:
+					actor.alerted = true
+					room.state.timer = 0
+					room.state.pad = 0
+					actor.position = actor.home+Atlas.LILY
+				if frames>=45:
+					room.tick(actor,arena,1.0/60)
+					if b.move=="gurgle":
+						b.advance(actor,arena,1.0/60)
+						b.advance_volleys(actor,arena,1.0/60)
+			elif phase==2:
+				if frames==40:
+					room.jump(actor,net.hero.position)
+				if frames>40 and frames<75:
+					room.tick(actor,arena,1.0/60)
+				if frames==85:
+					room.state.flight = 0
+					room.spikes(actor,arena)
+					assert(room.state.hazards[0].points.size()==18)
+				if frames>85:
+					room.tick_hazards(actor,arena,1.0/60)
+			elif phase==3:
+				if frames==48:
+					room.eruption(actor)
+					var ring: Dictionary = room.state.hazards[1]
+					ring.angle = TAU/3
+					ring.left = 1.35
+					room.state.hazards = [ring]
+				if frames>48:
+					room.tick_hazards(actor,arena,1.0/60)
+		for h in room.state.hazards:
+			if h.left>0:
+				seen["geyser" if h.kind=="vent" else h.kind] = true
+		if room.state.flight>0:
+			seen.jump = true
+		if room.state.stream and not b.volleys.is_empty():
+			seen.stream = true
+		if arena.enemies.filter(func(e: Node2D) -> bool: return e.origin=="geyser").size()==3:
+			seen.leeches = true
+		frames += 1
+	assert(false,"Shared arena test timed out")

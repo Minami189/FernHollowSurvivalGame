@@ -16,7 +16,7 @@ const LAYOUT := [
 	"TTT.TT...TT.TTTT"
 ]
 const Atlas = preload("res://scripts/atlas.gd")
-const SIZE := Vector2(8000,3840)
+const SIZE := Atlas.BOUNDS.size
 
 var highlands := preload("res://scripts/highlands.gd").new()
 @export var play_intro := true
@@ -28,14 +28,8 @@ func testing_enabled() -> bool:
 var obstacles: Dictionary = {}
 var scenery: Dictionary = {}
 
-# Match the authored dirt ribbon in woodlands.png at half resolution.
 func surface_at(point: Vector2) -> String:
-	if point.x<0 or point.x>2160 or point.y<0:
-		return "dirt" if Atlas.trail_distance(point)<32 else "grass"
-	var x := point.x*0.5
-	var center := 240 + 7*sin(x/54) + 6*sin(x/110)
-	var edge := absf(point.y*0.5-center) + 2*cos(x/12) + sin(x/3)
-	return "dirt" if edge < 24.2 else "grass"
+	return "dirt" if Atlas.trail_distance(point)<32 else "grass"
 
 var winter_crowns: Array[Texture2D] = []
 
@@ -93,6 +87,8 @@ func _ready() -> void:
 			var point := Vector2(x * 100 + 50, y * 80 + 40)
 			if mark=="T" and absf(point.y-480)<64:
 				point.y = 415 if point.y<480 else 670
+			if mark=="T" and Atlas.travel_lane(point):
+				continue
 			var shape := CircleShape2D.new()
 			shape.radius = 20 if mark == "T" else 25
 			var key := "cell_%d_%d" % [x,y]
@@ -121,15 +117,15 @@ func _ready() -> void:
 func expand(solids: StaticBody2D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 87231
-	for x in range(-3200,4800,200):
-		for y in range(-1440,2400,160):
-			if Rect2(0,0,1600,960).has_point(Vector2(x,y)) or rng.randf()<0.24:
+	for x in range(-300,10100,200):
+		for y in range(-3360,1600,160):
+			if Rect2(0,0,1600,960).has_point(Vector2(x+100,y+80)) or rng.randf()<0.24:
 				continue
 			var p := Vector2(x+rng.randi_range(50,150),y+rng.randi_range(40,120))
 			if Atlas.travel_lane(p) or $Waters.reserved(p,65) or highlands.reserved_for_layout(p) or p.distance_to($Foraging.ruin_position)<200:
 				continue
 			var id: String = ["stone","flint","vine","berries","stick","wood","wood","wood"][rng.randi_range(0,7)]
-			if id=="wood" and p.y>480 and p.y<670:
+			if not Atlas.BOUNDS.grow(-35).has_point(p):
 				continue
 			var key := "outer_%d_%d" % [x,y]
 			var site := {"pos":p,"id":id,"wait":0.0,"hits":0,"outer":true,"loose":id in ["stick","flint"],"fixed":id=="wood"}

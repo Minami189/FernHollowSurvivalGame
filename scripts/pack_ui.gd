@@ -240,7 +240,7 @@ func slots(bag: Pack, count: int) -> void:
 		draw_set_transform(rect.get_center()+Vector2(1,-2),0,slot_scale(stack.id))
 		Icons.paint(self,stack.id)
 		draw_set_transform(Vector2.ZERO)
-		var cap: int = Pack.CATALOG[stack.id].durability
+		var cap: int = Pack.max_durability(stack)
 		if stack.has("ally_hp"):
 			draw_rect(Rect2(rect.position+Vector2(7,41),Vector2(36,4)),Color("913d36"))
 			draw_rect(Rect2(rect.position+Vector2(7,41),Vector2(36.0*stack.ally_hp/stack.ally_max,4)),MINT)
@@ -284,12 +284,14 @@ func tooltip() -> void:
 		var title: String = item.title
 		if item.damage>0:
 			title += "   Lv %d   •   RMB"%Implants.level(stack)
+		if stack.id=="pick":
+			title += "   Lv %d"%Pack.level(stack)
 		if item.ammo_capacity>0:
 			title += "    %d / %d ammo"%[stack.ammo,item.ammo_capacity]
 		if stack.has("ally_hp"):
 			title += "    %d / %d HP"%[ceili(stack.ally_hp),stack.ally_max]
 		if item.durability>0:
-			title += "    %d / %d durability"%[stack.durability,item.durability]
+			title += "    %d / %d durability"%[stack.durability,Pack.max_durability(stack)]
 		var pos := (point+Vector2(14,-75)).clamp(Vector2(5,5),size-Vector2(356,78))
 		Art.panel(self,Rect2(pos,Vector2(350,63)),8,Art.INK)
 		draw_string(ThemeDB.fallback_font,pos+Vector2(12,24),title,HORIZONTAL_ALIGNMENT_LEFT,326,15,GOLD)
@@ -360,7 +362,7 @@ func draw_pack() -> void:
 			var labels := {"wood":"Chop tree","stone":"Mine rock","berries":"Pick berries","vine":"Pull vines"}
 			hint = "Click  %s   %d/%d" % [labels[item.id],entry.hits,item.strikes]
 	elif not held.is_empty():
-		if not Pack.CATALOG[held.id].repair.is_empty() and held.durability<Pack.CATALOG[held.id].durability:
+		if not Pack.CATALOG[held.id].repair.is_empty() and held.durability<Pack.max_durability(held):
 			hint = field.bag.repair_hint(field.selected)
 		elif held.id.begins_with("ally_"):
 			hint = "Click to summon"

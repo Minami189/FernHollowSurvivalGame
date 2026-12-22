@@ -17,6 +17,7 @@ var chase := 0.0
 var going_home := false
 var calm := 0.0
 var slot_id := -1
+var victim_id := 0
 var attached := false
 var angry := false
 var giant := false
@@ -153,6 +154,13 @@ func advance(delta: float, arena: Node2D) -> void:
 			move_and_slide()
 			push = push.move_toward(Vector2.ZERO,1600*delta)
 		return
+	if charge!=Vector2.ZERO and origin=="geyser":
+		var step := charge.limit_length(380*delta)
+		if move_and_collide(step):
+			charge = Vector2.ZERO
+		else:
+			charge -= step
+		return
 	if charge!=Vector2.ZERO:
 		rush(arena,delta)
 		return
@@ -200,6 +208,8 @@ func advance(delta: float, arena: Node2D) -> void:
 	repath -= delta
 	velocity = Vector2.ZERO
 	if boss:
+		if boss.room.tick(self,arena,delta):
+			return
 		boss.advance_extras(self,arena,delta)
 		if boss.move.is_empty() and not boss.extras.is_empty():
 			return
@@ -224,12 +234,12 @@ func advance(delta: float, arena: Node2D) -> void:
 					arena.barrage.launch(species,launch_point,target,stats.damage)
 					fired = true
 			if fired and position.distance_to(arena.player.position)<520:
-				arena.attacked.emit("quill")
+				arena.get_node("../Effects").world_sound("quill",position)
 		if windup <= 0:
 			rest = Guardian.ICE_RECOVERY if species=="queen" else stats.recovery
 			swing = 0.24
 			if species!="quiller" and position.distance_to(arena.player.position)<520:
-				arena.attacked.emit("ice_hit" if species=="frost_maw" else "claw")
+				arena.get_node("../Effects").world_sound("ice_hit" if species=="frost_maw" else "claw",position)
 			if barrier:
 				barrier = false
 				for plant in arena.garden.plants:
@@ -254,11 +264,13 @@ func advance(delta: float, arena: Node2D) -> void:
 		# Outside camp, roaming packs hear a traveller from farther away.
 		pursuit *= 1.0+0.65*smoothstep(850.0,2300.0,player_pos.distance_to(arena.field.session.fire.position))
 	var room := Plant.Atlas.arena_scale(species)
-	if guardian and (position.distance_to(home)>240*room or player_pos.distance_to(home)>335*room):
+	if (boss and not Plant.Atlas.inside(self,player_pos)) or (guardian and not boss and (position.distance_to(home)>240*room or player_pos.distance_to(home)>335*room)):
 		alerted = false
 		returning = true
 		route.clear()
-	elif origin in ["wave","resident_den"]:
+	elif boss:
+		alerted = true
+	elif origin in ["wave","resident_den","geyser"]:
 		alerted = true
 	elif distance > stats.forget:
 		if alerted:
@@ -273,7 +285,8 @@ func advance(delta: float, arena: Node2D) -> void:
 		waypoint = home
 		idle = stats.idle_min
 	if not alerted and not returning:
-		wander(delta)
+		if not boss:
+			wander(delta)
 		return
 	var destination := player_pos if alerted else home
 	if alerted and species=="axolotl" and distance>stats.reach:
@@ -290,6 +303,14 @@ func advance(delta: float, arena: Node2D) -> void:
 				boss.start(self,player_pos)
 				return
 			begin_attack(player_pos)
+		return
+	if species=="queen":
+		if not alerted:
+			boss.room.jump(self,home)
+			boss.room.state.landing = home
+			returning = false
+		elif rest<=0:
+			boss.room.jump(self,destination)
 		return
 	if position.distance_to(destination) < 3:
 		return
@@ -317,8 +338,6 @@ func advance(delta: float, arena: Node2D) -> void:
 	else:
 		chase = 0
 	velocity = position.direction_to(point)*stats.speed
-	if alerted and species=="queen":
-		velocity = position.direction_to(point)*maxf(stats.speed,Plant.Atlas.FAUNA[species][4]*Guardian.PURSUIT_RATE)
 	move_and_slide()
 
 
@@ -373,6 +392,8 @@ func resolve_attack(arena: Node2D) -> void:
 	if in_slash(hero) and arena.clear_path(position,hero):
 		if species=="leech":
 			attached = true
+			if arena.coop!=null:
+				victim_id = arena.coop.bodies.find_key(arena.player)
 			drain = 1.0
 			velocity = Vector2.ZERO
 			arena.hurt_player(stats.damage,position,species,false)

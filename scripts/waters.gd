@@ -1,28 +1,24 @@
 extends StaticBody2D
 
 const Atlas = preload("res://scripts/atlas.gd")
-const NAMES := ["Alder Ford","Reed Crossing","Ash Narrows"]
-const SPANS := [[480,1600],[480,-800],[3480,2480]]
-# Flooded bends and backwaters. Pools overlap to form bays and spits.
+const NAMES := ["Reed Ferry","Frost Pass","Ash Crossing"]
+const SPANS := [[-1260,-620],[2890,3960],[-350,860]]
 const POOLS := [
-	# Split the approaches to the old ford, the laboratory and the east uplands.
-	[-467,417,155,232],[-388,247,148,141],[-552,581,115,124],
-	[842,-459,247,145],[1020,-382,198,121],[1136,-550,112,224],
-	[39,-198,205,132],[-91,-327,96,167],
-	[506,1470,358,181],[774,1550,195,144],[1040,1806,143,276],
-	[-2537,182,175,419],[-2466,550,192,161],[-2222,628,164,121],
-	[-2112,-420,233,166],[-2800,1785,259,172],[-2574,1910,180,149],
-	[2670,315,200,151],[2812,222,176,170],[2572,68,128,229],
-	[3234,-645,313,133],[3385,-525,148,164],
-	[2910,1220,285,132],[2711,1379,139,165],[3480,1680,238,182],
-	[3732,1570,193,130],
-	[-1960,-1180,281,128],[-1770,-1100,173,98],[-2180,-1210,190,77],
-	[-1300,-686,213,192],[-1510,-713,137,82],[-965,1050,167,122],
-	[394,-945,138,252],[251,-762,151,145],[445,-1138,192,116],
-	[1990,-132,251,160],[2190,-60,157,95],[1810,1520,238,239],[1975,1675,170,140],
-	[4140,-520,142,245],[4005,-690,134,145],
-	[4080,864,324,152],[4290,960,158,121],[3880,742,132,162],
-	[3550,2130,249,95],[3770,2240,176,125]
+	[770,-1460,280,170],
+	[1240,-2260,128,95],
+	[3820,-2120,350,280],
+	[4950,-2380,140,150],
+	[4440,-480,510,350],
+	[4930,-700,280,200],
+	[1870,430,420,130],
+	[7960,-920,340,110],
+	[8390,-1060,190,110],
+	[7240,290,420,190],
+	[9610,-2160,240,360],
+	[3150,-240,220,140],
+	[1080,-180,100,73],
+	[4390,956,175,93],
+	[9750,1240,200,110]
 ]
 var bridges: Array[Vector2] = []
 var opened := [false,false,false,false,false,false]
@@ -36,13 +32,10 @@ var slots: Array[int] = []
 @onready var hero := $"../Player"
 
 static func axis(i: int,t: float) -> float:
-	match i:
-		0: return -1050+135*sin(t/401)+73*sin(t/165)
-		1: return Atlas.east(t)
-	return Atlas.south(t)
+	return Atlas.bank(i,t)
 
 static func at(i: int,t: float) -> Vector2:
-	return Vector2(t,axis(i,t)) if i==2 else Vector2(axis(i,t),t)
+	return Vector2(t,axis(i,t)) if i==1 else Vector2(axis(i,t),t)
 
 func reserved(p: Vector2, margin := 40.0) -> bool:
 	for dock in bridges:
@@ -61,7 +54,9 @@ func _ready() -> void:
 	for i in 3:
 		for t in SPANS[i]:
 			bridges.append(at(i,t))
-		for step in range(1980 if i==2 else -1440,4800 if i==2 else 2400,12):
+		var start := [ -3360,2290,-3360 ][i] as int
+		var end := [ -340,7770,1640 ][i] as int
+		for step in range(start,end,12):
 			var t := step+6
 			var slot := -1
 			var nearest := INF
@@ -76,12 +71,8 @@ func _ready() -> void:
 			radius += bend*(15+19*cos(t/124.0)+9*sin(t/36.0+i)+4*cos(t/12.0))
 			# Keep both sides of the biome divide in the river.
 			radius = maxf(radius,absf(drift)+32)
-			var size := Vector2(12,radius*2) if i==2 else Vector2(radius*2,12)
-			# Let the southern channel peel away below the east bridge landing.
-			if i==2 and t<2340:
-				var easing := 1.0-smoothstep(2160,2340,t)
-				drift = lerpf(drift,28,easing)
-			var normal := Vector2.DOWN if i==2 else Vector2.RIGHT
+			var size := Vector2(12,radius*2) if i==1 else Vector2(radius*2,12)
+			var normal := Vector2.DOWN if i==1 else Vector2.RIGHT
 			strip(Rect2(at(i,t)+normal*drift-size/2,size),slot)
 	for pool in POOLS:
 		var center := Vector2(pool[0],pool[1])
@@ -138,7 +129,7 @@ func nearby() -> int:
 
 func far_bank(i: int) -> bool:
 	var v: Vector2 = hero.position-bridges[i]
-	return [v.x<0,v.x>0,v.y>0][i>>1]
+	return [v.x<0,v.y<0,v.x>0][i>>1]
 
 func hint(i: int) -> String:
 	var stage := i>>1
@@ -168,14 +159,14 @@ func repair(i: int) -> bool:
 	opened[i] = true
 	sync()
 	if DisplayServer.get_name()!="headless":
-		$"../Effects"._sound("saw")
+		$"../Effects".player_sound("saw")
 	return true
 
 func objective() -> String:
 	if not field.bench_position.is_finite() and not field.learned.has("lab_kit"):
 		return "C   Craft a workbench with 2 sticks, 1 vine and 1 flint"
 	if not field.core_taken and not opened[0]:
-		return "Follow the flask signs north to recover the lab core"
+		return "Follow the flask signs northeast to recover the lab core"
 	for i in 3:
 		if i>0 and not trophies[i-1]:
 			return "Hunt the "+Atlas.FAUNA[Atlas.BOSSES[i-1]][0]+"  •  red skull"
@@ -184,9 +175,11 @@ func objective() -> String:
 	return "Hunt the Cinder Maw" if not trophies[2] else "All three guardians defeated"
 
 static func terrain(p: Vector2) -> int:
-	if p.x<=1420:
-		return 0
-	return 2 if p.y>Atlas.south(p.x)-140 else 1
+	if p.x>Atlas.bank(2,p.y)-190:
+		return 2
+	if p.x>Atlas.bank(0,p.y)+95 and p.y<Atlas.bank(1,p.x)+170:
+		return 1
+	return 0
 
 var shimmer := 0.0
 var tick := 0.0
@@ -219,7 +212,7 @@ func _draw() -> void:
 			continue
 		draw_rect(Rect2((p+offset).round(),Vector2(2+roundf(sparkle*11),2)),Color(0.89,1,0.86,sparkle*0.45))
 	for i in bridges.size():
-		draw_set_transform(bridges[i],PI/2 if i>=4 else 0.0)
+		draw_set_transform(bridges[i],PI/2 if i in [2,3] else 0.0)
 		deck(i)
 
 func deck(i: int) -> void:

@@ -45,6 +45,9 @@ static func cast_valid(record: Variant,depth := 0) -> bool:
 		return false
 	var model := Guardian.new().snapshot()
 	model.erase("quiet_seconds")
+	model.erase("room")
+	if record.has("room") and not like(record.room,Guardian.Events.new().state):
+		return false
 	if typeof(record.get("quiet_seconds",0.0)) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(record.get("quiet_seconds",0.0)) or not like(record,model):
 		return false
 	if record.pending!="" and not Guardian.MOVES.has(record.pending):
@@ -69,6 +72,8 @@ func valid(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("has_dashed",false) is bool:
 		return false
 	if not like(data,required) or data.area!="forest":
+		return false
+	if data.has("campfire") and (not data.campfire is Vector2 or not Atlas.BOUNDS.has_point(data.campfire)):
 		return false
 	if data.has("trials") and not preload("res://scripts/trials.gd").valid(data.trials):
 		return false
@@ -156,7 +161,9 @@ func valid(data: Variant) -> bool:
 		var actor: Variant = combat.actors[key]
 		if not actor is Dictionary or actor.get("species") not in Atlas.FAUNA or not actor.has_all(["route","repath","velocity","boss","origin","den","retreat","reach","warning","recovery","position","home","hp","alerted","windup","target","rest","idle","waypoint","returning","random"]):
 			return false
-		if not like(actor,initial.combat.actors.values()[0]) or not actor.get("launch_point",actor.position) is Vector2:
+		var actor_model: Dictionary = initial.combat.actors.values()[0].duplicate()
+		actor_model.erase("hp_cap")
+		if not like(actor,actor_model) or not actor.get("launch_point",actor.position) is Vector2:
 			return false
 		if actor.get("attack_facing",1.0) not in [-1.0,1.0]:
 			return false

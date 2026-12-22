@@ -60,11 +60,11 @@ func run() -> void:
 	guide.show_page(0)
 	var ruin: Vector2 = f.ruin_position+Vector2(0,60)
 	check(ruin.distance_to(p.position)>1400 and not c.path(p.position,ruin,false).is_empty(),"remote lab before bridges")
-	for bend in [Vector2(431,-481),Vector2(1436,-566)]:
+	for bend in [Atlas.TRAILS[0][2],Atlas.TRAILS[0][3]]:
 		check(not c.path(p.position,bend,false).is_empty() and not c.path(bend,ruin,false).is_empty(),"lab approach "+str(bend))
 	for i in 3:
 		var center: Vector2 = Atlas.LAIRS[i]
-		check(p.test_move(Transform2D(0,center),Vector2.RIGHT*360*Atlas.arena_scale(Atlas.BOSSES[i])),"solid arena ridge")
+		check(p.test_move(Transform2D(0,center),Vector2.RIGHT*380*Atlas.arena_scale(Atlas.BOSSES[i])),"solid arena ridge")
 		for angle in world.highlands.GATES[i]:
 			var gate := Vector2.RIGHT.rotated(angle)*380*Atlas.arena_scale(Atlas.BOSSES[i])
 			check(not p.test_move(Transform2D(0,center),gate),"clear gate "+str(i)+" "+str(angle))
@@ -76,7 +76,11 @@ func run() -> void:
 		guardian.alerted = true
 		p.position = guardian.home+outward*370*Atlas.arena_scale(Atlas.BOSSES[i])
 		guardian.advance(0.02,c)
-		check(not guardian.alerted and guardian.velocity.dot(outward)<0,"guardian returns to arena "+str(i))
+		if i==1:
+			check(not guardian.alerted and guardian.boss.room.state.flight>0 and guardian.boss.room.state.landing==guardian.home,"queen jumps home")
+			guardian.boss.room.state.flight = 0.0
+		else:
+			check(not guardian.alerted and guardian.velocity.dot(outward)<0,"guardian returns to arena "+str(i))
 		guardian.position = guardian.home
 	p.position = start
 	var starting_lights := 0
@@ -109,7 +113,7 @@ func run() -> void:
 			if stage==3:
 				break
 		var i := 2*stage
-		var dir := [Vector2.LEFT,Vector2.RIGHT,Vector2.DOWN][stage] as Vector2
+		var dir := [Vector2.LEFT,Vector2.UP,Vector2.RIGHT][stage] as Vector2
 		var dock: Vector2 = w.bridges[i]
 		check(close_to(seen,dock-dir*145),"reach dock")
 		p.position = w.bridges[i+1]-dir*140
@@ -129,7 +133,7 @@ func run() -> void:
 		f.bag.insert(f.Pack.make("cord",2))
 		if stage>0:
 			check(not w.repair(i),"requires boss")
-			c.strike(c.get_node(Atlas.BOSSES[stage-1]),999)
+			c.strike(c.get_node(Atlas.BOSSES[stage-1]),9999)
 		check(w.repair(i) and f.bag.total("cord")==0,"repair once")
 		await physics_frame
 		check(not p.test_move(p.transform,dir*280),"clear bridge")

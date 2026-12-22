@@ -133,7 +133,7 @@ func run() -> void:
 			await physics_frame
 		for i in 20:
 			await physics_frame
-		assert(net.roster[guest].hp==50)
+		assert(net.roster[guest].hp==20)
 		print("Revive passed")
 		for i in 125:
 			await physics_frame

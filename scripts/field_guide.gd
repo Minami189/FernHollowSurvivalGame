@@ -25,7 +25,7 @@ func accessible(g: Node,p: Vector2) -> bool:
 	if g.field.summoned_once:
 		return true
 	var camp: Vector2 = g.session.fire.position
-	if not p.is_finite() or Atlas.region(p)!=0 or p.distance_to(camp)>1300:
+	if not p.is_finite() or Atlas.region(p)!=Atlas.region(camp) or p.distance_to(camp)>1300:
 		return false
 	if not checked.has(p) or g.arena.dirty:
 		if g.arena.dirty:

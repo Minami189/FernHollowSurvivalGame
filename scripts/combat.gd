@@ -65,7 +65,7 @@ func _spawn(id: String, point: Vector2, species := "briar") -> CharacterBody2D:
 	creature.species = species
 	creature.stats = creature.stats.duplicate()
 	creature.stats.loot = info[1]
-	creature.stats.health = info[3]
+	creature.stats.health = info[3]*3 if species in Atlas.BOSSES else info[3]
 	var floor_speed: float = player.settings.walk_speed*MIN_WALK_RATIO
 	creature.stats.speed = maxf(info[4],floor_speed)
 	creature.stats.roam_speed = maxf(creature.stats.roam_speed,floor_speed)
@@ -93,7 +93,7 @@ func snapshot() -> Dictionary:
 		actors[str(creature.name)] = {"hit_stop":creature.hit_stop,"push":creature.push,"charge":creature.charge,"chase":creature.chase,"calm":creature.calm,"going_home":creature.going_home,"slot":creature.slot_id,"giant":creature.giant,"attached":creature.attached,"angry":creature.angry,"drain":creature.drain,"stunned":creature.stunned,"route":creature.route,"repath":creature.repath,"velocity":creature.velocity,"boss":creature.boss.snapshot() if creature.boss else {},"origin":creature.origin,"grass":creature.grass_time,"den":creature.den_id,"retreat":creature.retreat,
 			"reach":creature.stats.reach,"warning":creature.stats.windup,"recovery":creature.stats.recovery,
 			"species":creature.species,"position":creature.position,"home":creature.home,
-			"hp":creature.life.current,"alerted":creature.alerted,"windup":creature.windup,
+			"hp":creature.life.current,"hp_cap":creature.life.maximum,"alerted":creature.alerted,"windup":creature.windup,
 			"barrier":creature.barrier,"target":creature.target,"rest":creature.rest,"idle":creature.idle,
 			"waypoint":creature.waypoint,"returning":creature.returning,"random":creature.wander_rng.state}
 		if creature.windup>0:
@@ -148,6 +148,8 @@ func restore(data: Dictionary) -> void:
 		actor.charge = record.get("charge",Vector2.ZERO)
 		actor.position = record.position
 		actor.life.current = record.hp
+		if actor.boss:
+			actor.life.current = clampf(record.hp*actor.life.maximum/float(record.get("hp_cap",Atlas.FAUNA[actor.species][3])),0,actor.life.maximum)
 		actor.alerted = record.alerted
 		actor.windup = record.windup
 		actor.barrier = record.get("barrier",false)
@@ -179,7 +181,7 @@ var walls: Array[Vector2i] = []
 
 func update_grid() -> void:
 	if dirty:
-		grid.region = Rect2i(-160,-72,400,192)
+		grid.region = Rect2i(-15,-168,520,250)
 		grid.cell_size = Vector2.ONE*CELL
 		grid.offset = Vector2.ONE*CELL/2
 		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -234,6 +236,20 @@ func path(start: Vector2, end: Vector2,partial := true) -> PackedVector2Array:
 func clear_path(start: Vector2, end: Vector2) -> bool:
 	var query := PhysicsRayQueryParameters2D.create(start,end,1)
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+func boss_hit(body: CharacterBody2D,amount: float,source: Vector2,attacker: String,effect: String) -> void:
+	var previous := player
+	player = body
+	var health: float = survival.health
+	if body.dash_left<=0 and body.shield_time<=0:
+		hurt_player(amount,source,attacker)
+	player = previous
+	if survival.health>=health:
+		return
+	match effect:
+		"tail": body.recoil *= sqrt(5.0)
+		"furball": body.stun_time = 0.42
+		"rift": body.slow_time = maxf(2.4,body.slow_time)
 
 func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knockback := true) -> void:
 	if coop!=null and coop.host and player!=coop.hero:
@@ -302,6 +318,7 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		if enemy.species not in Atlas.GAME and trials.levels.has("Harvest") and survival.health>0:
 			survival.heal(trials.levels.Harvest)
 		if enemy.boss:
+			enemy.boss.room.clear(enemy,self)
 			var index := Atlas.BOSSES.find(enemy.species)
 			var trophies: Array = $"../Waters".trophies
 			if str(enemy.name) in Atlas.BOSSES and not trophies[index]:
@@ -405,7 +422,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if creature.position.distance_to(point) <= 22*creature.get_node("Shape").scale.x:
 					enemy_click = true
 					break
-			if not enemy_click and field.clicked_resource(point):
+			if id not in Pack.SWORDS and id!="pike" and not enemy_click and field.clicked_resource(point):
 				get_viewport().set_input_as_handled()
 				return
 			held = true
@@ -466,13 +483,18 @@ func _physics_process(delta: float) -> void:
 		if creature not in enemies:
 			continue
 		if coop!=null:
-			player = coop.nearest(creature.position)
+			player = coop.nearest(creature.position,creature if creature.boss else null)
+			if creature.attached and creature.victim_id!=0:
+				var id: int = creature.victim_id
+				if coop.roster.has(id) and coop.roster[id].hp>0 and coop.bodies.has(id):
+					player = coop.bodies[id]
+				else:
+					creature.attached = false
+					creature.victim_id = 0
 		if creature.boss:
 			creature.boss.recover(creature,delta)
-		if creature.stunned>0 or creature.grass_time>0 or creature.origin in ["wave","retreat","founder","keeper","resident_den"] or creature.position.distance_squared_to(player.position)<1100000 or creature.alerted:
+		if creature.boss or creature.stunned>0 or creature.grass_time>0 or creature.origin in ["wave","retreat","founder","keeper","resident_den"] or creature.position.distance_squared_to(player.position)<1100000 or creature.alerted:
 			creature.advance(delta,self)
-		elif creature.boss:
-			creature.boss.tick_cooldowns(delta)
 		if coop!=null:
 			player = coop.hero
 	queue_redraw()

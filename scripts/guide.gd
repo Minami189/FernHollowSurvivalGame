@@ -203,16 +203,17 @@ func perform(key: int) -> void:
 	var foe := id in Atlas.FAUNA
 	if key==KEY_L:
 		var w: Dictionary = field.bag.slots[field.selected]
-		if w.is_empty() or Pack.CATALOG[w.id].damage<=0:
+		if w.is_empty() or (Pack.CATALOG[w.id].damage<=0 and w.id!="pick"):
 			status = "Hold a weapon first"
 			return
 		var lv: int = arena.implants.level(w)
 		if lv>=4:
 			status = "Already mastered"
 			return
-		w.xp = arena.implants.XP[lv+1]
-		w.socket_tip = true
-		status = "Held weapon   •   Level %d"%(lv+1)
+		Pack.set_xp(w,arena.implants.XP[lv+1])
+		if w.id!="pick":
+			w.socket_tip = true
+		status = "Held item   •   Level %d"%(lv+1)
 		return
 	if key==KEY_ENTER:
 		if id in GEAR:
@@ -271,23 +272,22 @@ func draw_map() -> void:
 	for i in 120:
 		for j in 58:
 			var p := MAP.position+Vector2(i,j)*6
-			var zone := Atlas.region(Atlas.BOUNDS.position+Vector2(i,j)*66.667)
-			var west: bool = Atlas.BOUNDS.position.x+i*66.667<water_axis(Atlas.BOUNDS.position.y+j*66.667)
+			var world_point := Atlas.BOUNDS.position+Vector2(i,j)*6/MAP.size*Atlas.BOUNDS.size
+			var zone := Atlas.region(world_point)
+			var west := world_point.x<water_axis(world_point.y)
 			draw_rect(Rect2(p,Vector2(6,6)),Color("485224") if west else [Color("536034"),Color("92abc7"),Color("8c5040")][zone])
-	draw_line(project(Vector2(800,0)),project(Vector2(800,480)),Color("c2a575"),2)
-	draw_line(project(Vector2(0,480)),project(Vector2(2160,480)),Color("cf9965"),4)
 	for trail in Atlas.TRAILS:
 		var points := PackedVector2Array()
 		for p in trail:
 			points.append(project(p))
 		draw_polyline(points,Color("deb378"),2,true)
-	draw_circle(project(Atlas.LAIRS[0]),30,Color("52896a"))
+	draw_circle(project(Atlas.LAIRS[0]),31,Color("52896a"))
 	for stone in field.get_parent().highlands.rocks:
 		draw_circle(project(stone),4,Color("463734"))
 		draw_circle(project(stone)-Vector2(0,1),2,Color("ac9164"))
 	var water := $"../../Waters"
 	for box in water.banks:
-		draw_rect(Rect2(project(box.position),box.size*0.09+Vector2.ONE),Color("9baa44") if box.position.x< -730 else [Color("418ca2"),Color("cff8ff"),Color("281623")][water.terrain(box.get_center())])
+		draw_rect(Rect2(project(box.position),box.size*MAP.size/Atlas.BOUNDS.size+Vector2.ONE).intersection(MAP),Color("9baa44") if box.get_center().x<water_axis(box.get_center().y)+135 else [Color("418ca2"),Color("cff8ff"),Color("281623")][water.terrain(box.get_center())])
 	draw_texture_rect(exploration.fog(),Rect2(MAP.position-Vector2.ONE,MAP.size+Vector2(2,4)),false)
 	draw_rect(MAP.grow(2),Color("76583b"),false,4)
 	for i in water.bridges.size():
@@ -316,7 +316,7 @@ func draw_map() -> void:
 			draw_circle(point,9,Color("852640"))
 			draw_string(ThemeDB.fallback_font,point+Vector2(-5,5),"☠",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color.WHITE)
 	for i in 3:
-		var p: Vector2 = [Vector2(83,350),Vector2(607,91),Vector2(590,393)][i]
+		var p: Vector2 = [Vector2(85,155),Vector2(299,107),Vector2(588,270)][i]
 		if not exploration.known(Atlas.BOUNDS.position+(p-MAP.position)/MAP.size*Atlas.BOUNDS.size):
 			continue
 		draw_string_outline(ThemeDB.fallback_font,p,Atlas.REGIONS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,16,4,PAPER)
@@ -338,9 +338,19 @@ func draw_map() -> void:
 		var lab := project(field.ruin_position)
 		draw_circle(lab,7,PAPER)
 		draw_circle(lab,4,MINT)
-		draw_string(ThemeDB.fallback_font,lab+Vector2(-84,4),"Old lab",HORIZONTAL_ALIGNMENT_RIGHT,72,14,Color.WHITE)
+		draw_string(ThemeDB.fallback_font,lab+Vector2(-44,25),"Old lab",HORIZONTAL_ALIGNMENT_RIGHT,72,14,Color.WHITE)
 	if exploration.known(garden.session.fire.position):
 		draw_circle(project(garden.session.fire.position),7,GOLD)
+	var net = arena.coop
+	if net!=null:
+		for id in net.roster:
+			if id==multiplayer.get_unique_id():
+				continue
+			var peer: Dictionary = net.roster[id]
+			var marker := project(peer.pos)
+			draw_circle(marker,7,Art.INK)
+			draw_circle(marker,5,Color(net.COLORS[peer.color]))
+			Art.label(self,marker-Vector2(0,14),peer.username,Art.CREAM,12)
 	draw_circle(project(garden.player.position),6,Color.WHITE)
 	text_at(30,439,"Gold  Repair    Grey  Shortcut    Diamond  Grove    Ring  Den    Red  Boss    White  Player",GOLD)
 	var trials = arena.trials

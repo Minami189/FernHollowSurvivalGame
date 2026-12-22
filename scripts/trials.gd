@@ -47,6 +47,13 @@ func drop(at: Vector2) -> void:
 	drops.append({"point":at,"cards":offers.pop_back()})
 
 func pickup(at: Vector2) -> bool:
+	var entry := take_drop(at)
+	if entry.is_empty():
+		return false
+	offers.append(entry.cards)
+	return true
+
+func take_drop(at: Vector2) -> Dictionary:
 	var best := 95.0
 	var selected := -1
 	for i in drops.size():
@@ -54,10 +61,7 @@ func pickup(at: Vector2) -> bool:
 		if d<=best:
 			best = d
 			selected = i
-	if selected<0:
-		return false
-	offers.append(drops.pop_at(selected).cards)
-	return true
+	return {} if selected<0 else drops.pop_at(selected)
 
 func draw_drops(canvas: Node2D) -> void:
 	var clock := Time.get_ticks_msec()*0.004

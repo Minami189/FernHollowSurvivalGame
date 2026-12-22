@@ -69,6 +69,8 @@ const COLORS := {
 @export_range(0,8) var shake_pixels := 4.0
 const SHAKE_TIME := 0.17
 var voices: Dictionary = {}
+var remote_voices := {}
+var remote_step := 0
 var healing := {}
 const HEAL_TIME := 0.92
 var particles: Array[Dictionary] = []
@@ -84,7 +86,7 @@ func _ready() -> void:
 		_sound("growl",-4)
 		_sound("claw",3))
 	$"../Garden".healed.connect(_heal)
-	$"../Combat".attacked.connect(_sound)
+	$"../Combat".attacked.connect(player_sound)
 	$"../Garden".plant_effect.connect(_plant_effect)
 	process_physics_priority = 2
 	field.collected.connect(func(_id: String,_count: int,fresh: bool,_recipes: PackedStringArray) -> void:
@@ -101,10 +103,15 @@ func _ready() -> void:
 		voice.name = kind
 		add_child(voice)
 		voices[kind] = voice
+		if kind in PLAYER_CUES:
+			var other := voice.duplicate() as AudioStreamPlayer
+			other.name = "Remote_"+kind
+			add_child(other)
+			remote_voices[kind] = other
 	set_process(false)
 
 func _exit_tree() -> void:
-	for voice in voices.values():
+	for voice in voices.values()+remote_voices.values():
 		voice.stop()
 
 func _plant_effect(cue: String, point: Vector2, tint: Color) -> void:
@@ -130,11 +137,35 @@ func _plant_effect(cue: String, point: Vector2, tint: Color) -> void:
 	set_process(true)
 	queue_redraw()
 
-func _sound(kind: String, attenuation := 0.0) -> void:
+func distance_gain(point: Vector2) -> float:
+	return 1.0-smoothstep(80.0,620.0,point.distance_to(field.player.position))
+
+const PLAYER_CUES := ["grass","dirt","swing","spore","eat","fire","boil","saw","thump"]
+func player_sound(kind: String) -> void:
+	_sound(kind)
+	var net = field.network()
+	if kind in PLAYER_CUES and net!=null and net.ready_to_play and not net.dedicated:
+		if net.host:
+			net.send_world_sound(kind,field.player.position)
+		else:
+			net.relay_player_sound.rpc_id(1,net.revision,kind)
+
+func world_sound(kind: String,point: Vector2,broadcast := true) -> void:
+	var net = field.network()
+	if broadcast and net!=null and net.host:
+		net.send_world_sound(kind,point)
+	var gain := distance_gain(point)
+	if gain>0:
+		_sound(kind,linear_to_db(gain),not broadcast and remote_voices.has(kind))
+
+func _sound(kind: String, attenuation := 0.0, remote := false) -> void:
 	if DisplayServer.get_name()=="headless":
 		return
-	var voice: AudioStreamPlayer = voices[kind]
-	if kind == "grass":
+	var voice: AudioStreamPlayer = remote_voices[kind] if remote else voices[kind]
+	if remote and kind=="grass":
+		voice.stream = GRASS_STEPS[remote_step]
+		remote_step = (remote_step+1)%GRASS_STEPS.size()
+	elif kind == "grass":
 		voice.stream = GRASS_STEPS[grass_index]
 		grass_index = (grass_index + 1) % GRASS_STEPS.size()
 	voice.pitch_scale = rng.randf_range(0.95,1.05)
@@ -158,16 +189,16 @@ func _physics_process(delta: float) -> void:
 		voices.whisper.stop()
 	last_exposure = exposure
 	var speed: float = field.player.get_real_velocity().length()
-	if speed < 1 or speed > field.player.settings.walk_speed + 1:
+	if speed < 1 or speed > field.player.settings.walk_speed + field.player.speed_bonus + 1:
 		walked = 0
 		return
 	walked += speed * delta
 	if walked >= stride_length:
 		walked -= stride_length
-		_sound(get_parent().surface_at(field.player.position))
+		player_sound(get_parent().surface_at(field.player.position))
 
 func _on_processed(kind: String) -> void:
-	_sound(kind)
+	player_sound(kind)
 	if kind == "boil":
 		for i in 15:
 			particles.append({"bubble":true,"time":-i*0.048,"life":rng.randf_range(0.38,0.61),
@@ -177,7 +208,7 @@ func _on_processed(kind: String) -> void:
 func _on_struck(key: String) -> void:
 	var site: Dictionary = field.sites[key]
 	var kind: String = site.id
-	_sound(kind)
+	world_sound(kind,site.pos)
 	shaking = key
 	shake_left = SHAKE_TIME
 	var center: Vector2 = site.pos + Vector2(0,-14)

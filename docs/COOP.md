@@ -80,7 +80,7 @@ interact, E for inventory, C to craft, R for reload or repair, V for
 the map and L for augments. Menus leave the world running.
 
 Colored names identify teammates. Hold F near a teammate’s grave for two seconds to revive
-a downed friend at 50 HP. Only a team wipe returns everyone to dawn.
+a downed friend at 20 HP. A team wipe returns everyone to dawn at 20 HP. Mobile allies stop attacking when their owner is down.
 The dedicated server pauses when empty. The dedicated server prints LAN addresses on startup. Add --public-ip to
 request a public address lookup via ipify. It saves the shared forest
 in user://dedicated and imports the old campaign_coop.dat on first use.
@@ -133,3 +133,12 @@ Before wider testing, connect through the deployed URL on two separate networks.
 Use the same build on every machine. The host chooses a visible living player for wild Spittermelon and Rosebalm attacks, shares their aim and warning, and checks hits for the entire party. Seeds, petals, quills and Frost Maw shots share one reliable stream of launches and removals. Guests animate travel between updates. A side shot can hit a different player from the one being targeted.
 
 Run tests/shared_bullets.gd with a playing host and two guests using separate profiles and the same connection arguments as tests/expedition.gd. All three should see the warning and four shot types. The central and side seeds each deal nine damage to a different guest. Check user://Seeds.png on each graphical client and confirm all three report cleanup.
+
+Teammates appear on the V map in their roster colors. Lantern Imps provide light for the party. The host grants each augment and vault reward to the first eligible player who claims it. Vault rewards and augment drops are shared world objects.
+
+
+## Crossroads co-op
+
+Host and guests need the same version. Footsteps, swings, shots, eating, crafting, stoking and player hit sounds fade between 80 and 620 units. A separate set of audio players keeps teammates from interrupting your own sounds. On exit, the game stops the music before closing the audio driver.
+
+Hover over the campfire within 200 units and press M to begin a move. Click an open grid tile near your character to place it, or cancel with Esc. The host checks that the fire is still at the selected location and the destination is usable. The old location keeps providing warmth until placement. Fuel and position are shared and saved with the world.
