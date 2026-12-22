@@ -27,7 +27,20 @@ var rng := RandomNumberGenerator.new()
 func origin() -> Vector2:
 	return (size*0.5-Vector2(390,241)).floor()
 
+func open_settings() -> void:
+	book.dragging = -1
+	page = 8
+	queue_redraw()
+
 func show_page(value: int) -> void:
+	if page==8 and value==0:
+		if book.dragging>=0:
+			book.Pref.save()
+		page = 0
+		queue_redraw()
+		if not get_node("../..").online:
+			$"../../Journal".panel.show()
+		return
 	if value==2 and not get_node("../..").testing_enabled():
 		return
 	if page==0 and (get_tree().paused or (field.opened and value!=6)):
@@ -62,8 +75,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 var offset_cards := 0
+var book := preload("res://scripts/field_book.gd").new()
 
 func _input(event: InputEvent) -> void:
+	if page in [7,8]:
+		book.input(self,event)
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
+	if page==0 and not field.opened and not get_tree().paused and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		if book.shortcut(size).has_point(event.position):
+			arena.held = false
+			arena.requested = false
+			book.start(field)
+			show_page(7)
+			get_viewport().set_input_as_handled()
+			return
 	if page==6:
 		sockets.input(self,event)
 		get_viewport().set_input_as_handled()
@@ -418,7 +445,7 @@ func draw_blessings() -> void:
 		var info: Array = trials.GIFTS[key]
 		var box := blessing_box(i)
 		var center := box.get_center()
-		if trials.levels.is_empty():
+		if trials.levels.is_empty() and not preload("res://scripts/preferences.gd").skip:
 			var tip := center-Vector2(0,box.size.y/2+3)
 			draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(-8,-10),tip+Vector2(8,-10)]),GOLD)
 		Art.panel(self,box,15,Color("694831") if box.has_point(get_local_mouse_position()) else PAPER)
@@ -456,6 +483,9 @@ func _draw() -> void:
 	if page==0:
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("231813ce"))
+	if page in [7,8]:
+		book.paint(self)
+		return
 	if page==6:
 		sockets.paint(self)
 		return

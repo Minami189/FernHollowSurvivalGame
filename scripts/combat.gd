@@ -115,6 +115,8 @@ func restore(data: Dictionary) -> void:
 		creature.queue_free()
 	enemies.clear()
 	for id in data.actors:
+		if id=="LabGuard2":
+			continue
 		var record: Dictionary = data.actors[id]
 		var actor := _spawn(id,record.home,record.get("species","briar"))
 		actor.grass_time = record.get("grass",0.0)

@@ -93,6 +93,7 @@ func _ready() -> void:
 	field.processed.connect(_on_processed)
 	for kind in SOUNDS:
 		var voice := AudioStreamPlayer.new()
+		voice.bus = "Game"
 		voice.stream = SOUNDS[kind]
 		if kind in ["growl","claw"]:
 			voice.process_mode = Node.PROCESS_MODE_ALWAYS

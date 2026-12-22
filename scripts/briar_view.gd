@@ -28,6 +28,7 @@ var voice := AudioStreamPlayer2D.new()
 var random := RandomNumberGenerator.new()
 
 func _ready() -> void:
+	voice.bus = "Game"
 	add_child(bars)
 	bars.draw.connect(draw_status)
 	clock = random.randf_range(0,6)

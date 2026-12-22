@@ -152,7 +152,10 @@ func run() -> void:
 		if enemy.origin=="guard" and enemy.den_id==-1:
 			patrol += 1
 			check(not enemy.test_move(enemy.transform,Vector2.RIGHT),"guard on clear lab ground")
-	check(patrol==3,"single lab patrol")
+			check(enemy.species=="briar","lab guard type")
+	check(patrol==2,"single lab patrol")
+	for den in wild.dens:
+		check(den.pos.distance_to(ruin)>=800,"den away from lab")
 	for i in 3:
 		p.position = Atlas.VAULTS[i]+Vector2.DOWN*42
 		wild.approach_vaults()

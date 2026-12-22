@@ -138,6 +138,8 @@ func refresh(g: Node) -> void:
 	var bag: Pack = f.bag
 	point("")
 	recipe_index = -1
+	if preload("res://scripts/preferences.gd").skip:
+		return
 	if not f.summoned_once:
 		tutorial(g)
 	if not g.arena.trials.route.is_empty():
@@ -237,6 +239,8 @@ func tutorial(g: Node) -> void:
 		point("Lantern Imp  •  Collect a Briar husk to mix with Light Plant matter",closest if closest.is_finite() else fallback(g,"husk"))
 
 func paint(hud: Control,g: Node) -> void:
+	if preload("res://scripts/preferences.gd").skip:
+		return
 	var teach_dash: bool = not g.player.has_dashed and g.allies.is_empty()
 	if message.is_empty() and not teach_dash:
 		return

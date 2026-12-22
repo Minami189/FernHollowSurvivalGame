@@ -143,6 +143,8 @@ func _draw() -> void:
 	var t := s.tuning
 	var mid := size.x / 2
 	status_dials()
+	if not garden.field.opened and not get_tree().paused and $"../Guide".page==0:
+		$"../Guide".book.shortcuts(self,garden.field)
 	if not get_tree().paused and not garden.field.opened and session.speed==1 and session.player.get_node("Avatar").wake<0:
 		if not garden.arena.trials.teaching(session.player.position) and garden.arena.trials.celebration<=0:
 			guide.paint(self,garden)
@@ -220,7 +222,8 @@ func _draw() -> void:
 			var rest: int = ceili(w.get("implant_rest",0))
 			stamp(12,size.y-112,"G   •   "+("Ready" if rest==0 else "%d s"%rest),MINT,112)
 		garden.arena.trials.paint(self)
-		garden.arena.trials.hint(self,garden.arena)
+		if not preload("res://scripts/preferences.gd").skip:
+			garden.arena.trials.hint(self,garden.arena)
 	if get_tree().paused:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("211713bc"))
 		var text := "PAUSED     /     P to resume     /     F5 to save or restart"

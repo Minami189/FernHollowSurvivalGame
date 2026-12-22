@@ -151,6 +151,8 @@ static func settle(world: Node2D,actor: CharacterBody2D,day: int) -> void:
 					var gap := actor.position.distance_to(candidate)
 					if gap>=minimum or world.near_den(candidate,320) or Atlas.travel_lane(candidate):
 						continue
+					if candidate.distance_to(world.arena.field.ruin_position)<800:
+						continue
 					if candidate.distance_to(world.session.fire.position)<world.rules.camp_radius:
 						continue
 					if actor.species in Atlas.REGIONAL and not world.in_region(candidate,Atlas.REGIONAL.find(actor.species)):

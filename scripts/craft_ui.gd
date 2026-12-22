@@ -38,7 +38,7 @@ func _refresh() -> void:
 func _filter(station: String) -> void:
 	if field.crafting_open:
 		field.update_guide()
-	guided = -1 if field.summoned_once else field.guide.recipe_index
+	guided = -1 if not field.guiding() else field.guide.recipe_index
 	rows.clear()
 	first = 0
 	for i in Book.RECIPES.size():
@@ -63,12 +63,12 @@ func _filter(station: String) -> void:
 	timer = 0
 
 func origin() -> Vector2:
-	return (size/2 - Vector2(336,196 if field.summoned_once else 212)).floor()
+	return (size/2 - Vector2(336,196 if not field.guiding() else 212)).floor()
 
 func _process(delta: float) -> void:
 	visible = field.crafting_open and not get_tree().paused
 	if visible:
-		if guided!=(-1 if field.summoned_once else field.guide.recipe_index):
+		if guided!=(-1 if not field.guiding() else field.guide.recipe_index):
 			_filter(field.active_station)
 		timer -= delta
 		queue_redraw()
@@ -109,8 +109,8 @@ func make() -> void:
 		return
 	var product: String = Book.RECIPES[choice].title
 	var result := field.craft(choice)
-	if filters.tab==6 or not field.summoned_once:
-		if result.is_empty() and not field.summoned_once:
+	if filters.tab==6 or field.guiding():
+		if result.is_empty() and field.guiding():
 			filters.tab = 0
 			filters.query = ""
 		_filter(field.active_station)
@@ -202,7 +202,7 @@ func _draw() -> void:
 	label(20,31,"HAND CRAFTING" if field.active_station == "" else field.active_station.to_upper(),MINT,17)
 	label(306,30,"Pack + nearby chest" if field.reserve()!=null else "Pack only",GOLD)
 	label(548,30,"C / Esc   Close" if field.active_station == "" else "F / Esc   Close",DIM)
-	if not field.summoned_once:
+	if field.guiding():
 		guidance()
 	if rows.is_empty():
 		label(26,96,"No matching recipes yet",GOLD,19)

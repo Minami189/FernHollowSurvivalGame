@@ -25,6 +25,7 @@ var wanted := ""
 @onready var journal := $"../Journal"
 
 func _ready() -> void:
+	music.bus = "Music"
 	music.name = "Music"
 	add_child(music)
 	arena.attacked.connect(on_action)

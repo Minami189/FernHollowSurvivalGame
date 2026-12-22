@@ -76,8 +76,11 @@ func toggle() -> void:
 	queue_redraw()
 
 func select(action: String) -> void:
+	if net.leaving:
+		return
 	match action:
 		"menu","back": toggle()
+		"settings": net.world.get_node("Overlay/Guide").open_settings()
 		"lan": copy_value(local[selected])
 		"next": selected = (selected+1)%local.size()
 		"find": lookup()
@@ -90,15 +93,17 @@ func select(action: String) -> void:
 			notice = net.journal.rooms.error if failed else "World saved"
 		"discard":
 			discard = true
-			net.leave(false)
+			net.finish_leave(false)
 		"leave": net.leave(true)
 		"quit": net.leave(false)
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
+	if net.world.get_node("Overlay/Guide").page==8:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode in [KEY_F5,KEY_F9,KEY_ESCAPE]:
-			if not opened and event.keycode==KEY_ESCAPE and (net.f.opened or net.world.get_node("Overlay/Guide").page!=0):
+			if not opened and event.keycode==KEY_ESCAPE and (net.f.opened or net.garden.active or net.world.get_node("Overlay/Guide").page!=0):
 				return
 			toggle()
 			get_viewport().set_input_as_handled()
@@ -120,6 +125,8 @@ func button(key: String,title: String,x: int,y: int,w: int) -> void:
 
 func _draw() -> void:
 	buttons.clear()
+	if net.world.get_node("Overlay/Guide").page==8:
+		return
 	var mid := (size/2).floor()
 	if not opened:
 		if net.f.opened or net.world.get_node("Overlay/Guide").page!=0:
@@ -133,8 +140,15 @@ func _draw() -> void:
 	var hosting: bool = net.playing_host and net.ready_to_play
 	var offset := 0 if hosting else -101
 	Art.panel(self,Rect2(mid-Vector2(268,209+offset),Vector2(536,418+offset*2)),22)
-	var title := "World %d   •   %d / 4 players"%[net.room_slot,net.roster.size()] if hosting else "Multiplayer"
-	Art.label(self,mid+Vector2(0,-175-offset),title,Art.CREAM,22)
+	var title: String = "World %d   •   %d / 4 players"%[net.room_slot,net.roster.size()] if hosting else net.username
+	Art.label(self,mid+Vector2(0,-175-offset),title+"   •   "+net.username if hosting else title,Art.CREAM,17)
+	if net.ready_to_play and not net.relay_lost:
+		var gear := Rect2(mid+Vector2(202,-194-offset),Vector2(38,38))
+		buttons.settings = gear
+		Art.rim(self,gear.get_center(),18,gear.has_point(get_local_mouse_position()))
+		Art.glyph(self,"gear",gear.get_center(),1)
+		if gear.has_point(get_local_mouse_position()):
+			Art.label(self,gear.get_center()+Vector2(0,32),"Settings")
 	if hosting and net.relay:
 		if net.invite!="":
 			Art.label(self,mid+Vector2(0,-130),"Online   •   Private invite",Art.SAGE,17)
@@ -161,10 +175,10 @@ func _draw() -> void:
 		Art.label(self,mid+Vector2(0,9),"Send the IP and room code privately. Friends join with F5 → F9.",Art.BRASS,13)
 		button("save","Save world",-239,37,478)
 	Art.label(self,mid+Vector2(0,96+offset),notice if notice else ("Leaving ends the session for everyone." if hosting else "The world keeps running while this menu is open."),Art.SAGE,14)
-	button("leave","Save & return to worlds" if hosting else "Leave to worlds",-239,119+offset,273)
+	button("leave","Save & return to worlds" if net.ready_to_play else "Leave to worlds",-239,119+offset,273)
 	if failed:
 		button("discard","Quit without saving",43,119+offset,196)
 	else:
-		button("quit","Save & quit" if hosting else "Quit game",43,119+offset,196)
+		button("quit","Save & quit" if net.ready_to_play else "Quit game",43,119+offset,196)
 	Art.label(self,mid+Vector2(0,178+offset),"Esc    Back",Art.BRASS,14)
 	buttons.back = Rect2(mid+Vector2(-80,160+offset),Vector2(160,35))

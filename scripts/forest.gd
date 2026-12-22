@@ -56,6 +56,7 @@ func frost_crowns() -> void:
 var online := false
 
 func _enter_tree() -> void:
+	preload("res://scripts/preferences.gd").load_settings()
 	var args := OS.get_cmdline_user_args()
 	online = args.has("--dedicated") or args.has("--host") or args.has("--join")
 	if online:

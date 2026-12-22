@@ -27,7 +27,7 @@ only need this build and an invite. No VPN or router setup is required.
 Anyone with the invite can join until the host leaves or the relay restarts.
 Use only trusted friends and trusted relay operators. The connection uses
 TLS to the service. The operator can see game traffic. A disconnected host
-can save and reopen the world to create a fresh invite. Guests rejoin fresh.
+can save and reopen the world to create a fresh invite. Guests can return with their username.
 The free service has usage limits. Monitor bandwidth in the Render dashboard.
 
 Direct IP • Host & Play
@@ -72,20 +72,35 @@ the host's Radmin window. Share that address and the game room code.
 All players and dedicated servers must update together.
 Alternatively launch directly from PowerShell with the server address.
 
-    & ".\Fern Hollow.exe" -- --join 127.0.0.1 --code RoomCode42
+    & ".\Fern Hollow.exe" -- --join 127.0.0.1 --code RoomCode42 --username Fern
 
 Move with WASD, aim with the mouse and dash with Space. Left-click to
 use the selected item or attack. Select hotbar slots with 1–8. Use F to
 interact, E for inventory, C to craft, R for reload or repair, V for
 the map and L for augments. Menus leave the world running.
 
-Colored markers identify teammates. Hold F near a teammate’s grave for two seconds to revive
+Colored names identify teammates. Hold F near a teammate’s grave for two seconds to revive
 a downed friend at 50 HP. Only a team wipe returns everyone to dawn.
 The dedicated server pauses when empty. The dedicated server prints LAN addresses on startup. Add --public-ip to
 request a public address lookup via ipify. It saves the shared forest
-at dawn to user://campaign_coop.dat. The old camp-defense save is untouched.
+in user://dedicated and imports the old campaign_coop.dat on first use.
 Backpacks, chest storage, discoveries and mobile parties are personal.
-Guests start fresh when reconnecting.
+Choose a username when hosting a new world or joining. Use 1–16 English
+letters, digits or underscores. Fern and fern count as the same name in
+one world. A different world can have its own Fern. The host keeps the
+name chosen for that slot. For command-line play add --username Fern.
+
+Rejoin the same world on your original computer with the same username.
+Your items, discoveries, gear, companions, augments, position and explored
+map belong to that character. A new invite works. A different name starts
+a separate character. The server checks a private key on your computer.
+When moving computers, transfer user://multiplayer_names.cfg privately
+with your game data. Losing that file loses access to reserved names.
+
+Guests send progress roughly once a second. The host saves about every
+30 seconds, at dawn and on departure. Leave via Esc to confirm the save.
+Abrupt disconnects can lose recent changes. Clearing a world also clears
+its guest characters. Old versions did not store guest progress.
 
 Use trusted friends only. Clients control their own movement and inventory.
 

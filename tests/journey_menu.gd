@@ -57,7 +57,8 @@ func run() -> void:
 	check(j.room_page and j.buttons.has("join"),"separate co-op slots open")
 	press(KEY_J)
 	await process_frame
-	check(j.join_box!=null and j.join_box.visible,"join dialog opens")
+	check(j.join_box!=null and j.join_box.visible and j.username_input.visible,"join dialog opens with username")
+	check(j.Profiles.valid_name("Fern_42") and not j.Profiles.valid_name("bad name") and not j.Profiles.valid_name("") and not j.Profiles.valid_name("abcdefghijklmnopq"),"username rules")
 	var ticket := "FH-0123456789ABCDEF@forest-test"
 	j.address.text = ticket
 	j.address.text_changed.emit(ticket)
@@ -68,7 +69,7 @@ func run() -> void:
 	await process_frame
 	j.choose("relay")
 	await process_frame
-	check(j.join_box.visible and j.internet_toggle.visible and j.pin.secret,"host setup hides the key")
+	check(j.join_box.visible and j.internet_toggle.visible and j.pin.secret and not j.username_input.visible,"host setup hides the key")
 	j.join_box.hide()
 	await process_frame
 	press(KEY_ESCAPE)

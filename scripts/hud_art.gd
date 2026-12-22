@@ -11,6 +11,14 @@ const COLORS := {
 	"b":"8d4b2e","l":"c0cf69","g":"72934d","s":"a89783","k":"563228","a":"ebbc79"
 }
 const GLYPHS := {
+	"book":[
+		"  wwww   wwww  "," wwwwww wwwwww ","byyyyywawyyyyyb","bywwyywawyywwyb",
+		"byyyyywawyyyyyb","bywwwywawywwwyb","byyyyywawyyyyyb","bywwyywawyywwyb",
+		"byyyyywawyyyyyb","baaaaaybyapraab","booooobbboproob","      bbb pr   ","          p    "],
+	"gear":[
+		"     www     "," ww  wyy  ww "," wyywwyyywyy ","  yyyyyyyyy  ",
+		"  wyyoooyyy  ","wwyyo   oyyww","wyyyo   oyyyy","ayyyo   oyyya",
+		"  ayyoooyya  ","  yyyyyyyya  "," ayybayyabya "," aa  ayy  aa ","     aaa     "],
 	"heart":[
 		" rrr   rrr ","rphpp ppppr","rhwpppppppr","rhppppppppr","rpppppppprr",
 		" rpppppprr ","  rpppprr  ","   rpppr   ","    rrr    ","     r     "],

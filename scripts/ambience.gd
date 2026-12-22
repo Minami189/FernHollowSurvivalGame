@@ -17,6 +17,8 @@ var delay := 1.5
 var last := -1
 
 func _ready() -> void:
+	birds.bus = "Game"
+	woodland.bus = "Game"
 	add_child(birds)
 	add_child(woodland)
 	var recording := preload("res://assets/sounds/woodland.ogg")

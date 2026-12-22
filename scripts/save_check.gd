@@ -75,7 +75,9 @@ func valid(data: Variant) -> bool:
 	if data.has("map_cover") and (not data.map_cover is PackedByteArray or data.map_cover.size()!=preload("res://scripts/exploration.gd").COUNT):
 		return false
 	for key in ["life","hero","field","combat"]:
-		if not like(data[key],initial[key]):
+		var model_fields: Dictionary = initial[key].duplicate()
+		model_fields.erase("read_items")
+		if not like(data[key],model_fields):
 			return false
 	var life: Dictionary = data.life
 	var field: Dictionary = data.field
@@ -107,6 +109,8 @@ func valid(data: Variant) -> bool:
 			types.append(TYPE_BOOL)
 		if not matches_row(row,types) or not like(row[9],initial.field.garden[0][9]) or row[0] not in preload("res://scripts/plant.gd").HP or not Atlas.BOUNDS.has_point(row[1]):
 			return false
+	if not field.get("read_items",{}) is Dictionary:
+		return false
 	var party: Dictionary = field.party
 	# Older saves did not have a shared Hart cooldown.
 	var model: Dictionary = initial.field.party.duplicate()

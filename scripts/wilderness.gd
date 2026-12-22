@@ -24,7 +24,7 @@ const WATCH := [
 	["skipper","mottle","briar","skipper","briar","skipper"],
 	["mottle","briar","skipper","mottle","briar","mottle","skipper"]
 ]
-const LAB_PATROL := [Vector2(-96,48),Vector2(96,48),Vector2(0,116)]
+const LAB_PATROL := [Vector2(-96,48),Vector2(96,48)]
 var lab_awake := false
 const PRIZES := [{"ration":3,"cord":4,"sap":2},{"ration":4,"cord":4,"chime":2},{"ration":5,"ember":3,"ray":3}]
 var awakened := [false,false,false]
@@ -40,7 +40,7 @@ func approach_lab() -> void:
 		return
 	lab_awake = true
 	for i in LAB_PATROL.size():
-		var guard: CharacterBody2D = arena._spawn("LabGuard%d"%i,center+LAB_PATROL[i],"skipper" if i==2 else "briar")
+		var guard: CharacterBody2D = arena._spawn("LabGuard%d"%i,center+LAB_PATROL[i],"briar")
 		guard.origin = "guard"
 
 func approach_vaults() -> void:
@@ -152,7 +152,7 @@ func populate() -> void:
 	queue_redraw()
 
 # Hand-picked outlying clearings with a short search around occupied sites.
-const OUTSKIRTS := [Vector2(-560,-1010),Vector2(1440,-880),Vector2(-540,1860),Vector2(1430,2090)]
+const OUTSKIRTS := [Vector2(-560,-1010),Vector2(360,-1190),Vector2(-540,1860),Vector2(1430,2090)]
 func outer_dens(day: int) -> void:
 	for i in OUTSKIRTS.size():
 		var center: Vector2 = OUTSKIRTS[i].snapped(Vector2.ONE*40)
@@ -165,7 +165,7 @@ func outer_dens(day: int) -> void:
 			var spot := center+offset*40
 			if Atlas.region(spot)!=0 or in_region(spot,0) or Atlas.travel_lane(spot):
 				continue
-			if spot.distance_to(session.fire.position)<1050 or spot.distance_to(arena.field.ruin_position)<360:
+			if spot.distance_to(session.fire.position)<1050 or spot.distance_to(arena.field.ruin_position)<800:
 				continue
 			if not near_den(spot,420) and garden.valid(spot):
 				var nest := Den.create(spot,Atlas.WILD[i%Atlas.WILD.size()],day)
@@ -214,7 +214,7 @@ func random_site(spacing: float,basin := false,den := false) -> Vector2:
 	for attempt in 160:
 		var p := (Atlas.BOUNDS.position+Atlas.BOUNDS.size*Vector2(rng.randf(),rng.randf())).snapped(Vector2.ONE*40)
 		var starter := p.x>preload("res://scripts/waters.gd").axis(0,p.y) and Atlas.region(p)==0
-		if den and starter!=basin:
+		if den and (starter!=basin or p.distance_to(arena.field.ruin_position)<800):
 			continue
 		if basin and (not starter or outside(p)):
 			continue
@@ -345,7 +345,7 @@ func replenish() -> void:
 	pulse += 1
 	for attempt in 12:
 		var p := random_site(285)
-		if not spawn_safe(p) or near_den(p,320):
+		if p.distance_to(arena.field.ruin_position)<420 or not spawn_safe(p) or near_den(p,320):
 			continue
 		var species := pick(Atlas.WILD)
 		for zone in 2:
@@ -421,6 +421,19 @@ func restore(data: Dictionary) -> void:
 	delay = data.delay
 	rng.state = data.rng
 	dens.assign(data.dens.duplicate(true))
+	for i in dens.size():
+		var nest := dens[i]
+		if nest.pos.distance_to(arena.field.ruin_position)>=800 or nest.hp<=0:
+			continue
+		var spot := random_site(420,true,true)
+		if spot.is_finite():
+			nest.pos = spot
+			nest.shore = spot
+			for actor in arena.enemies:
+				if actor.den_id==i and actor.origin in ["resident_den","keeper"]:
+					actor.position = spot
+					actor.home = spot
+					actor.route.clear()
 	if not dens.is_empty() and dens.front().has("legacy"):
 		for den in dens:
 			den.erase("legacy")

@@ -162,6 +162,10 @@ func close_menu() -> void:
 	message = ""
 
 func choose(action: String) -> void:
+	if action=="settings":
+		panel.hide()
+		$"../Overlay/Guide".open_settings()
+		return
 	if room_page:
 		room_action(action)
 		return
@@ -248,6 +252,10 @@ var rooms := preload("res://scripts/save_slots.gd").new()
 var room_page := false
 var room_labels: Array[String] = []
 var room_codes := {}
+var host_names := {}
+const Profiles = preload("res://scripts/room_profiles.gd")
+var username_input: LineEdit
+var username_label: Label
 var creating := 0
 var address: LineEdit
 var pin: LineEdit
@@ -259,6 +267,7 @@ func open_rooms() -> void:
 	message = ""
 	room_labels.clear()
 	room_codes.clear()
+	host_names.clear()
 	for index in range(1,4):
 		var data := rooms.load_slot(index)
 		var title := "New world" if rooms.error.is_empty() else rooms.error
@@ -266,6 +275,9 @@ func open_rooms() -> void:
 			var life: Dictionary = data.resume.life
 			title = "%s %d   •   %d:%02d   /   Host"%["Night" if life.night else "Day",life.day,int(life.elapsed/60),int(life.elapsed)%60]
 			room_codes[index] = data.resume.get("room_code","")
+			host_names[index] = data.resume.get("host_name","")
+			if host_names[index]!="":
+				title = "%s %d   •   %s"%["Night" if life.night else "Day",life.day,host_names[index]]
 		room_labels.append(title)
 	panel.queue_redraw()
 
@@ -317,13 +329,10 @@ func room_action(action: String) -> void:
 		join_room(0)
 	elif action in ["1","2","3"]:
 		var index := action.to_int()
-		if room_codes.get(index,"")!="":
+		if room_codes.get(index,"")!="" and host_names.get(index,"")!="":
 			launch_room(index,room_codes[index],"")
 		elif room_labels[index-1]=="New world" or room_codes.has(index):
-			if online_service!="":
-				launch_room(index,Crypto.new().generate_random_bytes(8).hex_encode(),"")
-			else:
-				join_room(index)
+			join_room(index)
 
 func launch_room(index: int,room: String,server: String,via_invite := false) -> void:
 	if not startup and not save_now():
@@ -331,6 +340,11 @@ func launch_room(index: int,room: String,server: String,via_invite := false) -> 
 	var args := PackedStringArray(["--","--join",server,"--code",room])
 	if index>0:
 		args = PackedStringArray(["--","--host","--room-slot",str(index),"--code",room])
+	var username: String = host_names.get(index,"")
+	if username=="":
+		username = username_input.text.strip_edges()
+	Profiles.remember(username)
+	args.append_array(["--username",username])
 	if via_invite or (index>0 and online_service!=""):
 		args.append("--relay")
 	if OS.has_feature("editor"):
@@ -349,6 +363,13 @@ func join_room(index: int) -> void:
 		internet_toggle = CheckBox.new()
 		internet_toggle.text = "Host saved worlds through Render"
 		form.add_child(internet_toggle)
+		username_label = Label.new()
+		username_label.text = "Username • Saved per world"
+		form.add_child(username_label)
+		username_input = LineEdit.new()
+		username_input.placeholder_text = "Username • 1–16 letters, numbers or _"
+		username_input.max_length = 16
+		form.add_child(username_input)
 		address = LineEdit.new()
 		pin = LineEdit.new()
 		address.text_changed.connect(func(value: String) -> void:
@@ -377,6 +398,9 @@ func join_room(index: int) -> void:
 				open_rooms()
 				message = "Hosting mode saved"
 				return
+			if not Profiles.valid_name(username_input.text.strip_edges()):
+				message = "Use 1–16 letters, numbers or _ for your name."
+				return
 			if creating==0 and server.to_upper().begins_with("FH-"):
 				var invite := InvitePeer.parse_invite(server)
 				if invite.is_empty():
@@ -393,21 +417,31 @@ func join_room(index: int) -> void:
 				return
 			launch_room(creating,room,server))
 	var setup := index==-1
-	join_box.title = "Online hosting" if setup else ("Host world %d • Set room code"%index if index>0 else "Join a world")
+	join_box.title = "Online hosting" if setup else ("Host world %d • Choose a username"%index if index>0 else "Join a world • Use your saved username")
+	username_label.visible = not setup
+	username_input.visible = not setup
+	username_input.text = Profiles.last_name()
 	join_box.ok_button_text = "Save settings" if setup else ("Host & Play" if index>0 else "Join")
 	internet_toggle.visible = setup
 	internet_toggle.button_pressed = true
 	address.visible = index<=0
 	address.placeholder_text = "https://your-service.onrender.com" if setup else "Paste an FH- invite or enter a direct IP"
 	address.text = online_service+".onrender.com" if setup and online_service!="" else ""
-	pin.visible = true
+	pin.visible = index<=0 or (online_service=="" and room_codes.get(index,"")=="")
 	pin.secret = index<=0
 	pin.placeholder_text = "Private HOST_KEY from Render" if setup else "Room code for direct IP only"
 	pin.max_length = 192 if setup else 64
 	pin.text = InvitePeer.settings().get_value("online","key","") if setup else (Crypto.new().generate_random_bytes(4).hex_encode() if index>0 else "")
-	join_box.popup_centered(Vector2i(420,165))
+	if index>0 and room_codes.get(index,"")!="":
+		pin.text = room_codes[index]
+	join_box.popup_centered(Vector2i(440,225))
+	if not setup:
+		username_input.grab_focus()
+		username_input.select_all()
 
 func _input(event: InputEvent) -> void:
+	if $"../Overlay/Guide".page==8:
+		return
 	if join_box and join_box.visible:
 		return
 	if panel.visible and event is InputEventKey and event.pressed and event.keycode==KEY_F9:
@@ -422,7 +456,11 @@ func _input(event: InputEvent) -> void:
 			choose("menu")
 			get_viewport().set_input_as_handled()
 			return
-		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F5 and session.state.health>0 and not field.opened and $"../Overlay/Guide".page==0 and $"../Overlay".visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE,KEY_F5] and session.state.health>0 and not field.opened and $"../Overlay/Guide".page==0 and $"../Overlay".visible:
+			if event.keycode==KEY_ESCAPE and $"../Garden".active:
+				return
+			$"../Combat".held = false
+			$"../Combat".requested = false
 			open_menu()
 			get_viewport().set_input_as_handled()
 		return
@@ -461,7 +499,14 @@ func paint() -> void:
 	Art.panel(panel,Rect2(origin,Vector2(470,height)),22)
 	if confirm=="":
 		button("rooms",Rect2(origin+Vector2(105,-44),Vector2(260,38)),"F9    Multiplayer worlds")
-	label_at(Rect2(origin,Vector2(470,64)),"Choose a journey" if startup else "Journey   •   Slot %d"%slot,Art.CREAM,23)
+	label_at(Rect2(origin,Vector2(470,64)),"Choose a journey" if startup else "Paused   •   Slot %d"%slot,Art.CREAM,21)
+	if not startup and confirm=="":
+		var gear := Rect2(origin+Vector2(404,13),Vector2(38,38))
+		buttons.settings = gear
+		Art.rim(panel,gear.get_center(),18,gear.has_point(panel.get_local_mouse_position()))
+		Art.glyph(panel,"gear",gear.get_center(),1)
+		if gear.has_point(panel.get_local_mouse_position()):
+			Art.label(panel,gear.position+Vector2(-36,19),"Settings")
 	for i in 3:
 		var empty := labels[i]=="Empty"
 		var verb := ("New journey" if startup else "Save a copy") if empty else "Resume"
@@ -481,7 +526,7 @@ func paint() -> void:
 	else:
 		button("save",Rect2(origin+Vector2(25,258),Vector2(202,37)),"S    Save")
 		button("restart",Rect2(origin+Vector2(243,258),Vector2(202,37)),"R    Restart day")
-		button("back",Rect2(origin+Vector2(25,302),Vector2(202,37)),"Esc    Back")
+		button("back",Rect2(origin+Vector2(25,302),Vector2(202,37)),"Esc    Resume")
 		button("quit",Rect2(origin+Vector2(243,302),Vector2(202,37)),"Q    Save & quit")
 
 

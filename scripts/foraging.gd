@@ -42,6 +42,10 @@ var selected := 0:
 var core_taken := false
 var planted_once := false
 var summoned_once := false
+var read_items := {}
+
+func guiding() -> bool:
+	return not summoned_once and not preload("res://scripts/preferences.gd").skip
 var materials := {}
 var learned := {}
 var bench_position: Vector2:
@@ -150,7 +154,7 @@ func update_guide() -> void:
 	guide.refresh($"../Garden")
 
 func guided_lock(index: int) -> bool:
-	return not summoned_once and index!=guide.recipe_index
+	return guiding() and index!=guide.recipe_index
 
 func craft(index: int, commit := true) -> String:
 	if index < 0 or index >= Crafting.RECIPES.size() or get_tree().paused or session.state.health <= 0:
@@ -603,10 +607,11 @@ func clicked_resource(point: Vector2) -> bool:
 	return true
 
 func snapshot() -> Dictionary:
-	return {"planted_once":planted_once,"summoned_once":summoned_once,"armor":armor,"core_taken":core_taken,"learned":learned.duplicate(),"bridges":$"../Waters".opened.duplicate(),"bosses":$"../Waters".trophies.duplicate(),"party":$"../Garden".party_snapshot(),"garden":$"../Garden".snapshot(),"scatter_state":scatter.rng.state,"discovery":crafting.discovered.duplicate(),"sites":sites.duplicate(true),"drops":drops.duplicate(true),"next":next_drop,
+	return {"read_items":read_items.duplicate(),"planted_once":planted_once,"summoned_once":summoned_once,"armor":armor,"core_taken":core_taken,"learned":learned.duplicate(),"bridges":$"../Waters".opened.duplicate(),"bosses":$"../Waters".trophies.duplicate(),"party":$"../Garden".party_snapshot(),"garden":$"../Garden".snapshot(),"scatter_state":scatter.rng.state,"discovery":crafting.discovered.duplicate(),"sites":sites.duplicate(true),"drops":drops.duplicate(true),"next":next_drop,
 		"selected":selected,"chest":chest.snapshot(),"cooldown":cooldown}
 
 func restore(data: Dictionary) -> void:
+	read_items = data.get("read_items",{}).duplicate()
 	guide.checked.clear()
 	cancel_use()
 	$"../Garden".restore_party(data.get("party",{}))

@@ -363,3 +363,10 @@ Added tiered den, boss and trial drafts and the L augment viewer. Restored Frost
 Added physical augment drops, first-time guidance, per-weapon XP and implant sockets. R reloads the selected ranged weapon. Frost Maw now locks aim 1.5 seconds before impact. Orchard Hart immunity lasts five seconds.
 
 Starter guidance now checks routes and supplies missing tutorial materials near camp. Weapon levels trigger a socket lesson. Select a socket to replace its drop. R takes 1.5 seconds to reload while moving at 40% speed. Hit flashes are confined to enemy bodies. Sunspire uses healing marks and chance modifiers now add percentage points. In the developer menu, L raises the held weapon by one level.
+
+## Field book, settings and old lab
+
+- Click the small book beside the backpack. Filter by All, Found or Unread and select a known recipe result to open its entry. Esc pauses solo games or opens the live co-op room. Use the small gear there for settings. Esc returns to the menu before resuming. Collect a stick, inspect its gold badge and check that reading it clears only that entry. Discover a sword and reopen the book to see the recipe above hidden results. Scroll each pane independently. Old enemy extracts appear only in saves that discovered them.
+- Settings stores Music, Game sounds and Skip tutorial on this device. Both sliders span 0–150% with 100% as the original mix. Skip suppresses guide prompts and removes tutorial crafting locks. It preserves normal recipe discovery and progress. Re-enable to resume.
+- The old lab has two Briars. Dens stay at least 800 units away. Older saves relocate nearby active dens when a valid site is available.
+- Run tests/field_book_test.gd with an isolated, fresh Godot profile. Run tests/progression.gd and tests/encounters.gd for the lab and surrounding wilderness.

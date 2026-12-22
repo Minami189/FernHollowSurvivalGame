@@ -54,18 +54,18 @@ static func desaturated(id: String,texture: Texture2D) -> Texture2D:
 		gray[id] = ImageTexture.create_from_image(image)
 	return gray[id]
 
-static func paint(canvas: CanvasItem, id: String, missing := false) -> void:
+static func paint(canvas: CanvasItem, id: String, missing := false, tint := Color.WHITE) -> void:
 	if id in Art.SHAPES:
 		var sprite := Art.sprite(id)
 		var extent := (sprite.get_size()*minf(1.5,26.0/maxi(sprite.get_width(),sprite.get_height()))).round()
-		canvas.draw_texture_rect(desaturated(id,sprite) if missing else sprite,Rect2((-extent/2).floor(),extent),false)
+		canvas.draw_texture_rect(desaturated(id,sprite) if missing else sprite,Rect2((-extent/2).floor(),extent),false,tint)
 		return
 	if not cache.has(id):
 		cache[id] = bake(id)
 	var texture: Texture2D = cache[id]
 	var scale := 3 if id == "chest" else 2
 	var size := texture.get_size()*scale
-	canvas.draw_texture_rect(desaturated(id,texture) if missing else texture,Rect2((-size/2).floor(),size),false)
+	canvas.draw_texture_rect(desaturated(id,texture) if missing else texture,Rect2((-size/2).floor(),size),false,tint)
 
 static func bake(id: String) -> Texture2D:
 	var rows: Array = ART.get(id,["  www  "," wccdw "," wcdcw ","  ddw  "])

@@ -31,7 +31,7 @@ func open_relay(endpoint: String,key: String) -> Error:
 	relay.failed.connect(func(reason: String) -> void:
 		invite = ""
 		relay_lost = true
-		status = reason
+		status = rejected if rejected!="" else reason
 		get_tree().paused = true)
 	return relay.start(host,endpoint,key)
 
@@ -57,14 +57,23 @@ var companions := {}
 
 var dedicated := false
 
+const Profiles = preload("res://scripts/room_profiles.gd")
+var profiles := Profiles.new()
+var username := ""
+var rejected := ""
+var leaving := false
+var leave_to_menu := false
+var identifying := {}
+var waiting_for := {}
 var room_slot := 1
 var menu := preload("res://scripts/room_menu.gd").new()
 
 func save_world() -> bool:
-	if not playing_host or not ready_to_play:
+	if not host or not ready_to_play:
 		return false
 	var resume: Dictionary = journal.snapshot()
 	if resume.life.day>checkpoint.life.day and not resume.life.night:
+		profiles.morning()
 		checkpoint = resume.duplicate(true)
 		checkpoint.life.health = maxf(1,checkpoint.life.health)
 	if resume.life.health<=0:
@@ -72,9 +81,46 @@ func save_world() -> bool:
 		resume.life.health = 1.0
 		resume.life.cause = ""
 	resume.room_code = code
+	resume.host_name = username if playing_host else ""
+	profiles.store_in(resume)
 	return journal.rooms.commit(room_slot,checkpoint,resume)
 
 func leave(to_menu: bool) -> void:
+	if leaving:
+		return
+	if playing_host and ready_to_play and not relay_lost and roster.size()>1:
+		leaving = true
+		get_tree().paused = true
+		menu.notice = "Saving characters…"
+		for id in roster:
+			if id!=1:
+				waiting_for[id] = true
+				request_final.rpc_id(id,revision)
+		var until := Time.get_ticks_msec()+2500
+		while not waiting_for.is_empty() and Time.get_ticks_msec()<until:
+			await get_tree().process_frame
+		leaving = false
+		get_tree().paused = false
+		if not waiting_for.is_empty():
+			waiting_for.clear()
+			if not menu.opened:
+				menu.toggle()
+			menu.notice = "Guest sync timed out • Retry or quit without saving"
+			menu.failed = true
+			return
+	if not host and ready_to_play and not relay_lost:
+		leaving = true
+		leave_to_menu = to_menu
+		get_tree().paused = true
+		menu.notice = "Saving character…"
+		submit.rpc_id(1,revision,Profiles.capture(self),true)
+		await get_tree().create_timer(5.0).timeout
+		if leaving:
+			saved(false)
+		return
+	finish_leave(to_menu)
+
+func finish_leave(to_menu: bool) -> void:
 	if playing_host and ready_to_play and not menu.discard and not save_world():
 		if not menu.opened:
 			menu.toggle()
@@ -89,18 +135,23 @@ func leave(to_menu: bool) -> void:
 	get_tree().quit()
 
 func _notification(what: int) -> void:
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and playing_host:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and not dedicated:
 		leave(false)
 
 func start_host() -> bool:
+	if dedicated:
+		journal.rooms.folder = "user://dedicated"
 	var data: Dictionary = journal.rooms.load_slot(room_slot)
 	if not journal.rooms.error.is_empty():
 		status = "Cannot load this world • "+journal.rooms.error
 		return false
 	if not data.is_empty():
+		profiles.load_from(data.resume)
+		if playing_host and data.resume.get("host_name","")!="":
+			username = data.resume.host_name
 		checkpoint = data.dawn
 		journal.restore(data.resume)
-	elif room_slot==1 and not OS.get_cmdline_user_args().has("--room-slot") and FileAccess.file_exists(SAVE):
+	elif dedicated and FileAccess.file_exists(SAVE):
 		# Preserve the old shared dawn file for standalone dedicated servers.
 		var legacy := FileAccess.open(SAVE,FileAccess.READ)
 		if legacy:
@@ -109,7 +160,7 @@ func start_host() -> bool:
 				checkpoint = record
 				journal.restore(record)
 	ready_to_play = true
-	if (data.is_empty() or data.resume.get("room_code")!=code) and not save_world():
+	if (data.is_empty() or not data.resume.has("world_id") or data.resume.get("room_code")!=code) and not save_world():
 		status = "Cannot create world • "+journal.rooms.error
 		ready_to_play = false
 		return false
@@ -142,9 +193,19 @@ func _ready() -> void:
 	hud.draw.connect(display)
 	menu.net = self
 	layer.add_child(menu)
-	if playing_host:
+	if not dedicated:
 		get_tree().auto_accept_quit = false
 	var args := OS.get_cmdline_user_args()
+	username = "Host" if host else Profiles.last_name()
+	if not host and username=="" and not args.has("--username"):
+		username = "Guest_"+Crypto.new().generate_random_bytes(3).hex_encode()
+		Profiles.remember(username)
+	if args.has("--username"):
+		username = args[args.find("--username")+1].strip_edges() if args.find("--username")+1<args.size() else ""
+	if not Profiles.valid_name(username):
+		status = "Use 1–16 letters, digits or _ for your name"
+		get_tree().paused = true
+		return
 	if args.has("--room-slot") and args.find("--room-slot")+1<args.size():
 		room_slot = clampi(args[args.find("--room-slot")+1].to_int(),1,3)
 	if args.has("--code") and args.find("--code")+1<args.size():
@@ -175,21 +236,11 @@ func _ready() -> void:
 			status = "Check relay settings" if relay else "Cannot host • Check whether UDP 28741 is in use"
 			set_physics_process(false)
 			return
-		if playing_host:
-			if not start_host():
-				peer.close()
-				get_tree().paused = true
-				return
-		elif FileAccess.file_exists(SAVE):
-			var file := FileAccess.open(SAVE,FileAccess.READ)
-			if file:
-				var record = file.get_var(false)
-				if journal.check.valid(record):
-					checkpoint = record
-					journal.restore(record)
-					get_tree().paused = dedicated
-		ready_to_play = true
-		if relay:
+		if not start_host():
+			peer.close()
+			get_tree().paused = true
+			return
+		if relay or dedicated:
 			get_tree().paused = true
 	else:
 		multiplayer.connected_to_server.connect(func() -> void: enter.rpc_id(1,code))
@@ -201,7 +252,9 @@ func _ready() -> void:
 				left(id)
 			ready_to_play = false
 			get_tree().paused = true
-			if not relay:
+			if rejected!="":
+				status = rejected
+			elif not relay:
 				status = "Disconnected • Check room code and server capacity")
 		var i := args.find("--join")+1
 		err = open_relay(args[i],code) if relay else peer.create_client(args[i] if i<args.size() else "127.0.0.1",PORT)
@@ -215,30 +268,79 @@ func _ready() -> void:
 		if not relay:
 			print("Expedition ready on UDP ",PORT)
 		if playing_host:
-			add_survivor(1)
+			add_survivor(1,username)
 
 @rpc("any_peer","call_remote","reliable")
 func enter(pin: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not host or not pending.has(id):
+	if not host or not pending.has(id) or leaving:
 		return
-	pending.erase(id)
 	if pin!=(relay.token if relay else code) or roster.size()>=4:
 		peer.disconnect_peer(id)
 		return
-	add_survivor(id)
+	identifying[id] = true
+	identify.rpc_id(id,profiles.world_id)
+
+@rpc("authority","call_remote","reliable")
+func identify(server: String) -> void:
+	if not host and not ready_to_play:
+		register_name.rpc_id(1,username,Profiles.ticket(server,username))
+
+@rpc("authority","call_remote","reliable")
+func deny(reason: String) -> void:
+	rejected = reason
+	status = reason
+	peer.close()
+
+@rpc("any_peer","call_remote","reliable")
+func register_name(value: String,ticket: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not host or leaving or not pending.has(id) or not identifying.erase(id):
+		return
+	if not Profiles.valid_name(value) or ticket.length()!=64 or not ticket.is_valid_hex_number(false):
+		deny.rpc_id(id,"Cannot save username • Check local files")
+		return
+	if roster.size()>=4:
+		deny.rpc_id(id,"World is full")
+		return
+	var key := value.to_lower()
+	for player in roster.values():
+		if player.username.to_lower()==key:
+			deny.rpc_id(id,"Name in use • Esc to choose another")
+			return
+	if profiles.accounts.has(key):
+		if profiles.accounts[key].owner!=ticket.sha256_text():
+			deny.rpc_id(id,"Name reserved • Use your original profile")
+			return
+	else:
+		profiles.accounts[key] = {"owner":ticket.sha256_text(),"name":value,"state":{}}
+	pending.erase(id)
+	var account: Dictionary = profiles.accounts[key]
+	add_survivor(id,account.name)
 
 	var data: Dictionary = journal.snapshot()
-	data.life.health = maxf(1,data.life.health)
-	bootstrap.rpc_id(id,data,revision,roster[id].color)
+	var base: Dictionary = journal.check.initial
+	data.field.read_items = {}
+	for field in Profiles.FIELD:
+		data.field[field] = base.field[field]
+	for stat in Profiles.LIFE:
+		data.life[stat] = base.life[stat]
+	for trial in Profiles.TRIALS:
+		data.trials[trial] = base.trials[trial]
+	data.map_cover = base.map_cover
+	data.has_dashed = false
+	data.hero = base.hero.duplicate(true)
+	data.combat.shots = []
+	data.combat.recovery = 0.0
+	bootstrap.rpc_id(id,data,revision,roster[id].color,account.state,profiles.dawn.get(key,{}))
 	get_tree().paused = false
 
-func add_survivor(id: int) -> void:
+func add_survivor(id: int,value: String) -> void:
 	var slot := 0
 	var taken := roster.values().map(func(a): return a.color)
 	while slot in taken:
 		slot += 1
-	roster[id] = {"tick":-1,"pos":hero.position,"hp":100.0,"color":slot,"aim":Vector2.RIGHT,"help":false,"held":"","swing":0.0,"gear":false,"revive":0.0,"pets":[]}
+	roster[id] = {"username":value,"tick":-1,"pos":hero.position,"hp":100.0,"color":slot,"aim":Vector2.RIGHT,"help":false,"held":"","swing":0.0,"gear":false,"revive":0.0,"pets":[]}
 	if id==1:
 		bodies[id] = hero
 	else:
@@ -255,6 +357,10 @@ func make_body(id: int) -> void:
 	bodies[id] = body
 
 func left(id: int) -> void:
+	waiting_for.erase(id)
+	identifying.erase(id)
+	if host and roster.has(id) and ready_to_play and not save_world():
+		push_warning("Could not save departing guest")
 	pending.erase(id)
 	roster.erase(id)
 	for pet in companions.get(id,[]):
@@ -283,26 +389,56 @@ func reset_local() -> void:
 	f.tell("Team down   •   Back at dawn")
 
 @rpc("authority","call_remote","reliable")
-func bootstrap(data: Dictionary,epoch: int,slot: int) -> void:
+func bootstrap(data: Dictionary,epoch: int,slot: int,state: Dictionary,morning: Dictionary) -> void:
 	if host or not journal.check.valid(data):
 		status = "Could not load the shared forest"
 		return
 	revision = epoch
-	# The arriving player owns their equipment and personal progression.
-	for key in ["items","health","hunger","exposure","cause"]:
-		data.life[key] = checkpoint.life[key]
-	for key in ["party","armor","selected","discovery","learned","planted_once","summoned_once","chest"]:
-		data.field[key] = checkpoint.field[key]
-	data.trials.levels = {}
-	data.trials.offers = []
-	data.hero = checkpoint.hero.duplicate(true)
 	data.hero.position += [Vector2.ZERO,Vector2(0,42),Vector2(-40,42),Vector2(40,42)][slot]
-	data.map_cover = checkpoint.map_cover
+	checkpoint = data.duplicate(true)
+	if not morning.is_empty():
+		Profiles.apply(checkpoint,morning)
+	if not state.is_empty():
+		Profiles.apply(data,state)
 	journal.restore(data)
-	checkpoint = journal.snapshot()
 	ready_to_play = true
 	status = ""
 	print("Campaign connected")
+
+@rpc("any_peer","call_remote","reliable")
+func submit(epoch: int,state: Dictionary,final_save: bool,reply := false) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not host or not roster.has(id):
+		return
+	if epoch!=revision or var_to_bytes(state).size()>131072 or not Profiles.acceptable(state,journal.check):
+		if final_save:
+			saved.rpc_id(id,false)
+		return
+	var key: String = roster[id].username.to_lower()
+	profiles.accounts[key].state = state
+	if reply:
+		waiting_for.erase(id)
+	if final_save:
+		saved.rpc_id(id,save_world())
+
+@rpc("authority","call_remote","reliable")
+func request_final(epoch: int) -> void:
+	if not host and ready_to_play and revision==epoch:
+		submit.rpc_id(1,revision,Profiles.capture(self),false,true)
+
+@rpc("authority","call_remote","reliable")
+func saved(success: bool) -> void:
+	if not leaving:
+		return
+	leaving = false
+	if success:
+		finish_leave(leave_to_menu)
+		return
+	get_tree().paused = not ready_to_play or relay_lost
+	if not menu.opened:
+		menu.toggle()
+	menu.notice = "Save unconfirmed • Retry or quit without saving"
+	menu.failed = true
 
 func local_state() -> Dictionary:
 	var shots := PackedVector2Array()
@@ -408,8 +544,9 @@ func team(delta: float) -> void:
 				raise_player.rpc_id(id)
 	if not alive and not roster.is_empty():
 		revision += 1
+		profiles.rollback()
 		reset_local()
-		if playing_host and not save_world():
+		if not save_world():
 			f.tell("World save failed")
 		previous_sites.clear()
 		previous_plants.clear()
@@ -445,7 +582,12 @@ func _physics_process(delta: float) -> void:
 				peer.disconnect_peer(id)
 	if not ready_to_play or relay_lost or (relay and host and invite.is_empty()):
 		return
+	if leaving:
+		return
 	frame += 1
+	journal.exploration.visit(hero.position)
+	if not host and (frame==1 or frame%60==0):
+		submit.rpc_id(1,revision,Profiles.capture(self),false)
 	if c.survival.health<=0:
 		if f.opened:
 			f._menu("")
@@ -462,18 +604,16 @@ func _physics_process(delta: float) -> void:
 			c.survival.hunger = 100
 		team(delta)
 		if c.survival.day>checkpoint.life.day:
+			profiles.morning()
 			checkpoint = journal.snapshot()
 			checkpoint.life.health = maxf(1,checkpoint.life.health)
-			if playing_host:
-				if not save_world():
-					f.tell("World save failed")
-			else:
-				var file := FileAccess.open(SAVE,FileAccess.WRITE)
-				if file:
-					file.store_var(checkpoint)
+			if not save_world():
+				f.tell("World save failed")
 			for id in roster:
 				if id!=1:
-					dawn.rpc_id(id,c.survival.day)
+					dawn.rpc_id(id,c.survival.day,profiles.dawn.get(roster[id].username.to_lower(),{}))
+		elif frame%1800==0 and not save_world():
+			push_warning("Multiplayer autosave failed")
 		if roster.size()>int(playing_host):
 			# Keep player poses independent of the larger enemy snapshots.
 			if frame%2==0:
@@ -487,8 +627,10 @@ func _physics_process(delta: float) -> void:
 	draw_team()
 
 @rpc("authority","call_remote","reliable")
-func dawn(day: int) -> void:
+func dawn(day: int,morning: Dictionary) -> void:
 	checkpoint = journal.snapshot()
+	if not morning.is_empty():
+		Profiles.apply(checkpoint,morning)
 	checkpoint.life.day = day
 	checkpoint.life.night = false
 	checkpoint.life.elapsed = 0.0
@@ -497,6 +639,8 @@ func dawn(day: int) -> void:
 func team_pose(epoch: int,players: Dictionary) -> void:
 	if not host and ready_to_play and epoch==revision:
 		roster = players
+		if roster.has(multiplayer.get_unique_id()):
+			username = roster[multiplayer.get_unique_id()].username
 
 func draw_team() -> void:
 	var me := multiplayer.get_unique_id()
@@ -555,6 +699,7 @@ func _draw() -> void:
 		var p: Vector2 = a.pos
 		if id!=multiplayer.get_unique_id() and bodies.has(id):
 			p = bodies[id].get_node("Avatar").global_position
+			Art.label(self,p+Vector2(0,-58),a.username,tint,13)
 		if a.hp<=0:
 			var nearby: bool = id!=multiplayer.get_unique_id() and hero.position.distance_to(p)<74
 			var width := 134 if nearby else 90
