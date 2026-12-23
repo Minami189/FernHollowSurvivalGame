@@ -169,11 +169,11 @@ func run() -> void:
 		waves.begin(1)
 		waves.launch()
 		check(not waves.pending.has(Atlas.REGIONAL[i]),"locked "+Atlas.REGIONAL[i])
-		waters.opened[i*2] = true
+		waters.opened[i] = true
 		waves.begin(1)
 		waves.launch()
 		check(waves.pending.has(Atlas.REGIONAL[i]),"unlocked "+Atlas.REGIONAL[i])
-		waters.opened[i*2] = false
+		waters.opened[i] = false
 	waves.begin(1)
 	var leech = w.spawn("leech",start+Vector2.RIGHT*25,"wild")
 	leech.advance(0.01,c)
@@ -312,7 +312,8 @@ func run() -> void:
 		await capture("RecipeSearch")
 	j.restore(old)
 	var pack_ui := world.get_node("Overlay/PackUI")
-	p.position = f.chest_position
+	p.position = Vector2(880,440)
+	garden.spawn("chest_kit",p.position,false)
 	f.chest.insert(Pack.make("patch"))
 	f.chest.insert(Pack.make("pike"))
 	press(KEY_F)

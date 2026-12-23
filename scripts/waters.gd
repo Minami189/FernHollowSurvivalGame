@@ -1,47 +1,50 @@
 extends StaticBody2D
 
 const Atlas = preload("res://scripts/atlas.gd")
-const NAMES := ["Reed Ferry","Frost Pass","Ash Crossing"]
-const SPANS := [[-1260,-620],[2890,3960],[-350,860]]
-const POOLS := [
-	[770,-1460,280,170],
-	[1240,-2260,128,95],
-	[3820,-2120,350,280],
-	[4950,-2380,140,150],
-	[4440,-480,510,350],
-	[4930,-700,280,200],
-	[1870,430,420,130],
-	[7960,-920,340,110],
-	[8390,-1060,190,110],
-	[7240,290,420,190],
-	[9610,-2160,240,360],
-	[3150,-240,220,140],
-	[1080,-180,100,73],
-	[4390,956,175,93],
-	[9750,1240,200,110]
+const NAMES := ["Willow Ford","Vault Steps","Reed Narrows"]
+static var SPANS: Array = preload("res://scripts/world_layout.gd").data["SPANS"]
+# Short stream reaches are independent of the climate curves. Each has a dry
+# way around either end, even when its ford is moved in Map Studio.
+const CHANNELS := [
+	[Vector2(1310,-1560),Vector2(1500,-1430),Vector2(1440,-1260),Vector2(1370,-1080),Vector2(1260,-1000)],
+	[Vector2(2350,-2670),Vector2(2180,-2420),Vector2(2287,-2112),Vector2(2200,-1970),Vector2(1960,-1830)],
+	[Vector2(390,-920),Vector2(524,-815),Vector2(723,-744),Vector2(947,-604),Vector2(975,-475)]
 ]
-var bridges: Array[Vector2] = []
-var opened := [false,false,false,false,false,false]
+static var FALLS: Array = preload("res://scripts/world_layout.gd").data["FALLS"]
+static var POOLS: Array = preload("res://scripts/world_layout.gd").data["POOLS"]
+var fords: Array[Vector2] = []
+# Legacy saves store visited regions in the former repair flags.
+var opened := [false,false,false]
 var trophies := [false,false,false]
 var shapes: Array[CollisionShape2D] = []
 var banks: Array[Rect2] = []
+var tones := PackedInt32Array()
 var buckets := {}
 var slots: Array[int] = []
-@onready var arena := $"../Combat"
-@onready var field := $"../Foraging"
-@onready var hero := $"../Player"
+@onready var arena := get_node_or_null("../Combat")
+@onready var field := get_node_or_null("../Foraging")
+@onready var hero := get_node_or_null("../Player")
 
 static func axis(i: int,t: float) -> float:
 	return Atlas.bank(i,t)
 
 static func at(i: int,t: float) -> Vector2:
-	return Vector2(t,axis(i,t)) if i==1 else Vector2(axis(i,t),t)
+	var path: Array = CHANNELS[i]
+	for j in range(1,path.size()):
+		var a: Vector2 = path[j-1]
+		var b: Vector2 = path[j]
+		if t<=b.y:
+			var u := clampf((t-a.y)/(b.y-a.y),0,1)
+			var prior: Vector2 = path[maxi(0,j-2)]
+			var following: Vector2 = path[mini(path.size()-1,j+1)]
+			return Vector2(a.cubic_interpolate(b,prior,following,u).x,t)
+	return path.back()
 
 func reserved(p: Vector2, margin := 40.0) -> bool:
-	for dock in bridges:
+	for dock in fords:
 		if p.distance_to(dock)<180:
 			return true
-	return touches_water(p,margin+8)
+	return Atlas.flooded(p) or touches_water(p,margin+8)
 
 func touches_water(p: Vector2,margin := 0.0) -> bool:
 	var cell := Vector2i((p/128).floor())
@@ -50,30 +53,31 @@ func touches_water(p: Vector2,margin := 0.0) -> bool:
 			return true
 	return false
 
+var preview := false
+
 func _ready() -> void:
-	for i in 3:
-		for t in SPANS[i]:
-			bridges.append(at(i,t))
-		var start := [ -3360,2290,-3360 ][i] as int
-		var end := [ -340,7770,1640 ][i] as int
-		for step in range(start,end,12):
-			var t := step+6
-			var slot := -1
-			var nearest := INF
-			for j in 2:
-				var d := absf(t-SPANS[i][j])
-				nearest = minf(nearest,d)
-				if d<40:
-					slot = i*2+j
-			var bend := smoothstep(48.0,220.0,nearest)
-			var drift := (24*sin(t/94.0+i)+15*sin(t/43.0)+6*sin(t/17.0))*bend
-			var radius := 59+8*sin(t/83.0+i)+4*sin(t/28.0)
-			radius += bend*(15+19*cos(t/124.0)+9*sin(t/36.0+i)+4*cos(t/12.0))
-			# Keep both sides of the biome divide in the river.
-			radius = maxf(radius,absf(drift)+32)
-			var size := Vector2(12,radius*2) if i==1 else Vector2(radius*2,12)
-			var normal := Vector2.DOWN if i==1 else Vector2.RIGHT
-			strip(Rect2(at(i,t)+normal*drift-size/2,size),slot)
+	build_banks()
+
+func build_banks() -> void:
+	Atlas.shallows.clear()
+	Atlas.build_flood()
+	var brush := preload("res://scripts/water_brush.gd").new(preload("res://scripts/world_layout.gd").data.PAINT)
+	for i in CHANNELS.size():
+		var ford := at(i,SPANS[i][0])
+		fords.append(ford)
+		var start := int(CHANNELS[i][0].y)
+		var end := int(CHANNELS[i][-1].y)
+		for y in range(floori(start/12.0)*12,end,12):
+			var t := y+6
+			var gap := absf(t-ford.y)
+			var slot := i if gap<(78 if i==0 else 54) else -1
+			var slope := absf(at(i,t+12).x-at(i,t-12).x)/24.0
+			var radius := (65+12*cos(t/72.0)+9*sin(t/31.0))*sqrt(1+slope*slope)
+			radius = minf(radius,126+0.35*gap)
+			radius *= sqrt(smoothstep(0,92,minf(end-t,t-start)))
+			if radius<1:
+				continue
+			brush.cut(self,Rect2(at(i,t)-Vector2(radius,6),Vector2(radius*2,12)),slot,3)
 	for pool in POOLS:
 		var center := Vector2(pool[0],pool[1])
 		var r := Vector2(pool[2],pool[3])
@@ -83,17 +87,24 @@ func _ready() -> void:
 			var h := extent*(1+0.11*sin(x/38)+0.055*cos(x/15))
 			var y := center.y+19*sin(x/48)+0.19*dx+5*sin(x/14)
 			if h>1:
-				strip(Rect2(x-6,y-h,12,h*2),-1)
+				brush.cut(self,Rect2(x-6,y-h,12,h*2),-1,3 if center.x<Atlas.bank(0,center.y)+360 else Atlas.region(center))
 
-func strip(rect: Rect2,slot: int) -> void:
-	var body := CollisionShape2D.new()
-	var box := RectangleShape2D.new()
-	box.size = rect.size
-	body.shape = box
-	body.position = rect.get_center()
-	add_child(body)
-	shapes.append(body)
+	brush.apply(self)
+
+func strip(rect: Rect2,slot: int,tone: int) -> void:
+	if slot>=0:
+		Atlas.shallows[floori(rect.position.y/12)] = rect
+	if not preview:
+		var body := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = rect.size
+		body.shape = box
+		body.position = rect.get_center()
+		body.disabled = slot>=0
+		add_child(body)
+		shapes.append(body)
 	banks.append(rect)
+	tones.append(tone)
 	var zone := rect.grow(96)
 	var start := Vector2i((zone.position/128).floor())
 	var end := Vector2i((zone.end/128).floor())
@@ -115,71 +126,51 @@ func mark_grid(grid: AStarGrid2D) -> void:
 		grid.fill_solid_region(Rect2i(start,stop-start).intersection(grid.region),true)
 
 func sync() -> void:
-	for i in slots.size():
-		if slots[i]>=0:
-			shapes[i].disabled = opened[slots[i]]
 	$"../Garden".changed()
 	queue_redraw()
 
-func nearby() -> int:
-	for i in bridges.size():
-		if not opened[i] and hero.position.distance_to(bridges[i])<166:
-			return i
-	return -1
+# A journey can have been saved on a removed deck. Move only stranded
+# characters, keeping them on the side of the divide they had reached.
+func blocked_by_site(p: Vector2) -> bool:
+	for key in field.local_sites(p,75):
+		var site: Dictionary = field.sites[key]
+		if site.has("radius") and p.distance_to(site.pos)<site.radius+14:
+			return true
+	return false
 
-func far_bank(i: int) -> bool:
-	var v: Vector2 = hero.position-bridges[i]
-	return [v.x<0,v.y<0,v.x>0][i>>1]
+func relocate_legacy(character: Dictionary) -> void:
+	if not character.get("position") is Vector2:
+		return
+	var p: Vector2 = character.position
+	if (not touches_water(p,10) or (Atlas.wading(p) and not Atlas.flooded(p))) and not blocked_by_site(p):
+		return
+	var side := Atlas.region(p)
+	var mire := p.x<axis(0,p.y)
+	for i in range(1,36):
+		for j in 24:
+			var q := p+Vector2.RIGHT.rotated(TAU*j/24)*20*i
+			if not Atlas.BOUNDS.grow(-20).has_point(q) or Atlas.region(q)!=side or (q.x<axis(0,q.y))!=mire:
+				continue
+			if touches_water(q,24) or get_parent().highlands.reserved(q,20):
+				continue
+			if not blocked_by_site(q):
+				character.position = q
+				return
 
-func hint(i: int) -> String:
-	var stage := i>>1
-	if i%2:
-		if not opened[i-1]:
-			return "Repair "+NAMES[stage]+" first"
-		return "F   Lower return bridge" if far_bank(i) else "Lower from the far bank"
-	if stage>0 and not trophies[stage-1]:
-		return "Defeat "+Atlas.FAUNA[Atlas.BOSSES[stage-1]][0]+" first"
-	return "F   Repair • 4 wood + 2 cord"
-
-func repair(i: int) -> bool:
-	if i<0 or nearby()!=i or opened[i]:
-		return false
-	if i%2:
-		if not opened[i-1] or not far_bank(i):
-			return false
-	else:
-		if i>0 and not trophies[(i>>1)-1]:
-			return false
-		if field.bag.total("wood")<4 or field.bag.total("cord")<2:
-			return false
-		field.bag.spend("wood",4)
-		field.bag.spend("cord",2)
-	if field.guest():
-		arena.coop.request("bridge",str(i))
-	opened[i] = true
-	sync()
-	if DisplayServer.get_name()!="headless":
-		$"../Effects".player_sound("saw")
-	return true
+func discover(p: Vector2) -> void:
+	var zone := Atlas.region(p)
+	if zone!=0 or p.x<axis(0,p.y):
+		opened[zone] = true
 
 func objective() -> String:
 	if not field.bench_position.is_finite() and not field.learned.has("lab_kit"):
 		return "C   Craft a workbench with 2 sticks, 1 vine and 1 flint"
-	if not field.core_taken and not opened[0]:
+	if not field.core_taken:
 		return "Follow the flask signs northeast to recover the lab core"
 	for i in 3:
-		if i>0 and not trophies[i-1]:
-			return "Hunt the "+Atlas.FAUNA[Atlas.BOSSES[i-1]][0]+"  •  red skull"
-		if not opened[2*i]:
-			return "Repair "+NAMES[i]+"  •  F with 4 wood and 2 Braided Cord"
-	return "Hunt the Cinder Maw" if not trophies[2] else "All three guardians defeated"
-
-static func terrain(p: Vector2) -> int:
-	if p.x>Atlas.bank(2,p.y)-190:
-		return 2
-	if p.x>Atlas.bank(0,p.y)+95 and p.y<Atlas.bank(1,p.x)+170:
-		return 1
-	return 0
+		if not trophies[i]:
+			return "Explore "+Atlas.REGIONS[i]+"  •  Hunt the "+Atlas.FAUNA[Atlas.BOSSES[i]][0]
+	return "All three guardians defeated"
 
 var shimmer := 0.0
 var tick := 0.0
@@ -187,6 +178,11 @@ var tick := 0.0
 func _process(delta: float) -> void:
 	tick += delta
 	if tick>=0.16:
+		if arena.coop==null or arena.coop.host:
+			discover(hero.position)
+			if arena.coop!=null:
+				for peer in arena.coop.roster.values():
+					discover(peer.pos)
 		shimmer += tick
 		tick = 0
 		queue_redraw()
@@ -202,51 +198,39 @@ func _draw() -> void:
 			continue
 		var sparkle := sin(phase*PI/0.68)
 		var offset := Vector2(13*sin(i*2.1)+phase*8,9*cos(i)+phase*6)
-		if terrain(p)==2:
+		if tones[i]==2:
 			draw_rect(Rect2((p+offset-Vector2(0,phase*36)).round(),Vector2(3,5)),Color(1,0.46,0.12,sparkle))
 			continue
-		if terrain(p)==1:
-			var glint := (p+Vector2(13*sin(i),9*cos(i))).round()
-			for dir in [Vector2.UP,Vector2.RIGHT]:
-				draw_line(glint-dir*sparkle*5,glint+dir*sparkle*5,Color(1,1,1,sparkle),2)
+		if tones[i]==1:
+			var flake := (p+offset-Vector2(0,phase*35)).round()
+			draw_rect(Rect2(flake,Vector2(3,3)),Color(0.8,0.97,1,sparkle*0.84))
 			continue
 		draw_rect(Rect2((p+offset).round(),Vector2(2+roundf(sparkle*11),2)),Color(0.89,1,0.86,sparkle*0.45))
-	for i in bridges.size():
-		draw_set_transform(bridges[i],PI/2 if i in [2,3] else 0.0)
-		deck(i)
+	for fall in FALLS:
+		if region.has_point(fall):
+			waterfall(fall,fall.x<Atlas.bank(0,fall.y))
 
-func deck(i: int) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = i+138
-	var timber := [Color("b87f4f"),Color("99744b"),Color("a66844")][i>>1] as Color
-	var ink := Color("533928")
-	for j in range(-10,10):
-		var x := j*12
-		var length := rng.randi_range(58,66)
-		var tone := timber.lightened(rng.randf_range(0.0,0.24))
-		if not opened[i] and j>=-6 and j<6:
+func waterfall(p: Vector2,mire: bool) -> void:
+	var foam := Color("ecffca") if mire else Color("e2ffff")
+	var stream := Color("8fbd77") if mire else Color("72cbca")
+	for j in range(-1,2):
+		var cliff := preload("res://scripts/highlands.gd").ROCKS[0 if mire else 3][absi(j)%3] as Texture2D
+		var top := p+Vector2(j*71-63,-47+8*sin(j*4.9))
+		draw_texture_rect(cliff,Rect2(top,Vector2(126,132)),false,Color("bfc3a1"))
+	for i in range(-19,20):
+		var lip := p+Vector2(i*6,roundf(8*cos(i*0.25)+4*sin(i)))
+		var drop := 82+roundi(7*sin(i*0.44))-absi(i)/2
+		draw_rect(Rect2(lip-Vector2(0,8),Vector2(7,drop+10)),Color("394347"))
+		draw_rect(Rect2(lip-Vector2(0,9),Vector2(7,7)),Color("717761"))
+		if abs(i)>16 or i in [-11,9]:
+			draw_rect(Rect2(lip,Vector2(4,drop*0.65)),Color("50584d"))
 			continue
-		draw_rect(Rect2(x,-length/2.0+6,13,length),Color("392e28a8"))
-		draw_rect(Rect2(x,-length/2.0,12,length),ink)
-		draw_rect(Rect2(x+1,-length/2.0+2,10,length-5),tone)
-		draw_rect(Rect2(x+1,-length/2.0+2,2,length-6),tone.lightened(0.21))
-		draw_rect(Rect2(x+6,rng.randi_range(-21,1),2,rng.randi_range(9,25)),tone.darkened(0.16))
-		for y in [-24,22]:
-			draw_rect(Rect2(x+5,y,2,2),ink)
-	for y in [-31,31]:
-		if opened[i]:
-			for j in range(-8,8):
-				var a := Vector2(j*12,y-14+roundf(8*cos(j*PI/16)))
-				var b := Vector2((j+1)*12,y-14+roundf(8*cos((j+1)*PI/16)))
-				draw_line(a,b,ink,5)
-				draw_line(a-Vector2(0,1),b-Vector2(0,1),Color("dfb578"),2)
-		for side in [-1,1]:
-			var x: int = side*96
-			draw_rect(Rect2(x-6,y-20,12,27),ink)
-			draw_rect(Rect2(x-4,y-17,7,21),Color("916038"))
-			draw_rect(Rect2(x-5,y-19,10,6),Color("edc88e"))
-			for k in 2:
-				draw_rect(Rect2(x-6,y-12+k*4,12,2),Color("d9b87c"))
-			if not opened[i]:
-				draw_rect(Rect2(x-4,y-27,8,8),Color("854630"))
-				draw_rect(Rect2(x-2,y-26,4,6),Color("ffe794"))
+		draw_rect(Rect2(lip,Vector2(7,drop)),stream.darkened(0.12*(i&3)))
+		draw_rect(Rect2(lip,Vector2(6,5)),foam)
+		var t := fposmod(shimmer*1.5+0.27*sin(i*1.1),1)
+		draw_rect(Rect2(lip+Vector2(0,roundf(t*(drop-21))),Vector2(3,10+absi(i)%8)),Color(foam,0.56))
+		var foot := lip+Vector2(0,drop)
+		draw_rect(Rect2(foot-Vector2(6,5),Vector2(13,9+t*6)),stream)
+		draw_rect(Rect2(foot-Vector2(5,7+t*7),Vector2(12,10+t*6)),foam)
+		draw_rect(Rect2(foot-Vector2(4,17+t*10),Vector2(3,3)),foam)
+		draw_rect(Rect2(foot+Vector2(2,14+20*t),Vector2(8,2)),Color(foam,1-t))

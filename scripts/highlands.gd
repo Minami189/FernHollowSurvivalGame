@@ -1,34 +1,14 @@
 extends RefCounted
 
 const Atlas = preload("res://scripts/atlas.gd")
+const VAULT := [preload("res://assets/vault_ice0.png"),preload("res://assets/vault_ice1.png"),preload("res://assets/vault_ice2.png")]
 const ROCKS := [
 	[preload("res://assets/crag0_0.png"),preload("res://assets/crag0_1.png"),preload("res://assets/crag0_2.png")],
 	[preload("res://assets/crag1_0.png"),preload("res://assets/crag1_1.png"),preload("res://assets/crag1_2.png")],
 	[preload("res://assets/crag2_0.png"),preload("res://assets/crag2_1.png"),preload("res://assets/crag2_2.png")],
 	[preload("res://assets/crag3_0.png"),preload("res://assets/crag3_1.png"),preload("res://assets/crag3_2.png")],
 ]
-const RIDGES := [
-	[Vector2(-90,-2840),Vector2(30,-2700),Vector2(0,-2450)],
-	[Vector2(2040,-3020),Vector2(2060,-2500),Vector2(1910,-2120),Vector2(2050,-1820)],
-	[Vector2(230,-2150),Vector2(330,-1740),Vector2(270,-1550)],
-	[Vector2(1080,-930),Vector2(1370,-780),Vector2(1470,-550)],
-	[Vector2(680,1200),Vector2(1020,1010),Vector2(1340,1170)],
-	[Vector2(2550,210),Vector2(2960,320),Vector2(3200,620),Vector2(3270,980)],
-	[Vector2(2700,-980),Vector2(3090,-1130),Vector2(3350,-990)],
-	[Vector2(3310,-3080),Vector2(3520,-3010),Vector2(3770,-3140)],
-	[Vector2(4030,-1560),Vector2(4200,-1780),Vector2(4380,-1890)],
-	[Vector2(5250,-2720),Vector2(5080,-2780),Vector2(5260,-2900)],
-	[Vector2(6470,-2970),Vector2(6320,-2660),Vector2(6440,-2360)],
-	[Vector2(5000,90),Vector2(5360,-320),Vector2(5350,-750)],
-	[Vector2(6420,-80),Vector2(6280,460),Vector2(6540,750)],
-	[Vector2(6880,-1800),Vector2(7110,-2010),Vector2(7600,-2110)],
-	[Vector2(8650,-1650),Vector2(8770,-2090),Vector2(9010,-2260)],
-	[Vector2(8900,-970),Vector2(9090,-740),Vector2(8820,-490)],
-	[Vector2(8190,840),Vector2(7820,690),Vector2(7820,300)],
-	[Vector2(9730,-30),Vector2(9510,170),Vector2(9330,170)],
-	[Vector2(2320,1400),Vector2(3450,1390),Vector2(3870,1530)],
-	[Vector2(4550,280),Vector2(4190,370),Vector2(3870,210)]
-]
+static var RIDGES: Array = preload("res://scripts/world_layout.gd").data["RIDGES"]
 const VAULT_LEDGES := [
 	[[Vector2(-206,-109),Vector2(-60,-215),Vector2(157,-162),Vector2(213,59),Vector2(96,232)],
 	[Vector2(-43,205),Vector2(-164,187),Vector2(-245,58)]],
@@ -46,6 +26,12 @@ var ruin := Vector2.ZERO
 
 func build(world: Node2D,body: StaticBody2D) -> void:
 	ruin = world.get_node("Foraging").ruin_position
+	populate(world.get_node("Waters"),world,body)
+
+func populate(water: StaticBody2D,world: Node2D = null,body: StaticBody2D = null) -> void:
+	for prop in preload("res://scripts/world_layout.gd").data.OBJECTS:
+		if prop[0]=="crag":
+			add_rock(world,body,prop[1],Atlas.region(prop[1]))
 	for i in Atlas.LAIRS.size():
 		var scale := Atlas.arena_scale(Atlas.BOSSES[i])
 		var count := roundi(36*scale)
@@ -55,8 +41,8 @@ func build(world: Node2D,body: StaticBody2D) -> void:
 				continue
 			var radius := Atlas.rim(Atlas.BOSSES[i],angle)
 			var point: Vector2 = Atlas.LAIRS[i]+Vector2.RIGHT.rotated(angle)*radius
-			if Atlas.trail_distance(point)>80:
-				add_rock(world,body,point.round(),i)
+			if Atlas.trail_distance(point)>80 and not water.touches_water(point,48):
+				add_rock(world,body,point.round(),i,i==1)
 	# A broken crescent, twin spurs and a hooked ravine. Coordinates relative to loot.
 	for i in Atlas.VAULTS.size():
 		var center: Vector2 = Atlas.VAULTS[i]
@@ -67,27 +53,40 @@ func build(world: Node2D,body: StaticBody2D) -> void:
 				var count := ceili(a.distance_to(b)/65)
 				for j in count:
 					var point := a.lerp(b,float(j)/count).round()
-					if Atlas.trail_distance(point)>90 and not world.get_node("Waters").reserved(point,44):
+					if Atlas.trail_distance(point)>90 and not water.reserved(point,78) and not crowded(point,60):
 						add_rock(world,body,point,i)
 	for ridge in RIDGES:
 		for i in range(1,ridge.size()):
 			var start: Vector2 = ridge[i-1]
 			var end: Vector2 = ridge[i]
-			var count := ceili(start.distance_to(end)/63)
+			var count := ceili(start.distance_to(end)/104)
 			for j in count:
 				var p := start.lerp(end,float(j)/count)
-				p += start.direction_to(end).orthogonal()*sin(p.x*0.021+p.y*0.033)*12
+				p += start.direction_to(end).orthogonal()*sin(p.x*0.021+p.y*0.033)*44
+				if cos(p.y/125+p.x/79)>0.65:
+					continue
 				if Atlas.LAIRS.any(func(center: Vector2) -> bool: return center.distance_to(p)<713):
 					continue
-				if not world.get_node("Waters").reserved(p,42) and Atlas.trail_distance(p)>91:
+				if not water.reserved(p,80) and not crowded(p,70) and Atlas.trail_distance(p)>91:
 					var region := Atlas.region(p)
 					if region==0 and p.x>Atlas.bank(0,p.y):
 						region = 3
-					add_rock(world,body,p.round(),region)
+					add_rock(world,body,p.round(),region,false,true)
 
-func add_rock(world: Node2D,body: StaticBody2D,p: Vector2,region: int) -> void:
+func crowded(p: Vector2,gap: float) -> bool:
+	var cell := Vector2i((p/200).floor())
+	for x in range(cell.x-1,cell.x+2):
+		for y in range(cell.y-1,cell.y+2):
+			for q in buckets.get(Vector2i(x,y),[]):
+				if p.distance_squared_to(q)<gap*gap:
+					return true
+	return false
+
+func add_rock(world: Node2D,body: StaticBody2D,p: Vector2,region: int,vault := false,low := false) -> void:
 	var index := rocks.size()
 	rocks.append(p)
+	if world==null:
+		return
 	var cell := Vector2i((p/200).floor())
 	if not buckets.has(cell):
 		buckets[cell] = []
@@ -96,17 +95,24 @@ func add_rock(world: Node2D,body: StaticBody2D,p: Vector2,region: int) -> void:
 	shape.radius = RADIUS
 	world._add_shape(body,shape,p)
 	var sprite := Sprite2D.new()
-	sprite.texture = ROCKS[region][index%3]
+	sprite.texture = VAULT[index%3] if vault else ROCKS[region][index%3]
 	var height := 1.45+0.75*(0.5+0.5*sin(index*14.78))
+	if low:
+		height = 1.05+0.32*(1+sin(index*4.2))
 	sprite.position = p+Vector2(0,23)
 	sprite.offset = Vector2(0,-19-23/height)
+	if vault:
+		sprite.offset.y = -18-23/height
 	sprite.flip_h = index%5<2
-	sprite.scale = Vector2(2.0+0.15*cos(index*8.1),height)
+	sprite.scale = Vector2((1.55 if low else 2.0)+0.1*cos(index*8.1),height)
 	sprite.modulate = Color.WHITE.darkened(0.09*(0.5+0.5*sin(index*3.7)))
 	world.add_child(sprite)
 	cliffs.append(sprite)
 
 func reserved_for_layout(p: Vector2) -> bool:
+	for boss in Atlas.LAIRS:
+		if p.distance_to(boss)<700:
+			return true
 	return reserved(p,80)
 
 func reserved(p: Vector2,margin := 35.0) -> bool:

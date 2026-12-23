@@ -155,16 +155,17 @@ func clear_of_plants(p: Vector2, gap: float) -> bool:
 	return true
 
 func valid(p: Vector2) -> bool:
-	if arena.trials.progress.near(p)>=0:
+	if arena.trials.progress.landing(p)>=0 or arena.trials.progress.near(p)>=0:
 		return false
 	if $"../Waters".reserved(p) or get_parent().highlands.reserved(p):
 		return false
 	if p.snapped(Vector2.ONE*GRID)!=p or not Atlas.BOUNDS.grow(-35).has_point(p):
 		return false
-	for point in [session.fire.position,field.chest_position,field.ruin_position]:
+	for point in [session.fire.position if session.fire.visible else Vector2.INF,field.ruin_position]:
 		if p.distance_to(point)<55:
 			return false
-	for site in field.sites.values():
+	for key in field.local_sites(p,175):
+		var site: Dictionary = field.sites[key]
 		if site.get("fixed",false) and absf(site.pos.x-p.x)<60 and site.pos.y>p.y and site.pos.y-p.y<135:
 			return false
 		if (site.wait<=0 or site.get("fixed",false)) and p.distance_to(site.pos)<site.get("radius",10)+28:
@@ -239,7 +240,7 @@ func visible_target(source: CollisionObject2D, target: CollisionObject2D) -> boo
 	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
 
 func shines(plant: Plant) -> bool:
-	return not plant.wild and (plant.traits.get("light",false) or (plant.kind=="post" and session.state.night and plant.fuel>0))
+	return not plant.wild and (plant.traits.get("light",false) or (plant.kind in ["post","fire_kit"] and session.state.night and plant.fuel>0))
 
 func light_allies() -> Array:
 	return allies if arena.coop==null else allies+arena.coop.remote_pets()
@@ -258,7 +259,7 @@ func in_light(point: Vector2, include_lantern := true) -> bool:
 	return false
 
 func light_radius(plant: Plant) -> float:
-	return LIGHT*1.05 if plant.boosted else LIGHT
+	return session.state.tuning.light_radius if plant.kind=="fire_kit" else (LIGHT*1.05 if plant.boosted else LIGHT)
 
 func illuminated(p: Vector2, include_lantern := true) -> bool:
 	var s = session.state
@@ -386,7 +387,8 @@ func _physics_process(delta: float) -> void:
 		if not plants.has(plant):
 			continue
 		var shared_shooter: bool = arena.coop!=null and plant.wild and plant.kind in ["melon","balm"]
-		if not shared_shooter and plant.wild and plant.position.distance_squared_to(player.position)>1100000 and not near_defense(plant.position,defense_points):
+		var shared_active: bool = shared_shooter and arena.coop.host and arena.coop.active_at(plant.position)
+		if not shared_active and plant.wild and plant.warning<=0 and plant.position.distance_squared_to(player.position)>1100000 and not near_defense(plant.position,defense_points):
 			continue
 		if plant.kind in Atlas.FLORA:
 			plant.animate(delta)
@@ -396,7 +398,9 @@ func _physics_process(delta: float) -> void:
 		plant.cooldown = maxf(0,plant.cooldown-delta*rate)
 		plant.flash = maxf(0,plant.flash-delta)
 		plant.beam = maxf(0,plant.beam-delta)
-		if plant.kind=="post" and session.state.night:
+		if plant.kind=="fire_kit":
+			plant.animate(delta)
+		if (plant.kind=="fire_kit" and not field.guest()) or (plant.kind=="post" and session.state.night):
 			plant.fuel = maxf(0,plant.fuel-delta*session.speed)
 		plant.powered = shines(plant)
 		if plant.kind in ["coal","flare"]:
@@ -673,12 +677,19 @@ func place(p: Vector2) -> bool:
 	if not valid(p) or p.distance_to(player.position)>200:
 		return false
 	if moving_fire:
+		if not session.fire.visible:
+			cancel()
+			return false
 		if field.guest():
 			arena.coop.request("move_fire","",p)
 			cancel()
 		else:
 			set_fire_position(p)
 	elif moving:
+		if field.guest() and moving.kind=="fire_kit":
+			arena.coop.request("shift_hearth","",p,0.0,{"from":moving.position})
+			cancel()
+			return true
 		if field.guest():
 			arena.coop.request("remove","",moving.position)
 			arena.coop.request("place",moving.kind,p)
@@ -766,6 +777,13 @@ func _unhandled_input(event: InputEvent) -> void:
 					field.selected = 0 if field.selected!=0 else 1
 				cancel()
 			KEY_M,KEY_H,KEY_U,KEY_DELETE:
+				if event.keycode==KEY_DELETE and cursor().distance_to(session.fire.position)<40 and session.distance()<=200:
+					if field.guest():
+						arena.coop.request("dismantle","",session.fire.position)
+					else:
+						session.dismantle()
+					get_viewport().set_input_as_handled()
+					return
 				if event.keycode==KEY_M and cursor().distance_to(session.fire.position)<40 and session.distance()<=200:
 					begin_fire_move()
 					get_viewport().set_input_as_handled()

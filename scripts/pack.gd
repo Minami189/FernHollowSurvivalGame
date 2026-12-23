@@ -63,6 +63,8 @@ const WEAPONS := {
 }
 
 static func _static_init() -> void:
+	register("wrap","Woolleaf Wrap")
+	CATALOG.wrap.stack_limit = 1
 	register("lab_core","Deconstructor Core")
 	for id in Atlas.FLORA:
 		var info: Array = Atlas.FLORA[id]
@@ -128,7 +130,7 @@ static func description(id: String) -> String:
 		return Atlas.FLORA[id][2]
 	if id.begins_with("ally_"):
 		return Atlas.SKILLS[id.trim_prefix("ally_")]
-	return {"cord":"Binds tools, bridges and biological weapons.","bench_kit":"Place to craft tools, weapons and buildings.","chest_kit":"Place to access 30 shared storage slots.","lab_kit":"Process organisms and mix mobile allies.","post":"Light a safe area at night with wood.","pumpkin_armor":"Absorbs 35% of incoming attack damage.","vine":"Binds tools and can be braided into cord.","flint":"A sharp edge for crafting tools and swords.","wood":"Stoke the campfire or build structures.","stick":"A handle for tools and weapons.","stone":"Build the deconstructor or a light post.","lab_core":"Salvaged power source for a deconstructor."}.get(id,"Material for crafting or mixing organisms.")
+	return {"wrap":"Carry to prevent snow from draining stamina.","fire_kit":"Place a fire for light and cooking. Press F with wood to stoke.","cord":"Binds tools and biological weapons.","bench_kit":"Place to craft tools, weapons and buildings.","chest_kit":"Place to access 30 shared storage slots.","lab_kit":"Process organisms and mix mobile allies.","post":"Light a safe area at night with wood.","pumpkin_armor":"Absorbs 35% of incoming attack damage.","vine":"Binds tools and can be braided into cord.","flint":"A sharp edge for crafting tools and swords.","wood":"Stoke the campfire or build structures.","stick":"A handle for tools and weapons.","stone":"Build the deconstructor or a light post.","lab_core":"Salvaged power source for a deconstructor."}.get(id,"Material for crafting or mixing organisms.")
 
 func total(id: String) -> int:
 	var amount := 0

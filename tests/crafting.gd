@@ -36,6 +36,7 @@ func run() -> void:
 	var ui := world.get_node("Overlay/Recipes")
 	var pack: Pack = field.bag
 	var chest: Pack = field.chest
+	field.get_node("../Garden").spawn("chest_kit",Vector2(880,440),false)
 	chest.slots[5] = Pack.make("light_plant")
 	chest.slots[6] = Pack.make("pumpkin")
 	chest.slots[7] = Pack.make("melon",3)

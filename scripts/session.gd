@@ -14,7 +14,41 @@ func _ready() -> void:
 		$"../Foraging".cancel_use())
 
 func distance() -> float:
-	return player.global_position.distance_to(fire.global_position)
+	return player.global_position.distance_to(fire.global_position) if fire.visible else INF
+
+func hearth() -> Node2D:
+	var closest: Node2D = fire if fire.visible else null
+	var best := distance()
+	for plant in $"../Garden".plants:
+		if plant.kind=="fire_kit" and plant.position.distance_to(player.position)<best:
+			best = plant.position.distance_to(player.position)
+			closest = plant
+	return closest
+
+func fire_point() -> Vector2:
+	var node := hearth()
+	return node.position if node else Vector2.INF
+
+func fire_fuel() -> float:
+	var node := hearth()
+	return state.fuel if node==fire else (node.fuel if node else 0.0)
+
+func stoke() -> bool:
+	var node := hearth()
+	if node==fire:
+		return state.refuel(distance())
+	if not node or node.position.distance_to(player.position)>state.tuning.reach or node.fuel>=state.tuning.capacity or not state.bag.spend("wood",1):
+		return false
+	node.fuel = minf(state.tuning.capacity,node.fuel+state.tuning.wood_seconds)
+	return true
+
+func dismantle() -> void:
+	if not fire.visible:
+		return
+	fire.hide()
+	state.fuel = 0
+	$"../Garden".cancel()
+	$"../Foraging".spawn_drop(preload("res://scripts/pack.gd").make("wood"),fire.position)
 
 func _physics_process(delta: float) -> void:
 	if get_tree().paused:

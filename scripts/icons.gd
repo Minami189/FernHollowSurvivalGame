@@ -2,6 +2,8 @@ extends RefCounted
 
 # Each material has a separate contour color, including stems and tool handles.
 const ART := {
+	"wrap":[" ww   ww "," whwwwhw ","  yyyyy  "," bbyhybb "," boohoob ","booohooob","bbbbbbbbb"],
+	"fire_kit":["    y    ","   yy  y "," y yhy y ","  yyhyy  ","  yhwhy  "," bbyhybb ","  obbbo  ","bbbo obbb"],
 	"post":["   bbb   ","  byhyb  ","  bhwhb  ","  byhyb  ","   bob   ","    b    ","    b    ","   bbb   "],
 	"cord":["  yyyy   "," yobbby  "," yo   by ","  yob by ","  byob y "," y  yoy  "," oy  bob ","  yyy ob "],
 	"ration":["  hhhhhh "," yoooyyyo"," byyyyyyb"," boyhhyob"," boyhhyob"," byyyyyyb","  bbbbbb "],
@@ -71,7 +73,7 @@ static func bake(id: String) -> Texture2D:
 	var rows: Array = ART.get(id,["  www  "," wccdw "," wcdcw ","  ddw  "])
 	var atlas = preload("res://scripts/atlas.gd")
 	var base := id.trim_prefix("ally_")
-	if id in atlas.KITS:
+	if id in atlas.KITS and id!="fire_kit":
 		rows = ART["chest" if id=="chest_kit" else "post"]
 	var image := Image.create(15,rows.size()+2,false,Image.FORMAT_RGBA8)
 	for border in [true,false]:

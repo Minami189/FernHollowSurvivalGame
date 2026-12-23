@@ -113,7 +113,8 @@ func run() -> void:
 	check(pack.total("axe")==0 and f.drops.size()==1,"drop")
 	mouse(MOUSE_BUTTON_LEFT,f.get_canvas_transform()*Vector2(f.drops.values()[0].pos))
 	check(pack.slots[0].durability==105 and f.drops.is_empty(),"pickup preserves wear")
-	f.player.position = f.chest_position
+	f.player.position = Vector2(880,440)
+	f.get_node("../Garden").spawn("chest_kit",f.player.position,false)
 	press(KEY_F)
 	check(f.storing and f.opened and not paused,"chest opens without pause")
 	check(f.chest.slots.size()==30,"thirty chest slots")

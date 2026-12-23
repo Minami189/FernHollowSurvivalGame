@@ -51,12 +51,17 @@ func run() -> void:
 		actor.life.current = actor.stats.health
 		actor.hit_stop = 0.0
 		actor.flash = 0.0
+		check(actor.stats.speed>=hero.settings.walk_speed*0.85,"walk floor "+id)
 		if id=="queen":
 			b.pending = "claw"
 			hero.position = actor.home+Vector2.LEFT*210
 			actor.advance(1.0/60,arena)
-			check(b.room.state.flight>0 and actor.velocity.is_zero_approx(),"Rimefang jumps instead of walking")
-			b.room.state.flight = 0.0
+			check(b.room.state.flight==0 and actor.velocity.x<0,"Rimefang walks close")
+			hero.position = actor.home+Vector2.LEFT*360
+			actor.advance(1.0/60,arena)
+			check(b.room.state.flight>0 and actor.velocity.is_zero_approx(),"Rimefang jumps far")
+			b.room.tick(actor,arena,0.45)
+			check(b.room.state.flight==0 and is_equal_approx(actor.rest,0.2),"landing recovery")
 		b.rng.seed = 147
 		var rate := 0.5 if id=="queen" else 1.25
 		var normal := 0
@@ -86,7 +91,7 @@ func run() -> void:
 			b.volleys.clear() # Isolate each attack when skipping recovery.
 			actor.rest = 0
 			actor.alerted = true
-			hero.position = actor.position+Vector2.LEFT*75
+			hero.position = actor.position+Vector2.LEFT*68
 			hero.stun_time = 0
 			hero.slow_time = 0
 			health.health = 100
@@ -243,10 +248,65 @@ func run() -> void:
 			check(health.health==(100 if dodge else 100-Guardian.SHOTS[kind].damage*1.5),"dodge "+kind if dodge else "ranged hit "+kind)
 		check_phase(actor,arena)
 		check_cooldowns(actor,arena)
+	check_rooms(arena)
 	world.queue_free()
 	await process_frame
 	quit(1 if failed else 0)
 
+
+func check_rooms(arena: Node2D) -> void:
+	var ice := arena.get_node("queen") as CharacterBody2D
+	var hero := arena.player as CharacterBody2D
+	ice.boss = Guardian.new()
+	var b: Guardian = ice.boss
+	b.rng.seed = 72
+	hero.position = ice.home+Vector2.RIGHT*375
+	ice.position = ice.home+Vector2.RIGHT*410
+	b.move = "furball"
+	b.direction = Vector2.RIGHT
+	for frame in 75:
+		b.steer(ice,hero,1.0/60,arena)
+		if not b.room.state.hazards.is_empty():
+			break
+	check(not b.room.state.hazards.is_empty(),"rolling into cave wall drops spikes")
+	var falls := 0
+	for i in 500:
+		b.room.state.hazards.clear()
+		ice.position = ice.home
+		b.enraged = i%2==0
+		b.room.jump(ice,hero.position)
+		b.room.tick(ice,arena,0.45)
+		if not b.room.state.hazards.is_empty():
+			falls += 1
+	check(falls>120 and falls<180,"landing spike rate "+str(falls)+"/500")
+	var swamp := arena.get_node("stag") as CharacterBody2D
+	swamp.boss = Guardian.new()
+	b = swamp.boss
+	b.rng.seed = 654
+	swamp.position = swamp.home
+	swamp.alerted = true
+	swamp.rest = 0
+	hero.position = swamp.home+Vector2.LEFT*170
+	var sites := {}
+	for i in 30:
+		b.room.state.timer = 0
+		b.room.tick(swamp,arena,0.01)
+		var point: Vector2 = b.room.state.hazards[0].points[0]
+		if Atlas.wading(point):
+			sites[point] = true
+		if i!=29:
+			b.room.state.hazards.clear()
+	check(sites.size()==30,"random geysers stay in the shallows")
+	b.room.tick_hazards(swamp,arena,2.99)
+	check(b.volleys.is_empty(),"geyser warning")
+	b.room.tick_hazards(swamp,arena,0.02)
+	check(b.volleys.size()==1 and b.volleys[0].rays.size()==16,"geyser shoots a bubble ring")
+	b.room.state.pad = 0
+	for frame in 120:
+		b.room.tick(swamp,arena,1.0/60)
+	check(swamp.position==swamp.home+Atlas.LILY and b.room.state.stream and b.move=="gurgle","lily torrent")
+	b.room.clear(swamp,arena)
+	check(not arena.enemies.any(func(e: Node2D) -> bool: return e.origin=="geyser"),"clear summoned leeches")
 
 func check_phase(actor: CharacterBody2D,arena: Node2D) -> void:
 	var b: Guardian = actor.boss

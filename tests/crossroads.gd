@@ -14,6 +14,47 @@ func run() -> void:
 	var journal = world.get_node("Journal")
 	var bag = field.bag
 	var water = world.get_node("Waters")
+	assert(water.fords.size()==3 and water.opened.size()==3)
+	for i in 3:
+		assert(water.slots.has(i))
+		assert(Pack.Atlas.wading(water.fords[i]))
+	for p in world.highlands.rocks:
+		assert(not water.touches_water(p,34),"Boulder covers water at "+str(p))
+	print("PASS three fords and dry boulder walls")
+	var legacy: Dictionary = journal.snapshot()
+	legacy.map_cover.resize(130000)
+	legacy.field.bridges = [true,true,true,false,false,false]
+	legacy.hero.position = Vector2(3960,-1170)
+	var bytes := var_to_bytes({"slot":1,"sequence":1,"dawn":legacy,"resume":legacy})
+	var file := FileAccess.open("user://bridge_test.tmp",FileAccess.WRITE)
+	file.store_32(journal.store.MAGIC)
+	file.store_32(11)
+	file.store_buffer(journal.store.digest(bytes))
+	file.store_buffer(bytes)
+	file.close()
+	var converted: Dictionary = journal.store.read("user://bridge_test.tmp")
+	assert(converted.resume.field.bridges==[true,true,false] and converted.dawn.field.bridges==[true,true,false])
+	assert(not water.touches_water(converted.resume.hero.position,10))
+	print("PASS legacy repairs and safe bank at removed crossing")
+	var previous: Dictionary = journal.snapshot()
+	previous.hero.position = Vector2(-2980,880)
+	previous.combat.actors.stag.home = Vector2(550,-2570)
+	previous.combat.actors.stag.position = previous.combat.actors.stag.home
+	previous.combat.actors.stag.hp = 100
+	previous.field.sites.erase("branch")
+	bytes = var_to_bytes({"slot":1,"sequence":1,"dawn":previous,"resume":previous})
+	file = FileAccess.open("user://bridge_test.tmp",FileAccess.WRITE)
+	file.store_32(journal.store.MAGIC)
+	file.store_32(14)
+	file.store_buffer(journal.store.digest(bytes))
+	file.store_buffer(bytes)
+	file.close()
+	converted = journal.store.read("user://bridge_test.tmp")
+	assert(converted.resume.combat.actors.stag.position==Pack.Atlas.LAIRS[0])
+	assert(converted.resume.combat.actors.stag.hp==100)
+	assert(not water.touches_water(converted.resume.hero.position,10))
+	assert(converted.resume.map_cover==previous.map_cover)
+	print("PASS moved boss and new pond migration")
 	for route in Pack.Atlas.TRAILS:
 		for j in range(1,route.size()):
 			var a: Vector2 = route[j-1]
@@ -27,8 +68,16 @@ func run() -> void:
 						for rock in world.highlands.buckets.get(Vector2i(x,y),[]):
 							assert(p.distance_to(rock)>59,"Trail blocked by ridge at "+str(p))
 				if water.touches_water(p,16):
-					assert(water.bridges.any(func(dock: Vector2) -> bool: return p.distance_to(dock)<110))
+					assert(water.fords.any(func(dock: Vector2) -> bool: return p.distance_to(dock)<205),"Trail hits water away from a ford at "+str(p))
 	print("PASS trails meet water only at crossings")
+	for i in water.banks.size():
+		if water.tones[i]!=1:
+			continue
+		var shore: Rect2 = water.banks[i].grow(56)
+		for j in water.banks.size():
+			if water.tones[j] in [2,3]:
+				assert(not shore.intersects(water.banks[j]),"Mixed ice and swamp or fire at "+str(shore))
+	print("PASS dry ground separates ice, swamp and fire")
 	var fire = field.session.fire
 	var start: Vector2 = fire.position
 	var fuel: float = field.session.state.fuel

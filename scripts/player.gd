@@ -13,6 +13,7 @@ var grass_time := 0.0
 var slow_time := 0.0
 var recoil := Vector2.ZERO
 var aim := Vector2.RIGHT
+var chilled := false
 var dash_bars := 7
 var speed_bonus := 0
 const DASH_COST := 3
@@ -56,7 +57,9 @@ func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> vo
 		dash_left = settings.dash_duration
 		cooldown_left = minf(settings.cooldown*dash_bars/7.0,cooldown_left+cost)
 	var burst := minf(delta, dash_left)
-	cooldown_left = maxf(0.0,cooldown_left-(delta-burst)*dash_rate)
+	# Exposure gradually ties up three bars. At least one dodge can recover.
+	var reserve := settings.cooldown*3.0/7.0 if chilled else 0.0
+	cooldown_left = move_toward(cooldown_left,reserve,(delta-burst)*(0.055 if cooldown_left<reserve else dash_rate))
 	dash_left = maxf(0.0, dash_left - burst)
 	velocity = movement.limit_length() * (settings.walk_speed+speed_bonus) * (0.9 if Atlas.wading(position) else 1.0)
 	if burst > 0.0:

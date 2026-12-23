@@ -1,5 +1,41 @@
 [Exploration and five-night balance](STAGE_10_11.md) • [Dedicated multiplayer](COOP.md)
 
+# Phases 3 and 4
+
+Mirewood now has continuous shallows, deep pockets, an island grove and a reward camp that activates shared ferry travel. The terrain bake blends both sides of a submerged depth boundary independently of the shoreline. See docs/ATLAS.md for the new camp and weather rules.
+
+Save version 15 rebuilds affected site lists, preserves shared storage and adds the island to older four-camp saves. The original fire's presence is saved separately. Additional fires use the existing building records. The host schedules Cinder Vale hazards and applies hits to players still in range. Match client and host versions.
+
+Run tests/floodplain.gd for routes, island rewards, fire lifecycle, saving, cold and quakes. Run tests/flood_party.gd with separate host and guest profiles to check shared camp actions, reward unlock and quake warnings. Inspect the shallow transition at (723, -744) and the basin around (-1940, -4900).
+
+# Open waterways and co-op chunks
+
+The three fords now cross short streams. Biome boundaries control climate independently. There are 75 pool shapes including marsh water, ice canyons and pits. Tests in tests/progression.gd close all three fords together and check dry routes to every grove, vault and lair.
+
+Save version 14 updates resource placement, relocates surviving guardians with their remaining HP and checks player positions against new ponds. Version 13 files get a .before-headwaters backup on replacement. Use matching host and guest versions.
+
+WorldChunks indexes sites in 640-unit cells. The camera draws nearby sites with a margin. Collision and growth remain world-wide. The host merges each player's 5 × 5 area, skips distant idle wildlife and sends nearby ordinary enemies and wild attack warnings per guest. Bosses and projectiles stay shared. Run tests/chunk_party.gd in two separate profiles with --host and --join 127.0.0.1 and the same room code. Verify 50 disjoint cells merge to 25 at camp and the guest sees the correct local scout.
+
+# Previous river prototype and square world
+
+The 14,400 × 14,400 world uses 16 terrain sections, a square overview and a 720 × 720 navigation grid. The river starts near snow and ends in wetland. Three walkable crossings replace bridge gates. Unconnected side paths reach outer groves. Green and red signs distinguish Willow Ford from the two riskier routes. The lab still anchors the main trail.
+
+Version 13 expands legacy fog at the old world coordinates, rebuilds resource sites, and retains old repair flags as region visits. Co-op shares region discovery and compresses the joining snapshot. Use matching versions. For a local check run tests/river_party.gd with a host and guest in separate profiles. Check tests/progression.gd with MAP_SEED 407 and 24317. Walk the green crossing, follow the stones to the vault, inspect the southern reed beds and follow the snow trail around the ice canyon. Check V and Map Studio Fit.
+
+The later floodplain changes supersede this prototype.
+
+# World painting tools
+
+Launch [Map Studio](MAP_STUDIO.md) from the project folder. The editor loads the playable scene in a separate viewport and writes only drafts until Apply. Layout-specific save folders keep the existing world intact. The editor and test runner stay under tools and tests, outside release exports.
+
+Run Godot with --headless --script res://tests/map_studio.gd --quit-after 60 to check brush strokes, resources, collision, undo and draft persistence on the stock world. Add -- --stage without the frame limit for an isolated terrain regeneration. Check a painted bank and a filled gap in Playtest, then reload the original draft. Confirm a fresh game can gather placed items and that the previous layout still has its original saves.
+
+# Border and guardian pass
+
+Save version 11 refreshes outer resource placements from the current terrain template when loading versions 9 and 10. The three arena outlines, natural borders, atlas and encounter timings are described in [the atlas](ATLAS.md#guardian-battles). Regenerate the ground and ice wall textures together using the terrain instructions there.
+
+Run the smoke suite and tests/guardians.gd. For multiplayer, launch tests/arena_party.gd with one --host and two --join 127.0.0.1 processes, separate profiles and usernames, and the same --code. Check for a PASS on all three. The scenario steps through the torrent, a geyser, the farthest-player leap, simultaneous ice falls, and a lava ring with one safe player. For visual checks open V, follow both sides of the crossings and watch the warning circles from opposite sides of each room.
+
 # Blessings, arena trials and traveling projectiles
 
 Version 8 converts legacy enemy ingredients in the pack, chest, loose drops and discovery list. Plants still require processing. Run tests/trials.gd for pickup and redeployment, repairs, hostile targeting, bullet travel, victory rewards, saved choices and a full trial circuit. Inspect the seven dash bars after two quick taps, listen for the rising fanfare and check the alternate lanes in Gurgle. Press Y after each guardian and follow the gold ring after the third.

@@ -30,6 +30,8 @@ func begin() -> void:
 	dawn = snapshot()
 	check.initial = dawn
 	check.capacity = $"../Garden".ally_limit
+	store.legacy_bank = $"../Waters".relocate_legacy
+	rooms.legacy_bank = $"../Waters".relocate_legacy
 	store.map_template = dawn
 	rooms.map_template = dawn
 	store.validate = check.valid
@@ -58,7 +60,7 @@ func snapshot() -> Dictionary:
 	for key in HERO:
 		motion[key] = hero.get(key)
 	exploration.visit(hero.position)
-	return {"campfire":session.fire.position,"trials":$"../Combat".trials.snapshot(),"has_dashed":hero.has_dashed,"map_cover":exploration.cover.duplicate(),"area":"forest","life":session.state.snapshot(),"hero":motion,
+	return {"fire_present":session.fire.visible,"campfire":session.fire.position,"trials":$"../Combat".trials.snapshot(),"has_dashed":hero.has_dashed,"map_cover":exploration.cover.duplicate(),"area":"forest","life":session.state.snapshot(),"hero":motion,
 		"field":field.snapshot(),"combat":$"../Combat".snapshot()}.duplicate(true)
 
 func restore(record: Dictionary) -> void:
@@ -67,6 +69,11 @@ func restore(record: Dictionary) -> void:
 	$"../Combat".trials.restore(data.get("trials",{}),data.field.bosses)
 	$"../Combat".trials.apply_stats($"../Combat",true)
 	session.state.restore(data.life)
+	$"../Combat".weather.cracks.clear()
+	$"../Combat".weather.timer = 9.0
+	hero.get_node("Camera").offset = Vector2.ZERO
+	hero.chilled = false
+	session.fire.visible = data.get("fire_present",true)
 	$"../Garden".cancel()
 	$"../Garden".set_fire_position(data.get("campfire",Vector2(800,480)))
 	session.speed = 1.0

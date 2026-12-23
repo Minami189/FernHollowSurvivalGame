@@ -132,7 +132,7 @@ static func valid(data: Variant) -> bool:
 		return false
 	if not data.get("progress",{}) is Dictionary or not data.get("sites",[]) is Array:
 		return false
-	if data.has("sites") and data.sites.size() not in [0,4]:
+	if data.has("sites") and data.sites.size() not in [0,4,5]:
 		return false
 	for p in data.get("sites",[]):
 		if not p is Vector2 or not Atlas.BOUNDS.has_point(p):
@@ -147,7 +147,7 @@ static func valid(data: Variant) -> bool:
 		elif k is String and k=="charm":
 			if value not in [-1,7,8,9,10]:
 				return false
-		elif not k is int or k not in [1,4,5,6,7,8,9,10,20,21,22,23] or value<0 or value>(3 if k<7 else 1):
+		elif not k is int or k not in [1,4,5,6,7,8,9,10,20,21,22,23,24] or value<0 or value>(3 if k<7 else 1):
 			return false
 	for key in data.levels:
 		if key not in GIFTS or not data.levels[key] is int or data.levels[key]<1:
@@ -172,10 +172,13 @@ static func valid(data: Variant) -> bool:
 
 func restore(data: Dictionary,trophies: Array) -> void:
 	progress.state.clear()
-	for i in 4:
+	for i in progress.CAMPS.size():
 		if data.get("progress",{}).has(20+i):
 			progress.state[20+i] = 1
-	progress.sites = data.get("sites",progress.sites).duplicate()
+	if not data.get("sites",[]).is_empty():
+		progress.sites = data.sites.duplicate()
+		if progress.sites.size()==4:
+			progress.sites.append(Atlas.ISLAND)
 	drops = data.get("drops",[]).duplicate(true)
 	reviewed = data.get("reviewed",false)
 	rng.state = data.get("rng",rng.state)

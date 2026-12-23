@@ -10,9 +10,16 @@ func check(ok: bool,label: String) -> void:
 func _initialize() -> void:
 	run.call_deferred()
 
-func reachable(c: Node2D) -> Dictionary:
+func reachable(c: Node2D,block_fords := false) -> Dictionary:
 	c.dirty = true
 	c.path(Vector2(800,480),Vector2(820,480))
+	if block_fords:
+		var water := c.get_node("../Waters")
+		for j in water.slots.size():
+			if water.slots[j]>=0:
+				var box: Rect2 = water.banks[j].grow(16)
+				var origin := Vector2i((box.position/20).floor())
+				c.grid.fill_solid_region(Rect2i(origin,Vector2i((box.end/20).ceil())-origin),true)
 	var seen := {}
 	var queue := [Vector2i(40,24)]
 	var n := 0
@@ -59,7 +66,7 @@ func run() -> void:
 	await photo("Crossings")
 	guide.show_page(0)
 	var ruin: Vector2 = f.ruin_position+Vector2(0,60)
-	check(ruin.distance_to(p.position)>1400 and not c.path(p.position,ruin,false).is_empty(),"remote lab before bridges")
+	check(ruin.distance_to(p.position)>1400 and not c.path(p.position,ruin,false).is_empty(),"remote lab from camp")
 	for bend in [Atlas.TRAILS[0][2],Atlas.TRAILS[0][3]]:
 		check(not c.path(p.position,bend,false).is_empty() and not c.path(bend,ruin,false).is_empty(),"lab approach "+str(bend))
 	for i in 3:
@@ -76,11 +83,7 @@ func run() -> void:
 		guardian.alerted = true
 		p.position = guardian.home+outward*370*Atlas.arena_scale(Atlas.BOSSES[i])
 		guardian.advance(0.02,c)
-		if i==1:
-			check(not guardian.alerted and guardian.boss.room.state.flight>0 and guardian.boss.room.state.landing==guardian.home,"queen jumps home")
-			guardian.boss.room.state.flight = 0.0
-		else:
-			check(not guardian.alerted and guardian.velocity.dot(outward)<0,"guardian returns to arena "+str(i))
+		check(not guardian.alerted and guardian.velocity.dot(outward)<0,"guardian returns to arena "+str(i))
 		guardian.position = guardian.home
 	p.position = start
 	var starting_lights := 0
@@ -93,60 +96,29 @@ func run() -> void:
 			early += 1
 	check(starting_lights>=3,"starter light plants")
 	check(early==0,"no premature special plants")
-	var size := 0
-	for stage in 4:
-		var seen := reachable(c)
-		print("stage ",stage," cells ",seen.size())
-		check(seen.size()>size,"new reachable territory")
-		size = seen.size()
-		for i in range(stage,3):
-			check(not close_to(seen,Atlas.VAULTS[i]),"locked treasure "+str(i))
-			check(not close_to(seen,Atlas.LAIRS[i]),"locked boss "+str(i))
-		if stage>0:
-			var boss = c.get_node(Atlas.BOSSES[stage-1])
-			check(close_to(seen,boss.position),"route to "+str(boss.name))
-			var missing := 0
-			for center in Atlas.GROVES:
-				if Atlas.region(center)<stage and not close_to(seen,center):
-					missing += 1
-			check(missing==0,"groves reachable "+str(missing)+" missing")
-			if stage==3:
-				break
-		var i := 2*stage
-		var dir := [Vector2.LEFT,Vector2.UP,Vector2.RIGHT][stage] as Vector2
-		var dock: Vector2 = w.bridges[i]
-		check(close_to(seen,dock-dir*145),"reach dock")
-		p.position = w.bridges[i+1]-dir*140
-		check(not w.repair(i+1),"shortcut locked")
-		p.position = dock-dir*140
-		p.get_node("Camera").force_update_scroll()
-		await photo(["Ford","Reed","Ash"][stage])
-		check(p.test_move(p.transform,dir*300),"bank stops sweep")
-		p.cooldown_left = 0
-		for step in 20:
-			p.advance(1.0/60,dir,dir,step==0)
-			await physics_frame
-		check((p.position-dock).dot(dir)<-30,"dash stops at bank")
-		p.position = dock-dir*140
-		check(not g.valid(dock.snapped(Vector2.ONE*40)),"no building on water")
-		f.bag.insert(f.Pack.make("wood",4))
-		f.bag.insert(f.Pack.make("cord",2))
-		if stage>0:
-			check(not w.repair(i),"requires boss")
-			c.strike(c.get_node(Atlas.BOSSES[stage-1]),9999)
-		check(w.repair(i) and f.bag.total("cord")==0,"repair once")
+	var seen := reachable(c)
+	check(seen.size()>350000,"expanded world reachable "+str(seen.size()))
+	for center in Atlas.GROVES+Atlas.VAULTS+Atlas.LAIRS:
+		check(close_to(seen,center),"ungated route "+str(center))
+	for i in w.fords.size():
+		var dock: Vector2 = w.fords[i]
+		check(close_to(seen,dock),"reach ford "+str(i))
+		p.position = dock-Vector2(197,0)
+		check(not p.test_move(p.transform,Vector2(394,0)),"walk through ford "+str(i))
+		check(not c.path(p.position,dock+Vector2(197,0),false).is_empty(),"AI crosses ford "+str(i))
+		check(not g.valid(dock.snapped(Vector2.ONE*40)),"no building on ford")
+		check(Atlas.wading(dock),"wading "+str(i))
+		await photo("Ford"+str(i))
+	p.position = Vector2(1270,-1360)
+	check(p.test_move(p.transform,Vector2(350,0)),"deep bank stops sweep")
+	for step in 20:
+		p.advance(1.0/60,Vector2.RIGHT,Vector2.RIGHT,step==0)
 		await physics_frame
-		check(not p.test_move(p.transform,dir*280),"clear bridge")
-		var main_route := reachable(c)
-		check(close_to(main_route,Atlas.VAULTS[stage]),"treasure accessible without shortcut")
-		check(close_to(main_route,c.get_node(Atlas.BOSSES[stage]).position),"boss accessible without shortcut")
-		check(close_to(main_route,w.bridges[i+1]+dir*140),"reachable far latch")
-		if stage==0:
-			await photo("Rebuilt")
-		p.position = w.bridges[i+1]-dir*140
-		check(not w.repair(i+1),"return latch on far bank")
-		p.position = w.bridges[i+1]+dir*140
-		check(w.repair(i+1),"shortcut unlocked")
+	check(p.position.x<1440,"deep water blocks dash")
+	var dry := reachable(c,true)
+	for center in Atlas.GROVES+Atlas.VAULTS+Atlas.LAIRS:
+		check(close_to(dry,center),"route without fords "+str(center))
+	c.dirty = true
 	var wild := world.get_node("Wilderness")
 	p.position = ruin
 	wild.approach_lab()

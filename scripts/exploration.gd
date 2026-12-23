@@ -2,7 +2,7 @@ extends RefCounted
 
 const Atlas = preload("res://scripts/atlas.gd")
 const CELL := 20
-const SIZE := Vector2i(520,250)
+const SIZE := Vector2i(Atlas.BOUNDS.size/CELL)
 const COUNT := SIZE.x*SIZE.y
 const RADIUS := 20
 var cover := PackedByteArray()
@@ -65,3 +65,16 @@ func fog() -> ImageTexture:
 				image.set_pixel(x,y,tone)
 		texture = ImageTexture.create_from_image(image)
 	return texture
+
+
+static func expand(old: PackedByteArray) -> PackedByteArray:
+	if old.size()!=520*250:
+		return old
+	var result := PackedByteArray()
+	result.resize(COUNT)
+	result.fill(255)
+	var offset := Vector2i((Vector2(-300,-3360)-Atlas.BOUNDS.position)/CELL)
+	for y in 250:
+		for x in 520:
+			result[(offset.y+y)*SIZE.x+offset.x+x] = old[y*520+x]
+	return result

@@ -20,7 +20,7 @@ const Icons = preload("res://scripts/icons.gd")
 @export var lifetime := 180.0
 @export_range(1,30) var loose_regrow_days := 1
 @export var strike_delay := 0.32
-@export var chest_position := Vector2(880,440)
+var chest_position := Vector2.INF
 @onready var session := $"../Session"
 @onready var player: CharacterBody2D = $"../Player"
 @onready var bag: Pack = session.state.bag
@@ -38,7 +38,7 @@ var selected := 0:
 		selected = value
 @export var storage_reach := 145.0
 @export var station_reach := 88.0
-@export var ruin_position := Vector2(2240,-780)
+var ruin_position: Vector2 = preload("res://scripts/world_layout.gd").data["LAB"][0]
 var core_taken := false
 var planted_once := false
 var summoned_once := false
@@ -64,11 +64,34 @@ var notice_left := 0.0
 var next_drop := 1
 var drops: Dictionary = {}
 var sites: Dictionary = {}
+var chunks := preload("res://scripts/world_chunks.gd").new()
+var pending_growth := {}
+
+func local_sites(p: Vector2,radius: float) -> Array:
+	if not chunks.indexed:
+		return sites.keys()
+	return chunks.keys(chunks.area(Rect2(p,Vector2.ZERO).grow(radius)))
+
+func track_site(key: String) -> void:
+	var site: Dictionary = sites[key]
+	if site.wait>0:
+		pending_growth[key] = true
+	else:
+		pending_growth.erase(key)
+	if chunks.indexed:
+		chunks.update(key,site.pos)
+
+func view_sites() -> Array:
+	if get_parent().editing or chunks.view.size==Vector2i.ZERO:
+		return sites.keys()
+	return chunks.visible_keys
+
 @export var building_clearance := 200.0
 @export var layout_seed := 0
 var scatter := preload("res://scripts/resource_scatter.gd").new()
 
 func _ready() -> void:
+	site_changed.connect(track_site)
 	discover()
 	for id in ["berries","vine","flint","stick"]:
 		for i in (6 if id in ["flint","stick"] else 3):
@@ -99,7 +122,7 @@ func tell(text: String) -> void:
 func nearby(records: Dictionary) -> String:
 	var best := ""
 	var distance := reach
-	for key in records:
+	for key in (local_sites(player.position,reach) if is_same(records,sites) else records.keys()):
 		var entry: Dictionary = records[key]
 		var d := player.position.distance_to(entry.pos)
 		if d <= distance and entry.get("wait",0) <= 0:
@@ -185,19 +208,14 @@ func closest_building(include_world := false) -> String:
 			best = station
 			distance = candidate
 	if include_world:
-		var fire_range: float = session.distance()
+		var fire_range: float = player.position.distance_to(session.fire_point())
 		if fire_range<=session.state.tuning.reach and fire_range<distance:
-			if bag.slots[selected].get("id","") in Pack.ROAST and session.state.fuel>0:
+			if bag.slots[selected].get("id","") in Pack.ROAST and session.fire_fuel()>0:
 				best = "Cook meat"
 				distance = fire_range
-			elif session.state.wood>0 and session.state.fuel<session.state.tuning.capacity:
+			elif session.state.wood>0 and session.fire_fuel()<session.state.tuning.capacity:
 				best = "Stoke fire"
 				distance = fire_range
-		var waters := $"../Waters"
-		var dock: int = waters.nearby()
-		if dock>=0 and player.position.distance_to(waters.bridges[dock])<distance:
-			best = "Bridge"
-			distance = player.position.distance_to(waters.bridges[dock])
 	var ruin_range := player.position.distance_to(ruin_position)
 	if not core_taken and ruin_range<=station_reach and ruin_range<distance:
 		best = "Recover core"
@@ -212,12 +230,7 @@ func interaction_point(target: String) -> Vector2:
 		"Deconstructor": return lab_position
 		"Chest": return nearest_station("chest_kit",chest_position)
 		"Recover core": return ruin_position
-		"Stoke fire","Cook meat": return session.fire.position
-		"Bridge":
-			var waters := $"../Waters"
-			var dock: int = waters.nearby()
-			if dock>=0:
-				return waters.bridges[dock]
+		"Stoke fire","Cook meat": return session.fire_point()
 		"Treasure":
 			var vault: int = $"../Wilderness".nearby_vault(reach)
 			if vault>=0:
@@ -329,7 +342,11 @@ func gather(key: String) -> void:
 				var toward := point.direction_to(player.position)
 				point += toward.orthogonal() * 32 + toward * 12
 			spawn_drop(Pack.make(item.id,amount),point)
+		track_site(key)
+		if not loose:
 			site_changed.emit(key)
+	else:
+		chunks.changed[key] = true
 	queue_redraw()
 
 func wear_tool(harvesting := false) -> void:
@@ -347,7 +364,7 @@ func wear_tool(harvesting := false) -> void:
 
 func cook() -> bool:
 	var raw: String = bag.slots[selected].get("id","")
-	if raw not in Pack.ROAST or session.distance()>session.state.tuning.reach or session.state.fuel<=0:
+	if raw not in Pack.ROAST or player.position.distance_to(session.fire_point())>session.state.tuning.reach or session.fire_fuel()<=0:
 		return false
 	var before := bag.snapshot()
 	bag.take(selected,1)
@@ -356,7 +373,7 @@ func cook() -> bool:
 		bag.slots.assign(before)
 		tell("Make room for cooked meat")
 		return false
-	$"../Garden".plant_effect.emit("fire",session.fire.position,Color("ffc765"))
+	$"../Garden".plant_effect.emit("fire",session.fire_point(),Color("ffc765"))
 	tell(Pack.CATALOG[meal.id].title+" • +10 HP")
 	return true
 
@@ -422,10 +439,11 @@ func advance_use(delta: float) -> void:
 			tell("Reloaded   %d / %d"%[slot.ammo,cap])
 
 func tick(seconds: float) -> void:
-	for key in sites:
+	# Large manual time steps also cover scripted edits to timers.
+	for key in (sites.keys() if seconds>=1.0 else pending_growth.keys()):
 		var site: Dictionary = sites[key]
 		if site.wait > 0:
-			if seconds >= site.wait and site.get("fixed",false):
+			if seconds >= site.wait and site.get("fixed",false) and site.has("radius"):
 				var clearance: float = site.radius + player.get_node("Body").shape.radius + 2
 				if player.position.distance_to(site.pos) <= clearance or _creature_at(site):
 					site.wait = 0.1
@@ -446,6 +464,10 @@ func tick(seconds: float) -> void:
 			queue_redraw()
 
 func _creature_at(site: Dictionary) -> bool:
+	if network()!=null and network().host:
+		for peer in network().roster.values():
+			if peer.pos.distance_to(site.pos)<site.radius+22:
+				return true
 	for ally in $"../Garden".allies:
 		if ally.position.distance_to(site.pos)<=site.radius+10:
 			return true
@@ -468,7 +490,7 @@ func collect_nearest() -> void:
 	var drop_key := nearby(drops)
 	var site_key := ""
 	var distance: float = player.position.distance_to(drops[drop_key].pos) if drop_key!="" else reach
-	for key in sites:
+	for key in local_sites(player.position,reach):
 		var site: Dictionary = sites[key]
 		var gap := player.position.distance_to(site.pos)
 		if site.wait<=0 and gap<=distance and (site.get("loose",false) or Pack.CATALOG[site.id].tool in ["",bag.slots[selected].get("id","")]):
@@ -503,6 +525,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if not opened:
 			var combat := $"../Combat"
+			var progress = combat.trials.progress
+			if progress.landing(player.position)>=0 and progress.state.has(24):
+				if not progress.ferry(player):
+					tell("Landing blocked")
+				return
 			if guest():
 				var camp: int = combat.trials.progress.near(player.position)
 				if camp>=0 and not combat.trials.progress.state.has(20+camp):
@@ -521,14 +548,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if target=="Cook meat":
 			cook()
 		elif target=="Stoke fire":
-			if session.state.refuel(session.distance()):
+			if session.stoke():
 				if guest():
-					network().request("fire")
+					network().request("fire","",session.fire_point())
 				processed.emit("fire")
-		elif target=="Bridge":
-			var waters := $"../Waters"
-			if not waters.repair(waters.nearby()):
-				tell("Check V for requirements")
 		elif target == "Treasure":
 			if guest():
 				network().request("vault")
@@ -600,7 +623,7 @@ func clicked_resource(point: Vector2) -> bool:
 			return true
 	var best := ""
 	var nearest := INF
-	for key in sites:
+	for key in local_sites(point,150):
 		var site: Dictionary = sites[key]
 		if site.wait > 0:
 			continue
@@ -646,6 +669,8 @@ func restore(data: Dictionary) -> void:
 	materials.clear()
 	crafting.discovered = data.discovery.duplicate()
 	sites = data.sites.duplicate(true)
+	pending_growth.clear()
+	chunks.rebuild(sites)
 	drops = data.drops.duplicate(true)
 	chest.slots.assign(data.chest.duplicate(true))
 	selected = data.selected
@@ -656,7 +681,7 @@ func restore(data: Dictionary) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	for key in sites:
+	for key in view_sites():
 		var site: Dictionary = sites[key]
 		if site.pos == Vector2.INF:
 			continue
@@ -675,8 +700,7 @@ func _draw() -> void:
 		draw_set_transform(entry.pos + Vector2(0,-5))
 		_shadow()
 		Icons.paint(self,entry.item.id)
-	draw_set_transform(chest_position)
-	Icons.paint(self,"chest")
+
 
 func _shadow() -> void:
 	draw_rect(Rect2(-10,8,20,6),Color("45422455"))

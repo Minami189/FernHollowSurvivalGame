@@ -1,7 +1,7 @@
 extends StaticBody2D
 
 const Atlas = preload("res://scripts/atlas.gd")
-static var HP := {"bench_kit":100.0,"lab_kit":100.0,"chest_kit":100.0,"post":60.0}
+static var HP := {"fire_kit":100.0,"bench_kit":100.0,"lab_kit":100.0,"chest_kit":100.0,"post":60.0}
 var traits: Dictionary = {}
 
 static func _static_init() -> void:
@@ -29,6 +29,8 @@ var powered := false
 
 func setup(id: String, hostile: bool) -> void:
 	kind = id
+	if kind=="fire_kit":
+		fuel = 120.0
 	traits = Atlas.TRAITS.get(id,{})
 	wild = hostile
 	hp = HP[id]
@@ -177,6 +179,11 @@ func _draw() -> void:
 	var ink := Color("763e31") if wild else Color("374931")
 	draw_rect(Rect2(-17,3,34,7),Color("44332756"))
 	match kind:
+		"fire_kit":
+			preload("res://scripts/fire.gd").paint(self,fuel,motion)
+			if fuel>0:
+				draw_set_transform(Vector2.ZERO)
+				draw_arc(Vector2(0,-44),8,-PI/2,TAU*minf(1,fuel/get_node("../../Session").state.tuning.capacity)-PI/2,24,Color("ffe3a2"),3)
 		_ when kind in Atlas.FLORA:
 			if kind=="burr":
 				for i in 4:

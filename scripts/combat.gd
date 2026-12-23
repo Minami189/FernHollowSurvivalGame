@@ -181,7 +181,7 @@ var walls: Array[Vector2i] = []
 
 func update_grid() -> void:
 	if dirty:
-		grid.region = Rect2i(-15,-168,520,250)
+		grid.region = Rect2i(Vector2i(Atlas.BOUNDS.position/CELL),Vector2i(Atlas.BOUNDS.size/CELL))
 		grid.cell_size = Vector2.ONE*CELL
 		grid.offset = Vector2.ONE*CELL/2
 		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -329,6 +329,10 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		if enemy.origin=="resident_den":
 			wild.dens[enemy.den_id].lost |= 1<<enemy.slot_id
 		var count: int = enemy.wander_rng.randi_range(2,3) if enemy.species=="boar" else 1
+		if enemy.origin in ["wild","resident_den","guard"] and enemy.species not in Atlas.GAME and not enemy.boss:
+			var distance := enemy.position.distance_to(Vector2(800,480))
+			if enemy.wander_rng.randf()<0.45*smoothstep(2200,7500,distance):
+				count += 1
 		field.spawn_drop(Pack.make(enemy.stats.loot,count),enemy.position)
 		enemy.collision_layer = 0
 		enemies.erase(enemy)
@@ -428,7 +432,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			held = true
 		requested = requested or held
 
+var weather := preload("res://scripts/biome_weather.gd").new()
+
 func _physics_process(delta: float) -> void:
+	weather.tick(self,delta)
 	implants.tick(self,delta)
 	trials.tick(self,delta)
 	if coop==null or coop.host:
@@ -483,6 +490,8 @@ func _physics_process(delta: float) -> void:
 		if creature not in enemies:
 			continue
 		if coop!=null:
+			if creature.origin in ["wild","game","guard"] and not creature.boss and not creature.alerted and not creature.returning and creature.stunned<=0 and creature.grass_time<=0 and creature.windup<=0 and not coop.active_at(creature.position):
+				continue
 			player = coop.nearest(creature.position,creature if creature.boss else null)
 			if creature.attached and creature.victim_id!=0:
 				var id: int = creature.victim_id
@@ -505,6 +514,7 @@ func _physics_process(delta: float) -> void:
 			bursts.erase(burst)
 
 func _draw() -> void:
+	weather.draw(self)
 	trials.draw_drops(self)
 	implants.paint(self)
 	if not trials.route.is_empty():

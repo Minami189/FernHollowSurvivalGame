@@ -185,7 +185,7 @@ func plan(actor: CharacterBody2D) -> String:
 	return pending
 
 func reach(actor: CharacterBody2D) -> float:
-	return {"smack":146,"bite":176,"claw":150*SLASH_SCALE,"ravage":205*SLASH_SCALE,"tail":162}.get(plan(actor),310)
+	return 0.5*{"smack":146,"bite":176,"claw":150*SLASH_SCALE,"ravage":205*SLASH_SCALE,"tail":162}.get(plan(actor),310)
 
 func windup() -> float:
 	if follow_up and move in ["smack","bite"]:
@@ -372,8 +372,8 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 					extra.aim = hero.position+(extra.aim-aim).rotated(turn)
 			direction = heading
 		aim = hero.position
-	if room.state.stream and elapsed>=0:
-		var angle := rotate_toward(direction.angle(),actor.position.angle_to_point(hero.position),delta*0.61)
+	if move=="gurgle" and elapsed>=0:
+		var angle := rotate_toward(direction.angle(),actor.position.angle_to_point(hero.position),delta*0.793)
 		direction = Vector2.RIGHT.rotated(angle)
 		facing = signf(direction.x) if absf(direction.x)>0.01 else facing
 	var timing: Array = MOVES[move]

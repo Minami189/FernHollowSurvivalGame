@@ -53,7 +53,8 @@ func locate(g: Node,id: String) -> Vector2:
 			closest = drop.pos
 	if closest.is_finite():
 		return closest
-	for site in g.field.sites.values():
+	for key in (g.field.sites.keys() if g.field.summoned_once else g.field.local_sites(g.session.fire.position,1300)):
+		var site: Dictionary = g.field.sites[key]
 		if site.id!=id or site.wait>0 or (id=="stone" and not site.get("loose",false) and g.field.bag.total("pick")==0):
 			continue
 		if accessible(g,site.pos) and p.distance_squared_to(site.pos)<p.distance_squared_to(closest):
@@ -78,7 +79,8 @@ func gather(g: Node,id: String,dest: Vector2,missing: int,title: String) -> void
 			pickup = "Left-click to pick up "
 		action = pickup+item
 		if id in ["vine","stone","wood"]:
-			for site in f.sites.values():
+			for key in f.local_sites(dest,1):
+				var site: Dictionary = f.sites[key]
 				if site.pos!=dest or site.wait>0 or site.id!=id or site.get("loose",false):
 					continue
 				if id=="vine":
@@ -102,7 +104,7 @@ func make(g: Node,id: String) -> void:
 			var missing: int = r.costs[cost]-f.bag.total(cost)-(f.chest.total(cost) if f.reserve()!=null else 0)
 			if missing<=0:
 				continue
-			if f.reserve()==null and f.chest.total(cost)>=missing:
+			if f.reserve()==null and f.chest.total(cost)>=missing and f.nearest_station("chest_kit").is_finite():
 				point("F  •  Take "+Pack.CATALOG[cost].title+" from storage",f.nearest_station("chest_kit",f.chest_position))
 				return
 			var dest := locate(g,cost)
@@ -134,7 +136,7 @@ func refresh(g: Node) -> void:
 	var f: Node = g.field
 	var s = g.session.state
 	var p: Vector2 = g.player.position
-	var fire: Vector2 = g.session.fire.position
+	var fire: Vector2 = g.session.fire_point()
 	var bag: Pack = f.bag
 	point("")
 	recipe_index = -1
@@ -152,9 +154,14 @@ func refresh(g: Node) -> void:
 				point("E  •  Right-click your leveled weapon to fit an implant")
 			break
 	if s.night or s.duration()-s.elapsed<55:
-		if p.distance_to(fire)>s.tuning.reach:
+		if not fire.is_finite():
+			if bag.total("fire_kit")>0:
+				equip(g,"fire_kit","place")
+			else:
+				make(g,"fire_kit")
+		elif p.distance_to(fire)>s.tuning.reach:
 			point("Return to the campfire   •   F to stoke",fire)
-		elif s.fuel<maxf(120,s.duration()-s.elapsed if s.night else s.tuning.night_seconds(s.day)+s.duration()-s.elapsed):
+		elif g.session.fire_fuel()<maxf(120,s.duration()-s.elapsed if s.night else s.tuning.night_seconds(s.day)+s.duration()-s.elapsed):
 			if s.wood>0:
 				point("F  •  Stoke the campfire with wood",fire)
 			elif bag.total("axe")>0:

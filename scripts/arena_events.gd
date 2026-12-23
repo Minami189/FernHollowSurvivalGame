@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Atlas = preload("res://scripts/atlas.gd")
-const AIR_TIME := 0.72
+const AIR_TIME := 0.44
 const STREAM_TIME := 5.0
 const SPIKE_RADIUS := 31.0
 const GAP := 0.69
@@ -58,14 +58,10 @@ func tick_hazards(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 			if hazard.kind=="vent":
 				var origin: Vector2 = hazard.points[0]
 				arena.get_node("../Effects").world_sound("boil",origin)
-				var alive := 0
-				for enemy in arena.enemies:
-					if enemy.origin=="geyser":
-						alive += 1
-				for i in mini(3,6-alive):
-					var leech = arena.wild.spawn("leech",origin,"geyser")
-					leech.charge = Vector2.RIGHT.rotated(i*TAU/3+state.cycle)*115
-					leech.alerted = true
+				actor.boss.launch("bubble",origin,actor.boss.rng.randf_range(0,TAU))
+				var leech = arena.wild.spawn("leech",origin,"geyser")
+				leech.charge = origin.direction_to(arena.player.position)*115
+				leech.alerted = true
 			else:
 				var power := 15.0 if hazard.kind=="ice" else 21.0
 				for body in players(arena,actor):
@@ -89,12 +85,9 @@ func clear(actor: CharacterBody2D,arena: Node2D) -> void:
 
 func tick(actor: CharacterBody2D,arena: Node2D,delta: float) -> bool:
 	var boss = actor.boss
+	state.leap_delay = maxf(0,state.get("leap_delay",0.0)-delta)
 	state.impact_lock = maxf(0,state.impact_lock-delta)
 	if not Atlas.inside(actor,arena.player.position):
-		if actor.species=="queen" and state.flight>0 and state.landing==actor.home:
-			state.flight = maxf(0,state.flight-delta)
-			actor.position = state.takeoff.lerp(actor.home,smoothstep(0,1,1.0-state.flight/AIR_TIME))
-			return true
 		if actor.alerted or not state.hazards.is_empty() or state.flight>0 or state.seeking or state.stream:
 			clear(actor,arena)
 		return false
@@ -104,7 +97,7 @@ func tick(actor: CharacterBody2D,arena: Node2D,delta: float) -> bool:
 		var progress: float = 1.0-state.flight/AIR_TIME
 		actor.position = state.takeoff.lerp(state.landing,smoothstep(0,1,progress))
 		if state.flight<=0:
-			actor.rest = 0.6 if boss.enraged else 1.0
+			actor.rest = 0.2
 			arena.get_node("../Effects").world_sound("thump",actor.position)
 			if boss.rng.randf()<0.30:
 				spikes(actor,arena)
@@ -120,7 +113,12 @@ func tick(actor: CharacterBody2D,arena: Node2D,delta: float) -> bool:
 		return false
 	state.pad -= delta
 	if state.timer<=0:
-		var point: Vector2 = actor.home+Atlas.VENTS[state.cycle%3]
+		var point: Vector2 = actor.home
+		for attempt in 12:
+			var angle: float = boss.rng.randf_range(0,TAU)
+			point = actor.home+Vector2.RIGHT.rotated(angle)*sqrt(boss.rng.randf())*(Atlas.rim("stag",angle)-74)
+			if point.distance_to(actor.home+Atlas.LILY)>110:
+				break
 		state.hazards.append({"kind":"vent","points":PackedVector2Array([point]),"left":3.0,"duration":3.0})
 		state.cycle += 1
 		state.timer = 10.0 if boss.enraged else 14.0
@@ -141,8 +139,24 @@ func tick(actor: CharacterBody2D,arena: Node2D,delta: float) -> bool:
 		return true
 	return false
 
+func pursue(actor: CharacterBody2D,arena: Node2D) -> bool:
+	if state.leap_delay>0:
+		return false
+	var farthest: Node2D
+	var distance := 300.0
+	for hero in players(arena,actor):
+		var d: float = actor.position.distance_to(hero.position)
+		if d>distance:
+			distance = d
+			farthest = hero
+	if not farthest:
+		return false
+	jump(actor,farthest.position)
+	return true
+
 func jump(actor: CharacterBody2D,point: Vector2) -> void:
 	state.takeoff = actor.position
 	state.landing = Atlas.arena_limit(actor,point+point.direction_to(actor.position)*52,105)
+	state.leap_delay = 2.6
 	state.flight = AIR_TIME
 	actor.velocity = Vector2.ZERO

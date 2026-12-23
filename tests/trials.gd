@@ -140,7 +140,7 @@ func run() -> void:
 			check(g.in_light(start),"light implant")
 	j.restore(base)
 	var upgrades = c.trials.progress
-	for i in 4:
+	for i in 5:
 		p.position = upgrades.sites[i]
 		key(KEY_F)
 		check(c.trials.drops.size()==1 and not upgrades.search(c),"camp reward once")
@@ -148,7 +148,7 @@ func run() -> void:
 		var batch: Array = c.trials.offers.pop_back()
 		check(batch.size()==3 and batch.all(func(k): return c.trials.tier(k)==1),"uncommon only")
 	j.restore(j.snapshot())
-	check(upgrades.state.size()==4,"searched camps persist")
+	check(upgrades.state.size()==5,"searched camps persist")
 	j.restore(base)
 	check(upgrades.state.is_empty(),"camp rollback")
 	var old := base.duplicate(true)

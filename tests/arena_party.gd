@@ -40,7 +40,7 @@ func run() -> void:
 			if last!=0:
 				print("peer ",slot," phase ",last," hp ",arena.survival.health," effects ",seen)
 				if last==1:
-					assert(seen.has("geyser") and seen.has("leeches") and seen.has("stream"))
+					assert(seen.has("geyser") and seen.has("leeches") and seen.has("stream") and seen.has("ring"))
 				if last==2:
 					assert(seen.has("ice") and seen.has("jump") and arena.survival.health==85)
 				if last==3:
@@ -51,13 +51,15 @@ func run() -> void:
 		if phase==4:
 			print("PASS synchronized boss arenas on peer ",slot)
 			if net.host:
-				await create_timer(1.0).timeout
+				await create_timer(2.0).timeout
 			net.leave(false)
 			return
 		var actor = arena.get_node(Atlas.BOSSES[phase-1])
 		var b = actor.boss
 		var room = b.room
 		var offset := Vector2.RIGHT.rotated(TAU*slot/3)*168
+		if phase==2 and slot==2:
+			offset = offset.normalized()*356
 		net.hero.position = Atlas.LAIRS[phase-1]+offset
 		if net.host:
 			if phase==1:
@@ -67,17 +69,18 @@ func run() -> void:
 					room.state.pad = 0
 					actor.position = actor.home+Atlas.LILY
 				if frames>=45:
-					room.tick(actor,arena,1.0/60)
-					if b.move=="gurgle":
-						b.advance(actor,arena,1.0/60)
-						b.advance_volleys(actor,arena,1.0/60)
+					actor.advance(1.0/60,arena)
 			elif phase==2:
 				if frames==40:
-					room.jump(actor,net.hero.position)
+					actor.advance(1.0/60,arena)
+					assert(room.state.flight>0)
+					assert(room.state.landing.distance_to(actor.home+Vector2.RIGHT.rotated(TAU*2/3)*356)<54)
+					b.rng.seed = 45
 				if frames>40 and frames<75:
-					room.tick(actor,arena,1.0/60)
+					actor.advance(1.0/60,arena)
 				if frames==85:
 					room.state.flight = 0
+					room.state.hazards.clear()
 					room.spikes(actor,arena)
 					assert(room.state.hazards[0].points.size()==18)
 				if frames>85:
@@ -96,9 +99,11 @@ func run() -> void:
 				seen["geyser" if h.kind=="vent" else h.kind] = true
 		if room.state.flight>0:
 			seen.jump = true
+		if b.volleys.any(func(w: Dictionary) -> bool: return w.kind=="bubble"):
+			seen.ring = true
 		if room.state.stream and not b.volleys.is_empty():
 			seen.stream = true
-		if arena.enemies.filter(func(e: Node2D) -> bool: return e.origin=="geyser").size()==3:
+		if arena.enemies.filter(func(e: Node2D) -> bool: return e.origin=="geyser").size()==1:
 			seen.leeches = true
 		frames += 1
 	assert(false,"Shared arena test timed out")

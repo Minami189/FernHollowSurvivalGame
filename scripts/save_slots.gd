@@ -1,10 +1,11 @@
 extends RefCounted
 
-const VERSION := 10
+const VERSION := 15
 var map_template := {}
+var legacy_bank: Callable
 const MAGIC := 0x46535231
 const LIMIT := 16777216
-var folder := "user://journeys"
+var folder := "user://journeys"+preload("res://scripts/world_layout.gd").SLOT_SUFFIX
 var validate: Callable
 var error := ""
 
@@ -86,7 +87,14 @@ func read(path: String) -> Dictionary:
 		for state in [data.dawn,data.resume]:
 			if not preload("res://scripts/crossroads_migration.gd").convert(state,map_template):
 				return {}
-	if version==9 and not map_template.is_empty():
+	if version<12:
+		for state in [data.dawn,data.resume]:
+			if not state is Dictionary or not state.get("field") is Dictionary:
+				return {}
+			var flags: Variant = state.field.get("bridges")
+			if flags is Array and flags.size()==6:
+				state.field.bridges = [flags[0],flags[2],flags[4]]
+	if version in [9,10,11,12,13,14] and not map_template.is_empty():
 		for state in [data.dawn,data.resume]:
 			if not state is Dictionary or not state.get("field") is Dictionary or not state.field.get("sites") is Dictionary:
 				return {}
@@ -100,6 +108,29 @@ func read(path: String) -> Dictionary:
 					if not sites[key].get("outer",false):
 						sites[key] = old
 			state.field.sites = sites
+			if not state.get("combat") is Dictionary or not state.combat.get("actors") is Dictionary:
+				return {}
+			for id in preload("res://scripts/atlas.gd").BOSSES:
+				var old_boss: Variant = state.combat.actors.get(id)
+				var base: Variant = map_template.combat.actors.get(id)
+				if old_boss is Dictionary and base is Dictionary and old_boss.get("home")!=base.home:
+					var moved: Dictionary = base.duplicate(true)
+					for attr in ["hp","hp_cap","angry"]:
+						if old_boss.has(attr):
+							moved[attr] = old_boss[attr]
+					state.combat.actors[id] = moved
+			if version<13 and state.get("map_cover") is PackedByteArray:
+				state.map_cover = preload("res://scripts/exploration.gd").expand(state.map_cover)
+			if legacy_bank.is_valid() and state.get("hero") is Dictionary:
+				legacy_bank.call(state.hero)
+				if not state.get("guests",{}) is Dictionary or not state.get("guest_dawn",{}) is Dictionary:
+					return {}
+				for account in state.get("guests",{}).values():
+					if account is Dictionary and account.get("state") is Dictionary:
+						upgrade_guest(account.state,version<13)
+				for guest in state.get("guest_dawn",{}).values():
+					if guest is Dictionary:
+						upgrade_guest(guest,version<13)
 	if not validate.call(data.dawn) or not validate.call(data.resume):
 		return {}
 	if version<6:
@@ -292,9 +323,9 @@ func commit(slot: int,dawn: Dictionary,resume: Dictionary) -> bool:
 		var old := FileAccess.open(source,FileAccess.READ)
 		if old:
 			old.seek(4)
-			var backup := source+".before-arena-update" if old.get_32()==9 else source+".before-crossroads"
-			old.seek(4)
-			if old.get_32()<10 and not FileAccess.file_exists(backup):
+			var prior := old.get_32()
+			var backup := source+(".before-flood" if prior==14 else ".before-headwaters" if prior==13 else ".before-riverlands" if prior>=10 else ".before-arena-update" if prior==9 else ".before-crossroads")
+			if prior<VERSION and not FileAccess.file_exists(backup):
 				if DirAccess.copy_absolute(source,backup)!=OK:
 					return false
 	var path := folder.path_join("%d-%012d.sav"%[slot,sequence])
@@ -305,3 +336,11 @@ func commit(slot: int,dawn: Dictionary,resume: Dictionary) -> bool:
 			DirAccess.remove_absolute(folder.path_join(name))
 	error = ""
 	return true
+
+
+func upgrade_guest(guest: Dictionary,legacy_fog: bool) -> void:
+	legacy_bank.call(guest)
+	if legacy_fog and guest.get("cover") is PackedByteArray:
+		var old: PackedByteArray = guest.cover.decompress(520*250)
+		if old.size()==520*250:
+			guest.cover = preload("res://scripts/exploration.gd").expand(old).compress()

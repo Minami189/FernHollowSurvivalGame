@@ -62,6 +62,8 @@ static func _static_init() -> void:
 		reload_recipe.title = "Reload "+Pack.CATALOG[id].title
 		reload_recipe.refill = true
 		reload_recipe.deconstruct = false
+	add("fire_kit",{"wood":3,"stone":2,"flint":1},"Pack")
+	add("wrap",{"vine":4,"cord":2,"shell":1},"Workbench")
 
 static func result_description(recipe: Recipe) -> String:
 	if not recipe.deconstruct:

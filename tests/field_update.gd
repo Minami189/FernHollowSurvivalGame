@@ -213,7 +213,8 @@ func run() -> void:
 		f.bag.slots[8+i] = Pack.make(["chicken_meat","roast_chicken","boar_meat","roast_boar","balm","wood","stick","vine","reed","patch","thorn","ice_sabre"][i])
 	for i in 30:
 		f.chest.slots[i] = Pack.make(["stone","flint","berries","melon","pumpkin","cord"][i%6],i%9+1)
-	p.position = f.chest_position
+	p.position = Vector2(880,440)
+	g.spawn("chest_kit",p.position,false)
 	f._menu("Chest")
 	await capture("FieldStorage")
 	f._menu("")

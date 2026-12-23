@@ -69,6 +69,9 @@ func valid(data: Variant) -> bool:
 	required.erase("map_cover")
 	required.erase("has_dashed")
 	required.erase("trials")
+	required.erase("fire_present")
+	if data is Dictionary and not data.get("fire_present",true) is bool:
+		return false
 	if not data is Dictionary or not data.get("has_dashed",false) is bool:
 		return false
 	if not like(data,required) or data.area!="forest":

@@ -1,7 +1,11 @@
 extends SceneTree
 
 func _initialize() -> void:
-	var scene := preload("res://scenes/main.tscn").instantiate()
+	var scene := preload("res://scripts/waters.gd").new()
+	scene.preview = true
+	scene.hide()
+	scene.name = "Waters"
+	scene.set_process(false)
 	root.add_child(scene)
 	export_banks.call_deferred()
 
@@ -16,8 +20,14 @@ func export_banks() -> void:
 	borders.store_string(JSON.stringify(divides))
 	borders.close()
 	var strips := []
-	for box in root.get_node("Forest/Waters").banks:
-		strips.append([box.position.x,box.position.y,box.size.x,box.size.y])
+	var atlas = preload("res://scripts/atlas.gd")
+	for row in atlas.flood:
+		for span in atlas.flood[row]:
+			strips.append([span.x,row*8,span.y-span.x,8,7])
+	var offset := strips.size()
+	var water := root.get_node("Waters")
+	for box in root.get_node("Waters").banks:
+		strips.append([box.position.x,box.position.y,box.size.x,box.size.y,water.tones[strips.size()-offset] if water.slots[strips.size()-offset]<0 else 4+water.slots[strips.size()-offset]])
 	var file := FileAccess.open("res://.godot/banks.json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(strips))
 	file.close()

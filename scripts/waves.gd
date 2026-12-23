@@ -54,7 +54,7 @@ func launch() -> void:
 		pending.append(rules.wave_species(Atlas.WILD,night,launched,rng))
 	var unlocked: Array[String] = []
 	for i in Atlas.REGIONAL.size():
-		if $"../Waters".opened[i*2]:
+		if $"../Waters".opened[i]:
 			unlocked.append(Atlas.REGIONAL[i])
 	if not unlocked.is_empty():
 		pending.append(unlocked[(night-1+launched)%unlocked.size()])
@@ -111,13 +111,17 @@ func dispatch() -> void:
 
 func dawn() -> void:
 	if night in range(1,6) and launched==rules.wave_count(night) and pending.is_empty() and active_count()==0:
+		var point: Vector2 = session.fire_point()
+		var has_fire := point.is_finite()
+		if not has_fire:
+			point = session.player.position
 		var cache: Array = [["wood",2],["pulp",2],["nectar",2],["glow",2],["fire_gill",2]][night-1]
-		arena.field.spawn_drop(preload("res://scripts/pack.gd").make(cache[0],cache[1]),session.fire.position+Vector2.DOWN*48)
-		arena.field.tell("Night %d cleared   •   Supplies by the fire"%night)
+		arena.field.spawn_drop(preload("res://scripts/pack.gd").make(cache[0],cache[1]),point+Vector2.DOWN*48)
+		arena.field.tell("Night %d cleared   •   Supplies %s"%[night,"by the fire" if has_fire else "nearby"])
 		arena.attacked.emit("discover")
 		if night==5:
 			arena.trials.roll(2)
-			arena.trials.drop(session.fire.position+Vector2.RIGHT*52)
+			arena.trials.drop(point+Vector2.RIGHT*52)
 	for actor in arena.enemies:
 		if actor.origin=="wave":
 			if actor.attached:
@@ -162,7 +166,9 @@ func banner() -> String:
 	if night==0:
 		var life = session.state
 		if not life.night and life.day<=5 and life.duration()-life.elapsed<=45:
-			var need := maxi(0,ceili((life.duration()-life.elapsed+life.tuning.night_seconds(life.day)-life.fuel)/life.tuning.wood_seconds))
+			if not session.fire_point().is_finite():
+				return "Night approaches   •   Build a campfire or find light"
+			var need := maxi(0,ceili((life.duration()-life.elapsed+life.tuning.night_seconds(life.day)-session.fire_fuel())/life.tuning.wood_seconds))
 			return "Night %d in %ds   •   %s"%[life.day,ceili(life.duration()-life.elapsed),"%d wood needed"%need if need else "Fire ready   •   R reloads"]
 		return ""
 	var wave := rules.wave_count(night)

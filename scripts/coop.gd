@@ -53,7 +53,32 @@ var ready_to_play := false
 var checkpoint := {}
 var revision := 0
 var fire_origins := {}
-var previous_sites := {}
+const WorldChunks = preload("res://scripts/world_chunks.gd")
+var peer_regions := {}
+var active_cells := {}
+
+# The host runs the union once, even when several guests share a cell.
+func refresh_regions() -> void:
+	var dirty := peer_regions.size()!=roster.size()
+	for id in roster:
+		var region := WorldChunks.interest(roster[id].pos)
+		if region!=peer_regions.get(id,Rect2i()):
+			dirty = true
+			break
+	if not dirty:
+		return
+	peer_regions.clear()
+	active_cells.clear()
+	for id in roster:
+		var region := WorldChunks.interest(roster[id].pos)
+		peer_regions[id] = region
+		for y in range(region.position.y,region.end.y):
+			for x in range(region.position.x,region.end.x):
+				active_cells[Vector2i(x,y)] = true
+
+func active_at(p: Vector2) -> bool:
+	return active_cells.is_empty() or active_cells.has(WorldChunks.cell(p))
+
 var companions := {}
 
 var dedicated := false
@@ -146,7 +171,7 @@ func _notification(what: int) -> void:
 
 func start_host() -> bool:
 	if dedicated:
-		journal.rooms.folder = "user://dedicated"
+		journal.rooms.folder = "user://dedicated"+preload("res://scripts/world_layout.gd").SLOT_SUFFIX
 	var data: Dictionary = journal.rooms.load_slot(room_slot)
 	if not journal.rooms.error.is_empty():
 		status = "Cannot load this world • "+journal.rooms.error
@@ -157,7 +182,7 @@ func start_host() -> bool:
 			username = data.resume.host_name
 		checkpoint = data.dawn
 		journal.restore(data.resume)
-	elif dedicated and FileAccess.file_exists(SAVE):
+	elif dedicated and preload("res://scripts/world_layout.gd").SLOT_SUFFIX=="" and FileAccess.file_exists(SAVE):
 		# Preserve the old shared dawn file for standalone dedicated servers.
 		var legacy := FileAccess.open(SAVE,FileAccess.READ)
 		if legacy:
@@ -336,11 +361,12 @@ func register_name(value: String,ticket: String) -> void:
 	data.map_cover = base.map_cover
 	data.has_dashed = false
 	data.hero = base.hero.duplicate(true)
-	if data.campfire!=base.campfire:
+	if data.fire_present and data.campfire!=base.campfire:
 		data.hero.position = data.campfire
 	data.combat.shots = []
 	data.combat.recovery = 0.0
-	bootstrap.rpc_id(id,data,revision,roster[id].color,account.state,profiles.dawn.get(key,{}))
+	var packed := var_to_bytes(data)
+	bootstrap.rpc_id(id,packed.compress(FileAccess.COMPRESSION_ZSTD),packed.size(),revision,roster[id].color,account.state,profiles.dawn.get(key,{}))
 	get_tree().paused = false
 
 func add_survivor(id: int,value: String) -> void:
@@ -399,8 +425,11 @@ func reset_local() -> void:
 	f.tell("Team down   •   Back at dawn")
 
 @rpc("authority","call_remote","reliable")
-func bootstrap(data: Dictionary,epoch: int,slot: int,state: Dictionary,morning: Dictionary) -> void:
-	if host or not journal.check.valid(data):
+func bootstrap(packet: PackedByteArray,length: int,epoch: int,slot: int,state: Dictionary,morning: Dictionary) -> void:
+	if host or length<=0 or length>16777216:
+		return
+	var data: Variant = bytes_to_var(packet.decompress(length,FileAccess.COMPRESSION_ZSTD))
+	if not data is Dictionary or not journal.check.valid(data):
 		status = "Could not load the shared forest"
 		return
 	revision = epoch
@@ -569,7 +598,8 @@ func team(delta: float) -> void:
 		reset_local()
 		if not save_world():
 			f.tell("World save failed")
-		previous_sites.clear()
+		peer_regions.clear()
+		active_cells.clear()
 		previous_plants.clear()
 		previous_drops.clear()
 		for id in roster:
@@ -623,6 +653,7 @@ func _physics_process(delta: float) -> void:
 			hero.position = nearest(hero.position).position
 			c.survival.health = 100
 			c.survival.hunger = 100
+		refresh_regions()
 		team(delta)
 		if c.survival.day>checkpoint.life.day:
 			profiles.morning()
@@ -819,14 +850,29 @@ func publish() -> void:
 	for plant in garden.plants:
 		if plant.wild and plant.kind in ["melon","balm"] and (plant.warning>0 or plant.beam>0):
 			casts[plant.position] = [plant.aim,plant.warning,plant.facing_left,plant.beam]
-	var full := var_to_bytes([frame,revision,s.day,s.elapsed,foes,casts,s.fuel,s.night])
-	var compressed := full.compress(FileAccess.COMPRESSION_FASTLZ)
-	var count := ceili(compressed.size()/1050.0)
-	for i in count:
-		var part := compressed.slice(i*1050,(i+1)*1050)
-		for id in roster:
-			if id!=1:
-				receive.rpc_id(id,frame,i,count,full.size(),part)
+	# Keep guardians for atlas markers and arena effects. Ordinary actors and
+	# windups are local. Bullet lifetimes remain on the reliable shared stream.
+	var sent := {}
+	for id in roster:
+		if id==1:
+			continue
+		var region := WorldChunks.interest(roster[id].pos)
+		if not sent.has(region):
+			var nearby := {}
+			for key in foes:
+				var row: Array = foes[key]
+				if row[0] in Atlas.BOSSES or region.has_point(WorldChunks.cell(row[1])):
+					nearby[key] = row
+			var warnings := {}
+			for point in casts:
+				if region.has_point(WorldChunks.cell(point)):
+					warnings[point] = casts[point]
+			var full := var_to_bytes([frame,revision,s.day,s.elapsed,nearby,warnings,s.fuel,s.night])
+			sent[region] = [full.size(),full.compress(FileAccess.COMPRESSION_FASTLZ)]
+		var compressed: PackedByteArray = sent[region][1]
+		var count := ceili(compressed.size()/1050.0)
+		for i in count:
+			receive.rpc_id(id,frame,i,count,sent[region][0],compressed.slice(i*1050,(i+1)*1050))
 
 @rpc("authority","call_remote","unreliable",2)
 func receive(seq: int,index: int,count: int,length: int,part: PackedByteArray) -> void:
@@ -916,12 +962,10 @@ var previous_drops := {}
 
 func sync_world() -> void:
 	var sites := {}
-	for key in f.sites:
-		var site: Dictionary = f.sites[key]
-		var marker := [site.pos,site.wait>0,site.hits]
-		if previous_sites.get(key)!=marker:
-			previous_sites[key] = marker
-			sites[key] = site
+	# Reliable changes keep off-screen harvests and relocated colliders coherent.
+	for key in f.chunks.changed:
+		sites[key] = f.sites[key]
+	f.chunks.changed.clear()
 	var plants := {}
 	var changes := {}
 	for plant in garden.plants:
@@ -940,7 +984,7 @@ func sync_world() -> void:
 		if not f.drops.has(key):
 			drops[key] = {}
 	previous_drops = f.drops.duplicate()
-	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity,c.wild.awakened,c.wild.looted,c.trials.progress.state,f.session.fire.position])
+	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity,c.wild.awakened,c.wild.looted,c.trials.progress.state,f.session.fire.position,f.session.fire.visible,c.weather.cracks])
 	var data := payload.compress(FileAccess.COMPRESSION_FASTLZ)
 	for id in roster:
 		if id!=1:
@@ -975,7 +1019,8 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 			f.drops.erase(key)
 		else:
 			f.drops[key] = rows[2][key]
-	f.queue_redraw()
+	if not rows[0].is_empty() or not rows[2].is_empty():
+		f.queue_redraw()
 	c.wild.dens.assign(rows[3])
 	c.wild.queue_redraw()
 	if waters.opened!=rows[4] or waters.trophies!=rows[5]:
@@ -995,6 +1040,8 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 	c.wild.looted.assign(rows[13])
 	c.trials.progress.state = rows[14]
 	garden.set_fire_position(rows[15])
+	f.session.fire.visible = rows[16]
+	c.weather.cracks = rows[17]
 	c.wild.queue_redraw()
 
 func request(action: String,key := "",point := Vector2.ZERO,amount := 0.0,stack := {}) -> void:
@@ -1026,6 +1073,7 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 			if not loose and item.tool!="" and item.tool!=roster[id].held:
 				return
 			site.hits += 1
+			f.chunks.changed[key] = true
 			if not loose:
 				f.struck.emit(key)
 			if loose or site.hits>=item.strikes:
@@ -1041,12 +1089,33 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 			if pos.distance_to(f.session.fire.position)<=230:
 				fire_origins[id] = f.session.fire.position
 		"move_fire":
-			if fire_origins.get(id)==f.session.fire.position and pos.distance_to(p)<=230 and pos.distance_to(p)>=30 and garden.valid(p):
+			if f.session.fire.visible and fire_origins.get(id)==f.session.fire.position and pos.distance_to(p)<=230 and pos.distance_to(p)>=30 and garden.valid(p):
 				fire_origins.clear()
 				garden.set_fire_position(p)
 				sync_world()
+		"shift_hearth":
+			if not stack.get("from") is Vector2 or pos.distance_to(stack.from)>235 or pos.distance_to(p)>230 or not garden.valid(p):
+				return
+			for plant in garden.plants:
+				if plant.kind=="fire_kit" and plant.position==stack.from:
+					plant.position = p
+					garden.changed()
+					sync_world()
+					break
+		"dismantle":
+			if p==f.session.fire.position and pos.distance_to(p)<=230:
+				f.session.dismantle()
+				fire_origins.clear()
+				sync_world()
 		"fire":
-			if pos.distance_to(f.session.fire.position)<=c.survival.tuning.reach+30:
+			if pos.distance_to(p)>c.survival.tuning.reach+30:
+				return
+			if p!=f.session.fire.position or not f.session.fire.visible:
+				for plant in garden.plants:
+					if plant.kind=="fire_kit" and plant.position==p:
+						plant.fuel = minf(c.survival.tuning.capacity,plant.fuel+c.survival.tuning.wood_seconds)
+						break
+			else:
 				c.survival.fuel = minf(c.survival.tuning.capacity,c.survival.fuel+c.survival.tuning.wood_seconds)
 		"hit":
 			for actor in c.enemies:
@@ -1079,11 +1148,6 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 					garden.spawn(key,p,false)
 				else:
 					placement_failed.rpc_id(id,key,p)
-		"bridge":
-			var i := key.to_int()
-			if i>=0 and i<waters.opened.size():
-				waters.opened[i] = true
-				waters.sync()
 		"camp":
 			c.trials.progress.search(c,pos)
 		"augment":

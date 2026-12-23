@@ -46,7 +46,7 @@ func approach_lab() -> void:
 func approach_vaults() -> void:
 	for i in Atlas.VAULTS.size():
 		var center: Vector2 = Atlas.VAULTS[i]
-		if awakened[i] or not $"../Waters".opened[i*2] or distance_to_team(center)>720:
+		if awakened[i] or distance_to_team(center)>720:
 			continue
 		awakened[i] = true
 		for j in WATCH[i].size():
@@ -130,7 +130,7 @@ func populate() -> void:
 		arena._spawn(Atlas.BOSSES[i],Atlas.LAIRS[i],Atlas.BOSSES[i])
 	for i in Atlas.GROVES.size():
 		var center: Vector2 = Atlas.GROVES[i]
-		var pair: Array = Atlas.SPECIAL[Atlas.region(center)]
+		var pair: Array = ["light_plant","melon","pumpkin"] if Atlas.region(center)==0 and not in_region(center,0) else Atlas.SPECIAL[Atlas.region(center)]
 		for j in rules.grove_plants:
 			var sprout: Vector2 = garden.find_space(center,145,rng,true)
 			if sprout.is_finite():
@@ -159,7 +159,7 @@ func populate() -> void:
 	queue_redraw()
 
 # Hand-picked outlying clearings with a short search around occupied sites.
-const OUTSKIRTS := [Vector2(80,540),Vector2(2400,1260),Vector2(3510,-530),Vector2(4740,180)]
+static var OUTSKIRTS: Array = preload("res://scripts/world_layout.gd").data["OUTSKIRTS"]
 func outer_dens(day: int) -> void:
 	for i in OUTSKIRTS.size():
 		var center: Vector2 = OUTSKIRTS[i].snapped(Vector2.ONE*40)
@@ -170,7 +170,7 @@ func outer_dens(day: int) -> void:
 				var n := candidate-(2*ring-1)*(2*ring-1)
 				offset = Vector2(n%(2*ring)-ring,-ring).rotated(floori(float(n)/(2*ring))*PI/2).round()
 			var spot := center+offset*40
-			if Atlas.region(spot)!=0 or in_region(spot,0) or Atlas.travel_lane(spot):
+			if Atlas.region(spot)!=0 or in_region(spot,0)!=in_region(center,0) or Atlas.travel_lane(spot):
 				continue
 			if spot.distance_to(session.fire.position)<1050 or spot.distance_to(arena.field.ruin_position)<800:
 				continue
@@ -460,6 +460,8 @@ func _draw() -> void:
 	for i in Atlas.VAULTS.size():
 		treasure(i)
 	for den in dens:
+		if not get_parent().editing and not arena.field.chunks.covers(den.pos):
+			continue
 		if den.hp<=0 or den.species=="axolotl":
 			continue
 		draw_set_transform(den.pos)

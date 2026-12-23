@@ -132,6 +132,8 @@ func status_dials() -> void:
 		Art.label(self,Vector2(80,112),"Armor %d / 120"%ceili(garden.field.armor),GOLD,13)
 	if garden.field.opened:
 		return
+	if not session.fire.visible:
+		return
 	var fire := session.fire.get_global_transform_with_canvas()
 	var point := (fire.origin-Vector2(0,34*fire.x.length()+17)).round()
 	if not Rect2(Vector2.ZERO,size).grow(-17).has_point(point):
@@ -152,11 +154,25 @@ func _draw() -> void:
 		if not garden.arena.trials.teaching(session.player.position) and garden.arena.trials.celebration<=0:
 			guide.paint(self,garden)
 	var warning: String = $"../../Waves".banner()
+	if garden.arena.weather.cracks.any(func(q: Dictionary) -> bool: return q.left>0 and q.point.distance_to(session.player.position)<110):
+		warning = "Quake   •   Move out of the ring"
 	if not warning.is_empty() and not garden.field.opened:
 		stamp(mid-165,size.y-135,warning,GOLD,330)
 	var message := ""
 	var color := Art.CREAM
-	if s.wood==0 and s.fuel<=0 and session.distance()<=t.reach:
+	var progress = garden.arena.trials.progress
+	var p: Vector2 = session.player.position
+	if garden.arena.weather.cold:
+		message = "Cold drains stamina   •   Carry a Woolleaf Wrap"
+	elif garden.Atlas.region(p)==2 and garden.arena.weather.cracks.is_empty():
+		message = "Volcanic ground   •   Dodge glowing cracks"
+	elif garden.Atlas.flooded(p):
+		message = "Wade through pale water   •   Avoid dark pools"
+	if progress.landing(p)>=0:
+		message = "F  •  Ride the marsh ferry" if progress.state.has(24) else "Search Lantern Island to unlock this ferry"
+	elif progress.near(p)==4 and not progress.state.has(24):
+		message = "F  •  Search Lantern Island and unlock ferry"
+	if s.wood==0 and session.fire_fuel()<=0 and session.fire_point().distance_to(p)<=t.reach:
 		message = "Bring wood to relight the fire"
 	if s.exposure > 0:
 		var danger: float = s.exposure/t.warning_seconds
@@ -173,10 +189,10 @@ func _draw() -> void:
 				draw_rect(Rect2(iris-Vector2(1,2),Vector2(2,4)),Color("391827"))
 		message = "DARKNESS    −50 HP in    %.1f s" % (t.warning_seconds-s.exposure)
 		color = RED
-		var direction := session.player.global_position.direction_to(session.fire.global_position)
+		var direction := session.player.global_position.direction_to(session.fire_point()) if session.fire_point().is_finite() else Vector2.ZERO
 		var origin := session.player.get_global_transform_with_canvas().origin
 		draw_arc(origin,19,0,TAU,32,RED,2)
-		var tip := origin + direction*49
+		var tip: Vector2 = origin + direction*49
 		for side in [-1,1]:
 			draw_line(tip,tip-direction*12+direction.orthogonal()*side*7,GOLD,4)
 	if session.speed != 1:
@@ -195,32 +211,29 @@ func _draw() -> void:
 	if garden.moving_fire:
 		stamp(mid-255,73,"Move campfire    •    Click to place    /    Esc to cancel",MINT,510)
 	elif not garden.field.opened and garden.cursor().distance_to(garden.session.fire.position)<40 and garden.session.distance()<=200:
-		stamp(mid-150,73,"M    Move campfire",GOLD,300)
+		stamp(mid-150,73,"M  Move    •    Del  Dismantle",GOLD,300)
 	elif garden.active or (not garden.field.opened and garden.hovered()):
 		var id: String = garden.TYPES[garden.choice]
 		var title := "%s  ×%d     Click to place    /    Switch slot to exit" % [garden.Pack.CATALOG[id].title,garden.field.bag.total(id)]
 		var target = garden.hovered()
 		if target:
 			title = "%s    %d HP" % [garden.Pack.CATALOG[target.kind].title,ceili(target.hp)]
-			if target.kind=="post":
+			if target.kind in ["post","fire_kit"]:
 				title += "    %ds fuel" % ceili(target.fuel)
 		elif garden.moving:
 			title = "Moving "+garden.Pack.CATALOG[id].title
 		stamp(mid-255,73,title,MINT,510)
 		var controls := "M Move     H Repair     U Fuel     Del Salvage     Esc Cancel"
+		if target and target.kind=="fire_kit":
+			controls = "F  Stoke / Cook     M  Move     Del  Dismantle"
 		if target and target.kind in garden.Atlas.FLORA:
 			controls = "Right-click for details     M Move     H Repair     Del Salvage"
 		stamp(mid-255,95,controls,GOLD,510)
-	var rivers := $"../../Waters"
-	var dock: int = rivers.nearby()
 	var target_name: String = "" if garden.field.opened or get_tree().paused else garden.field.closest_building(true)
 	if garden.arena.coop!=null and garden.arena.coop.helping():
 		target_name = ""
 	if target_name!="":
 		interaction_marker(target_name)
-	if dock>=0 and target_name=="Bridge":
-		stamp(mid-150,121,"Return bridge" if dock%2 else rivers.NAMES[dock>>1],MINT,300)
-		stamp(mid-150,143,rivers.hint(dock),GOLD,300)
 	if not finds.is_empty() and not garden.field.opened:
 		pickup_banner(mid)
 	if not garden.field.opened and not get_tree().paused:
@@ -244,7 +257,7 @@ func interaction_marker(target: String) -> void:
 	if not point.is_finite():
 		return
 	var world: Transform2D = garden.get_global_transform_with_canvas()
-	var height: float = {"Stoke fire":79,"Cook meat":79,"Recover core":83,"Deconstructor":60,"Workbench":49,"Chest":30,"Bridge":19}.get(target,53)
+	var height: float = {"Stoke fire":79,"Cook meat":79,"Recover core":83,"Deconstructor":60,"Workbench":49,"Chest":30}.get(target,53)
 	var pin := (world*point-Vector2(0,height*world.x.length()+17+sin(Time.get_ticks_msec()*0.005)*2)).round()
 	var width := font.get_string_size(target,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+40
 	var box := Rect2(pin-Vector2(width/2,13).round(),Vector2(width,26))

@@ -48,6 +48,8 @@ func frost_crowns() -> void:
 		winter_crowns.append(ImageTexture.create_from_image(img))
 
 var online := false
+var editing := false
+const Layout = preload("res://scripts/world_layout.gd")
 
 func _enter_tree() -> void:
 	preload("res://scripts/preferences.gd").load_settings()
@@ -87,7 +89,7 @@ func _ready() -> void:
 			var point := Vector2(x * 100 + 50, y * 80 + 40)
 			if mark=="T" and absf(point.y-480)<64:
 				point.y = 415 if point.y<480 else 670
-			if mark=="T" and Atlas.travel_lane(point):
+			if (mark=="T" and (Atlas.travel_lane(point) or $Waters.touches_water(point,24))) or replaced(point):
 				continue
 			var shape := CircleShape2D.new()
 			shape.radius = 20 if mark == "T" else 25
@@ -105,8 +107,13 @@ func _ready() -> void:
 			add_child(sprite)
 			$Foraging.sites[key] = {"id":"wood" if mark=="T" else "stone",
 				"pos":point,"hits":0,"wait":0.0,"radius":shape.radius,"fixed":mark=="T"}
+	install_objects(solids)
 	$Foraging.scatter_resources()
 	expand(solids)
+	$Foraging.chunks.rebuild($Foraging.sites)
+	refresh_view()
+	if editing:
+		return
 	$Combat.trials.progress.setup($Garden)
 	$Journal.begin()
 	if online:
@@ -115,17 +122,24 @@ func _ready() -> void:
 		add_child(coop)
 
 func expand(solids: StaticBody2D) -> void:
+	var bounds := Atlas.BOUNDS
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 87231
-	for x in range(-300,10100,200):
-		for y in range(-3360,1600,160):
-			if Rect2(0,0,1600,960).has_point(Vector2(x+100,y+80)) or rng.randf()<0.24:
+	for x in range(int(bounds.position.x),int(bounds.end.x),200):
+		for y in range(int(bounds.position.y),int(bounds.end.y),160):
+			var clearing := sin(x/361.0+y/574.0)+cos(y/271.0-x/425.0)
+			var sparse := 0.26 if Rect2(-300,-3360,10400,5000).has_point(Vector2(x,y)) else 0.56
+			if Rect2(0,0,1600,960).has_point(Vector2(x+100,y+80)) or rng.randf()<sparse+clearing*0.23:
 				continue
 			var p := Vector2(x+rng.randi_range(50,150),y+rng.randi_range(40,120))
-			if Atlas.travel_lane(p) or $Waters.reserved(p,65) or highlands.reserved_for_layout(p) or p.distance_to($Foraging.ruin_position)<200:
+			if Atlas.travel_lane(p) or $Waters.touches_water(p,73) or $Waters.fords.any(func(ford: Vector2) -> bool: return ford.distance_to(p)<180) or highlands.reserved_for_layout(p) or p.distance_to($Foraging.ruin_position)<200:
 				continue
 			var id: String = ["stone","flint","vine","berries","stick","wood","wood","wood"][rng.randi_range(0,7)]
 			if not Atlas.BOUNDS.grow(-35).has_point(p):
+				continue
+			if Atlas.flooded(p) or replaced(p):
+				if id in ["stone","wood"]:
+					rng.randi_range(0,5 if id=="wood" else 2)
 				continue
 			var key := "outer_%d_%d" % [x,y]
 			var site := {"pos":p,"id":id,"wait":0.0,"hits":0,"outer":true,"loose":id in ["stick","flint"],"fixed":id=="wood"}
@@ -138,27 +152,73 @@ func expand(solids: StaticBody2D) -> void:
 			site.radius = circle.radius
 			obstacles[key] = _add_shape(solids,circle,p)
 			var sprite := Sprite2D.new()
-			var swamp: bool = p.x<$Waters.axis(0,p.y)
-			var crowns: Array = SWAMP if swamp else winter_crowns if Atlas.region(p)==1 else TREES
+			var variation := sin(p.x/177+p.y/136)*192+cos(p.y/51-p.x/89)*126
+			var mix := fposmod(sin(x*12.9898+y*78.233)*43758.5453,1.0)
+			var marsh := smoothstep(-590,590,$Waters.axis(0,p.y)-p.x+variation)
+			var snow := smoothstep(-720,720,$Waters.axis(1,p.x)-p.y+variation)
+			var ash := smoothstep(-720,720,p.x-$Waters.axis(2,p.y)+variation)
+			var crowns: Array = SWAMP if mix<marsh else winter_crowns if mix>1.0-snow*(1-ash) else TREES
 			sprite.texture = crowns[rng.randi_range(0,5)] if tree else STONES[rng.randi_range(0,2)]
 			sprite.centered = false
 			sprite.offset = Vector2(-44,-71) if tree else Vector2(-18,-22)
 			sprite.scale = Vector2(2,2)
 			sprite.position = p
-			sprite.modulate = [Color.WHITE,Color.WHITE if tree else Color("c6e6ff"),Color("ffbe9c")][Atlas.region(p)]
+			sprite.modulate = Color.WHITE.lerp(Color("c6e6ff"),0.0 if tree else snow*(1-marsh)).lerp(Color("ffbe9c"),ash)
 			scenery[key] = sprite
 			add_child(sprite)
-	# Roll loose resources after placing tree and rock colliders.
-	for key in $Foraging.sites:
-		var record: Dictionary = $Foraging.sites[key]
-		if record.get("outer",false) and record.get("loose",false):
-			if not $Foraging.scatter.place($Foraging,key):
-				record.wait = 1.0
+	# Outer sites already have jittered, validated locations. Only reroll on respawn.
 	$Foraging.queue_redraw()
-	$Wilderness.populate()
+	if not editing:
+		$Wilderness.populate()
+
+func replaced(p: Vector2) -> bool:
+	for cut in Layout.data.CLEAR:
+		if p.distance_to(cut[0])<=cut[1]:
+			return true
+	for prop in Layout.data.OBJECTS:
+		if p.distance_to(prop[1])<62:
+			return true
+	return false
+
+func install_objects(solids: StaticBody2D) -> void:
+	for i in Layout.data.OBJECTS.size():
+		var prop: Array = Layout.data.OBJECTS[i]
+		var id: String = prop[0]
+		var p: Vector2 = prop[1]
+		if id=="crag":
+			continue
+		var key := "placed_%d"%i
+		var site := {"pos":p,"id":id,"wait":0.0,"hits":0,"outer":true,"loose":id in ["stick","flint"],"fixed":true}
+		$Foraging.sites[key] = site
+		if id not in ["wood","stone"]:
+			continue
+		var tree := id=="wood"
+		var circle := CircleShape2D.new()
+		circle.radius = 20 if tree else 25
+		site.radius = circle.radius
+		obstacles[key] = _add_shape(solids,circle,p)
+		var sprite := Sprite2D.new()
+		var crowns: Array = SWAMP if p.x<$Waters.axis(0,p.y) else winter_crowns if Atlas.region(p)==1 else TREES
+		sprite.texture = crowns[i%6] if tree else STONES[i%3]
+		sprite.centered = false
+		sprite.offset = Vector2(-44,-71) if tree else Vector2(-18,-22)
+		sprite.scale = Vector2(2,2)
+		sprite.position = p
+		scenery[key] = sprite
+		add_child(sprite)
 
 func _process(_delta: float) -> void:
+	refresh_view()
 	highlands.reveal_player($Player.position)
+
+func refresh_view() -> void:
+	if editing:
+		return
+	var camera := get_canvas_transform().affine_inverse()*get_viewport_rect()
+	if $Foraging.chunks.focus(camera):
+		$Terrain.queue_redraw()
+		$Foraging.queue_redraw()
+		$Wilderness.queue_redraw()
 
 func _sync_obstacle(key: String) -> void:
 	if obstacles.has(key):

@@ -92,12 +92,9 @@ static func paint(v: Node2D,actor: CharacterBody2D,clock: float) -> void:
 	var state: Dictionary = actor.boss.room.state
 	var offset: Vector2 = actor.home-actor.position
 	if actor.species=="stag":
-		for point in Atlas.VENTS:
-			var remaining := 0.0
-			for h in state.hazards:
-				if h.kind=="vent" and h.points[0]==actor.home+point:
-					remaining = h.left
-			vent(v,offset+point,remaining,clock)
+		for h in state.hazards:
+			if h.kind=="vent":
+				vent(v,h.points[0]-actor.position,h.left,clock)
 		if state.seeking or state.stream:
 			v.draw_arc(offset+Atlas.LILY,76+4*sin(clock*6),0,TAU,64,Color("ffeb8c"),3)
 	for h in state.hazards:

@@ -296,6 +296,8 @@ func advance(delta: float, arena: Node2D) -> void:
 			destination = side
 	if boss:
 		boss.facing = -1 if player_pos.x<position.x else 1
+	if species=="queen" and alerted and rest<=0 and boss.room.pursue(self,arena):
+		return
 	if alerted and distance <= (boss.reach(self) if boss else stats.reach) and arena.clear_path(position,player_pos):
 		if rest <= 0:
 			chase = 0
@@ -303,14 +305,6 @@ func advance(delta: float, arena: Node2D) -> void:
 				boss.start(self,player_pos)
 				return
 			begin_attack(player_pos)
-		return
-	if species=="queen":
-		if not alerted:
-			boss.room.jump(self,home)
-			boss.room.state.landing = home
-			returning = false
-		elif rest<=0:
-			boss.room.jump(self,destination)
 		return
 	if position.distance_to(destination) < 3:
 		return

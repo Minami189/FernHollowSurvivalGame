@@ -64,6 +64,7 @@ func run() -> void:
 	press(KEY_C)
 	press(KEY_ENTER)
 	check(ui.rows.is_empty() and f.crafting_open,"empty hand crafting")
+	f.get_node("../Garden").spawn("chest_kit",Vector2(880,440),false)
 	f.chest.insert(f.Pack.make("vine"))
 	f.discover()
 	check(ui.rows==[0] and not f.craft(0,false).is_empty(),"one vine in storage shows short cord")

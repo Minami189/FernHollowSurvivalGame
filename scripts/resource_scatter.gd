@@ -13,7 +13,7 @@ func place(field: Node2D, key: String) -> bool:
 		if site.get("starter",false) and attempt<300:
 			point = Vector2(rng.randi_range(400,1200),rng.randi_range(308,640))
 		if site.get("outer",false):
-			point = Vector2(rng.randi_range(-250,10050),rng.randi_range(-3310,1590))
+			point = preload("res://scripts/atlas.gd").BOUNDS.position+Vector2(50,50)+Vector2(rng.randf(),rng.randf())*(preload("res://scripts/atlas.gd").BOUNDS.size-Vector2(100,100))
 			if Rect2(0,0,1600,960).has_point(point):
 				continue
 		if site.has("radius") and preload("res://scripts/atlas.gd").travel_lane(point):
@@ -24,7 +24,10 @@ func place(field: Node2D, key: String) -> bool:
 	return false
 
 func _clear(field: Node2D, point: Vector2, buildings: Array) -> bool:
-	if field.get_parent().highlands.reserved(point,65):
+	for cut in preload("res://scripts/world_layout.gd").data.CLEAR:
+		if point.distance_to(cut[0])<=cut[1]:
+			return false
+	if field.get_parent().highlands.reserved_for_layout(point):
 		return false
 	if field.get_node("../Wilderness").near_den(point,80) or field.get_node("../Waters").reserved(point,50):
 		return false

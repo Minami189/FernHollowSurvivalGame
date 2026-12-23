@@ -9,7 +9,7 @@ const MINT := Art.SAGE
 const GOLD := Color("ffda87")
 const DIM := Color("d8c5ae")
 const PAPER := Art.PANEL
-const MAP := Rect2(30,65,720,346)
+const MAP := Rect2(217,65,346,346)
 @onready var garden := $"../../Garden"
 @onready var arena := $"../../Combat"
 @onready var field := $"../../Foraging"
@@ -260,8 +260,44 @@ func text_at(x: int,y: int,value: String,color := DIM,px := 14) -> void:
 func project(p: Vector2) -> Vector2:
 	return MAP.position+(p-Atlas.BOUNDS.position)/Atlas.BOUNDS.size*MAP.size
 
-func water_axis(y: float) -> float:
-	return preload("res://scripts/waters.gd").axis(0,y)
+var atlas_texture: ImageTexture
+
+func landscape() -> void:
+	if atlas_texture==null:
+		var image: Image = preload("res://assets/woodlands.png").get_image()
+		if image.is_compressed():
+			image.decompress()
+		image.resize(int(MAP.size.x),int(MAP.size.y),Image.INTERPOLATE_TRILINEAR)
+		atlas_texture = ImageTexture.create_from_image(image)
+	draw_texture_rect(atlas_texture,MAP,false,Color("e7dbcd"))
+	for trail in Atlas.TRAILS:
+		var path := PackedVector2Array()
+		for point in trail:
+			path.append(project(point))
+		var curved := PackedVector2Array([path[0]])
+		for j in range(1,path.size()-1):
+			var a := path[j].move_toward(path[j-1],minf(6,path[j].distance_to(path[j-1])*0.4))
+			var b := path[j].move_toward(path[j+1],minf(6,path[j].distance_to(path[j+1])*0.4))
+			for k in 5:
+				var t := k/4.0
+				curved.append(a.lerp(path[j],t).lerp(path[j].lerp(b,t),t))
+		curved.append(path[-1])
+		draw_polyline(curved,Color("624338bf"),3,true)
+		draw_polyline(curved,Color("ffe2a1"),1.5,true)
+	var occupied := {}
+	for stone in field.get_parent().highlands.rocks:
+		var p := project(stone)
+		if not MAP.grow(-5).has_point(p):
+			continue
+		var key := Vector2i((p/16).floor())
+		if occupied.has(key):
+			continue
+		occupied[key] = true
+		var peak := p+Vector2(0,-5)
+		var a := p+Vector2(-5,3)
+		var b := p+Vector2(5,3)
+		draw_colored_polygon(PackedVector2Array([a,peak,b]),Color("4b4040"))
+		draw_colored_polygon(PackedVector2Array([a+Vector2(2,-1),peak+Vector2(0,2),p+Vector2(1,2)]),Color("fff9e1") if Atlas.region(stone)==1 else Color("d3ab7b"))
 
 func draw_map() -> void:
 	var exploration: RefCounted = $"../../Journal".exploration
@@ -269,54 +305,63 @@ func draw_map() -> void:
 	text_at(30,40,"FOREST ATLAS",MINT,22)
 	text_at(225,38,"%.1f%% explored" % (100.0*exploration.explored/exploration.COUNT),GOLD,14)
 	text_at(470,38,"V   Close     •     F6   Test guide" if get_node("../..").testing_enabled() else "V   Close")
-	for i in 120:
-		for j in 58:
-			var p := MAP.position+Vector2(i,j)*6
-			var world_point := Atlas.BOUNDS.position+Vector2(i,j)*6/MAP.size*Atlas.BOUNDS.size
-			var zone := Atlas.region(world_point)
-			var west := world_point.x<water_axis(world_point.y)
-			draw_rect(Rect2(p,Vector2(6,6)),Color("485224") if west else [Color("536034"),Color("92abc7"),Color("8c5040")][zone])
-	for trail in Atlas.TRAILS:
-		var points := PackedVector2Array()
-		for p in trail:
-			points.append(project(p))
-		draw_polyline(points,Color("deb378"),2,true)
-	draw_circle(project(Atlas.LAIRS[0]),31,Color("52896a"))
-	for stone in field.get_parent().highlands.rocks:
-		draw_circle(project(stone),4,Color("463734"))
-		draw_circle(project(stone)-Vector2(0,1),2,Color("ac9164"))
 	var water := $"../../Waters"
-	for box in water.banks:
-		draw_rect(Rect2(project(box.position),box.size*MAP.size/Atlas.BOUNDS.size+Vector2.ONE).intersection(MAP),Color("9baa44") if box.get_center().x<water_axis(box.get_center().y)+135 else [Color("418ca2"),Color("cff8ff"),Color("281623")][water.terrain(box.get_center())])
+	landscape()
 	draw_texture_rect(exploration.fog(),Rect2(MAP.position-Vector2.ONE,MAP.size+Vector2(2,4)),false)
-	draw_rect(MAP.grow(2),Color("76583b"),false,4)
-	for i in water.bridges.size():
-		if not exploration.known(water.bridges[i]):
+	for i in range(1,6):
+		var x := MAP.position.x+i*MAP.size.x/6
+		draw_line(Vector2(x,MAP.position.y),Vector2(x,MAP.end.y),Color("fff1bd0e"))
+	for i in range(1,6):
+		var y := MAP.position.y+i*MAP.size.y/6
+		draw_line(Vector2(MAP.position.x,y),Vector2(MAP.end.x,y),Color("fff1bd0e"))
+	text_at(55,116,"RIVER FORDS",GOLD,14)
+	text_at(594,116,"REGIONS",GOLD,14)
+	for i in 3:
+		text_at(594,162+i*55,Atlas.REGIONS[i] if water.opened[i] else "Unknown",MINT if water.opened[i] else DIM,14)
+		if water.opened[i]:
+			text_at(594,180+i*55,"Guardian defeated" if water.trophies[i] else "Guardian active",DIM,12)
+	var compass := Vector2(724,32)
+	draw_circle(compass,19,Color("322322ca"))
+	draw_arc(compass,16,0,TAU,36,Art.BRASS,1.5)
+	for i in 4:
+		var d := Vector2.UP.rotated(i*PI/2)
+		var tip := compass+d*(19 if i==0 else 14)
+		draw_colored_polygon(PackedVector2Array([compass+d.orthogonal()*4,tip,compass-d.orthogonal()*4]),GOLD if i==0 else DIM)
+		draw_colored_polygon(PackedVector2Array([compass+d.orthogonal()*4,tip,compass]),Art.BRASS)
+	draw_circle(compass,3,PAPER)
+	draw_rect(MAP.grow(2),Color("896644"),false,4)
+	draw_rect(MAP.grow(1),GOLD,false,1)
+	for corner in [MAP.position,MAP.end,Vector2(MAP.end.x,MAP.position.y),Vector2(MAP.position.x,MAP.end.y)]:
+		draw_circle(corner,5,PAPER)
+		draw_circle(corner,3,GOLD)
+	for i in water.fords.size():
+		if not exploration.known(water.fords[i]):
 			continue
-		var dock := project(water.bridges[i])
+		var dock := project(water.fords[i])
 		draw_rect(Rect2(dock-Vector2(6,6),Vector2(12,12)),PAPER)
-		draw_rect(Rect2(dock-Vector2(4,4),Vector2(8,8)),MINT if water.opened[i] else (Color("acb7bd") if i%2 else GOLD))
-		if i%2==0:
-			var name_at: Vector2 = dock+Vector2(-60,-12 if i==2 else 22)
-			draw_string_outline(ThemeDB.fallback_font,name_at,water.NAMES[i>>1],HORIZONTAL_ALIGNMENT_CENTER,120,13,4,PAPER)
-			draw_string(ThemeDB.fallback_font,name_at,water.NAMES[i>>1],HORIZONTAL_ALIGNMENT_CENTER,120,13,Color.WHITE)
+		draw_rect(Rect2(dock-Vector2(4,4),Vector2(8,8)),MINT if i==0 else GOLD)
+		var name_at := Vector2(47,162+[1,0,2][i]*55)
+		draw_line(name_at+Vector2(128,-4),dock,Color("e7dbcd80"),1)
+		text_at(57,int(name_at.y)+18,["Wide shallows","Guarded vault","Wild grove"][i],DIM,12)
+		draw_string(ThemeDB.fallback_font,name_at,water.NAMES[i],HORIZONTAL_ALIGNMENT_CENTER,120,14,MINT if i==0 else GOLD)
 	for plant in garden.plants:
 		if not exploration.known(plant.position):
 			continue
-		draw_circle(project(plant.position),2.5,Color("e9e69e") if plant.wild else MINT)
+		draw_circle(project(plant.position),2.2,Color("424529"))
+		draw_circle(project(plant.position),1.45,Color("fff4aa") if plant.wild else MINT)
 	for den in $"../../Wilderness".dens:
 		if den.hp<=0 or den.species=="axolotl" or not exploration.known(den.pos):
 			continue
 		var center := project(den.pos)
 		draw_circle(center,5,PAPER)
-		draw_circle(center,3,Color(Atlas.FAUNA[den.species][8]))
+		draw_circle(center,3,MINT)
 	for actor in arena.enemies:
 		if actor.species in Atlas.BOSSES and exploration.known(actor.position):
 			var point := project(actor.position)
 			draw_circle(point,9,Color("852640"))
 			draw_string(ThemeDB.fallback_font,point+Vector2(-5,5),"☠",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color.WHITE)
 	for i in 3:
-		var p: Vector2 = [Vector2(85,155),Vector2(299,107),Vector2(588,270)][i]
+		var p: Vector2 = [Vector2(242,131),Vector2(417,112),Vector2(462,332)][i]
 		if not exploration.known(Atlas.BOUNDS.position+(p-MAP.position)/MAP.size*Atlas.BOUNDS.size):
 			continue
 		draw_string_outline(ThemeDB.fallback_font,p,Atlas.REGIONS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,16,4,PAPER)
@@ -339,8 +384,16 @@ func draw_map() -> void:
 		draw_circle(lab,7,PAPER)
 		draw_circle(lab,4,MINT)
 		draw_string(ThemeDB.fallback_font,lab+Vector2(-44,25),"Old lab",HORIZONTAL_ALIGNMENT_RIGHT,72,14,Color.WHITE)
-	if exploration.known(garden.session.fire.position):
-		draw_circle(project(garden.session.fire.position),7,GOLD)
+	var fires := [garden.session.fire.position] if garden.session.fire.visible else []
+	for plant in garden.plants:
+		if plant.kind=="fire_kit":
+			fires.append(plant.position)
+	for hearth in fires:
+		if not exploration.known(hearth):
+			continue
+		var fire := project(hearth)
+		draw_circle(fire,7,PAPER)
+		draw_colored_polygon(PackedVector2Array([fire+Vector2(-4,4),fire+Vector2(1,-6),fire+Vector2(4,4)]),GOLD)
 	var net = arena.coop
 	if net!=null:
 		for id in net.roster:
@@ -351,8 +404,25 @@ func draw_map() -> void:
 			draw_circle(marker,7,Art.INK)
 			draw_circle(marker,5,Color(net.COLORS[peer.color]))
 			Art.label(self,marker-Vector2(0,14),peer.username,Art.CREAM,12)
-	draw_circle(project(garden.player.position),6,Color.WHITE)
-	text_at(30,439,"Gold  Repair    Grey  Shortcut    Diamond  Grove    Ring  Den    Red  Boss    White  Player",GOLD)
+	var you := project(garden.player.position)
+	draw_circle(you,8,PAPER)
+	draw_circle(you,6,Color.WHITE)
+	draw_circle(you,2,PAPER)
+	for i in 7:
+		var point := Vector2(42+100*i,434)
+		var ink: Color = [GOLD,MINT,GOLD,MINT,Color("d65255"),GOLD,Color.WHITE][i]
+		if i<2:
+			draw_rect(Rect2(point-Vector2(4,4),Vector2(8,8)),ink)
+		elif i in [2,5]:
+			var shape := PackedVector2Array([point+Vector2(0,-6),point+Vector2(5,4),point+Vector2(-5,4)])
+			if i==2:
+				shape = PackedVector2Array([point+Vector2(0,-6),point+Vector2(5,0),point+Vector2(0,6),point+Vector2(-5,0)])
+			draw_colored_polygon(shape,ink)
+		else:
+			draw_circle(point,5,ink)
+			if i==6:
+				draw_circle(point,2,PAPER)
+		text_at(int(point.x)+11,439,["Risky ford","Safe ford","Grove","Den","Boss","Camp","You"][i],DIM,13)
 	var trials = arena.trials
 	if not trials.route.is_empty():
 		var marker := project(Atlas.LAIRS[trials.route[0]])

@@ -1,11 +1,10 @@
 extends RefCounted
 
 const AIM_LOCK_SECONDS := 0.30
-const BOUNDS := Rect2(-300,-3360,10400,5000)
+const BOUNDS := Rect2(-3900,-8000,14400,14400)
 const REGIONS := ["Mirewood","Honeyfen","Cinder Vale"]
 const ICE_ARENA_SCALE := 1.68
 const LILY := Vector2(-104,-94)
-const VENTS := [Vector2(-212,88),Vector2(126,215),Vector2(202,-135)]
 
 static func arena_scale(species: String) -> float:
 	return {"stag":1.44,"queen":ICE_ARENA_SCALE,"maw":1.65}.get(species,1.0)
@@ -26,9 +25,9 @@ static func arena_limit(actor: Node2D,p: Vector2,margin: float) -> Vector2:
 	var offset: Vector2 = p-actor.home
 	return actor.home+offset.limit_length(rim(actor.species,offset.angle())-margin)
 
-const LAIRS := [Vector2(550,-2570),Vector2(5850,-2790),Vector2(9320,660)]
-const VAULTS := [Vector2(1650,-2570),Vector2(4880,-2930),Vector2(7830,-350)]
-const GROVES := [Vector2(1190,-2690),Vector2(440,-1100),Vector2(1810,-2270),Vector2(900,-2040),Vector2(3410,-2620),Vector2(4650,-1700),Vector2(5570,-2090),Vector2(6760,-690),Vector2(8150,-170),Vector2(9290,-1720)]
+static var LAIRS: Array = preload("res://scripts/world_layout.gd").data["LAIRS"]
+static var VAULTS: Array = preload("res://scripts/world_layout.gd").data["VAULTS"]
+static var GROVES: Array = preload("res://scripts/world_layout.gd").data["GROVES"]
 const SPECIAL := [["hazel","burr"],["reed","bell"],["coal","flare"]]
 const BOSSES := ["stag","queen","maw"]
 const ROLES := {
@@ -95,7 +94,7 @@ const FAUNA := {
 	"queen":["Rimefang","veil","pearl",780,65,18,196,53,"67dfca"],
 	"maw":["Cinder Maw","fang","cinder",1260,53,33,98,83,"ff743e"]
 }
-const KITS := {"bench_kit":"Workbench","lab_kit":"Deconstructor","chest_kit":"Chest"}
+const KITS := {"fire_kit":"Campfire","bench_kit":"Workbench","lab_kit":"Deconstructor","chest_kit":"Chest"}
 
 # All registered non-boss species join roaming and wave pools.
 const WILD := ["briar","skipper","mottle","quiller"]
@@ -117,18 +116,7 @@ const TRAITS := {
 }
 
 # Terrain, map and spawn clearance share these bends.
-const TRAILS := [
-	[Vector2(790,480),Vector2(970,90),Vector2(1510,-60),Vector2(1730,-420),Vector2(2240,-700)],
-	[Vector2(2240,-700),Vector2(1790,-920),Vector2(1610,-1260),Vector2(1440,-1260),Vector2(1280,-1260),Vector2(1430,-1620),Vector2(1110,-1860),Vector2(690,-1780),Vector2(390,-2090),Vector2(550,-2570)],
-	[Vector2(550,-2570),Vector2(190,-2420),Vector2(20,-2000),Vector2(130,-1510),Vector2(470,-1190),Vector2(250,-620),Vector2(410,-620),Vector2(570,-620),Vector2(760,-320),Vector2(790,480)],
-	[Vector2(1430,-1620),Vector2(1770,-2050),Vector2(1650,-2570),Vector2(1120,-2870),Vector2(550,-2570)],
-	[Vector2(2240,-700),Vector2(2460,-1220),Vector2(2890,-1200),Vector2(2890,-1370),Vector2(2890,-1540),Vector2(3270,-1900),Vector2(3170,-2470),Vector2(3710,-2770),Vector2(4210,-2580),Vector2(4480,-2120),Vector2(4940,-1950),Vector2(5290,-2330),Vector2(5410,-2730),Vector2(5850,-2790)],
-	[Vector2(5850,-2790),Vector2(6040,-2330),Vector2(5740,-1890),Vector2(5290,-1660),Vector2(4500,-1510),Vector2(3960,-1340),Vector2(3960,-1170),Vector2(3960,-1000),Vector2(3480,-820),Vector2(2940,-510),Vector2(2240,-700)],
-	[Vector2(4480,-2120),Vector2(4690,-2690),Vector2(4880,-2930),Vector2(5220,-3070),Vector2(5850,-2790)],
-	[Vector2(2240,-700),Vector2(2660,-150),Vector2(3320,50),Vector2(3780,550),Vector2(4540,620),Vector2(5240,320),Vector2(5530,-350),Vector2(5700,-350),Vector2(5870,-350),Vector2(6410,-520),Vector2(6730,-1140),Vector2(7230,-1420),Vector2(7950,-1220),Vector2(8370,-1610),Vector2(9040,-1310),Vector2(9450,-660),Vector2(9230,-240),Vector2(8760,-110),Vector2(8440,370),Vector2(8750,800),Vector2(9320,660)],
-	[Vector2(9320,660),Vector2(8920,1210),Vector2(7960,1160),Vector2(7400,740),Vector2(6530,1060),Vector2(6110,860),Vector2(5940,860),Vector2(5770,860),Vector2(5000,1270),Vector2(3760,1170),Vector2(2710,830),Vector2(1750,710),Vector2(790,480)],
-	[Vector2(7230,-1420),Vector2(7300,-780),Vector2(7830,-350),Vector2(8330,-600),Vector2(8760,-110)]
-]
+static var TRAILS: Array = preload("res://scripts/world_layout.gd").data["TRAILS"]
 
 static func trail_distance(p: Vector2) -> float:
 	var best := INF
@@ -144,16 +132,48 @@ static func trail_distance(p: Vector2) -> float:
 static func travel_lane(p: Vector2) -> bool:
 	return trail_distance(p)<68
 
+# Shared by the terrain bake and movement. Leave hummocks for the grove and cache.
+const ISLAND := Vector2(-980,-5310)
+static var flood := {}
+static func build_flood() -> void:
+	flood.clear()
+	var home: Vector2 = LAIRS[0]
+	for row in range(floori((home.y-1700)/8),ceili((home.y+1650)/8)):
+		var y := row*8.0+4
+		var t := (y-home.y)/1660.0
+		var width := sqrt(maxf(0,1-t*t))*(1560+130*sin(y/168)+54*cos(y/57)+16*sin(y/13))
+		var x := home.x+155*t+100*sin(y/289)+47*sin(y/76)
+		var spans := [Vector2(maxf(BOUNDS.position.x+70,x-width),x+width)]
+		for island in [ISLAND,Vector2(-2910,-5850),Vector2(-2380,-3890)]:
+			var dy: float = (y-island.y)/176.0
+			if absf(dy)>=1:
+				continue
+			var r := (224+18*sin(y/26)+7*cos(y/7))*sqrt(1-dy*dy)
+			var next := []
+			for span in spans:
+				if span.x<island.x-r:
+					next.append(Vector2(span.x,minf(span.y,island.x-r)))
+				if span.y>island.x+r:
+					next.append(Vector2(maxf(span.x,island.x+r),span.y))
+			spans = next
+		flood[row] = spans
+
+static func flooded(p: Vector2) -> bool:
+	for span in flood.get(floori(p.y/8),[]):
+		if p.x>=span.x and p.x<span.y:
+			return true
+	return false
+
+static var shallows := {}
 static func wading(p: Vector2) -> bool:
+	var strip: Rect2 = shallows.get(floori(p.y/12),Rect2())
+	if strip.has_point(p):
+		return true
 	var d: Vector2 = p-LAIRS[0]
-	return d.length_squared()<270400 and d.length()<rim("stag",d.angle())+17 and (d-LILY).length()>74
+	return (d-LILY).length_squared()>5476 and (flooded(p) or (d.length_squared()<270400 and d.length()<rim("stag",d.angle())+17))
 
 # Swamp and ash divide along Y. Frost divide along X.
-const DIVIDES := [
-	[Vector2(2600,-3410),Vector2(2400,-2790),Vector2(2450,-2310),Vector2(2100,-1860),Vector2(1660,-1590),Vector2(1440,-1380),Vector2(1440,-1140),Vector2(930,-860),Vector2(410,-730),Vector2(410,-510),Vector2(-420,-350)],
-	[Vector2(2290,-2390),Vector2(2490,-2220),Vector2(2700,-1610),Vector2(2790,-1370),Vector2(3000,-1370),Vector2(3400,-1480),Vector2(3860,-1170),Vector2(4060,-1170),Vector2(4600,-1390),Vector2(5370,-1500),Vector2(6250,-1730),Vector2(6600,-2300),Vector2(7240,-2540),Vector2(7630,-3170),Vector2(7730,-3460)],
-	[Vector2(10200,-3410),Vector2(9090,-2830),Vector2(8320,-2520),Vector2(7520,-2330),Vector2(6490,-1660),Vector2(6130,-890),Vector2(5700,-450),Vector2(5700,-250),Vector2(5560,250),Vector2(5940,760),Vector2(5940,960),Vector2(5660,1690)]
-]
+static var DIVIDES: Array = preload("res://scripts/world_layout.gd").data["DIVIDES"]
 
 static func bank(i: int,t: float) -> float:
 	var points: Array = DIVIDES[i]
