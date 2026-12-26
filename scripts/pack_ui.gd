@@ -67,12 +67,19 @@ func update_drag(event: InputEvent) -> bool:
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
 		if dragging or event.position.distance_to(drag_start)>=4:
 			source = null
+			var outside := true
 			for bag: Pack in [field.bag,field.chest]:
 				var target := slot_at(bag,event.position)
-				if target>=0 and not excluded(bag.slots[target]):
+				if target>=0:
+					outside = false
+					if excluded(bag.slots[target]):
+						break
 					if drag_bag.move(drag_from,bag,target) and bag==field.bag and target<Pack.BAR:
 						field.selected = target
 					break
+			if outside and drag_bag==field.bag and not box(0,false).merge(box(Pack.BAR-1,false)).grow(7).has_point(event.position):
+				if not field.opened or not pack_panel().has_point(event.position):
+					field.spawn_drop(field.bag.take(drag_from,drag_stack.count),field.player.position+field.player.aim*22)
 		else:
 			click(drag_bag,drag_from,false,false)
 		cancel_drag()
@@ -295,7 +302,7 @@ func tooltip() -> void:
 		var pos := (point+Vector2(14,-75)).clamp(Vector2(5,5),size-Vector2(356,78))
 		Art.panel(self,Rect2(pos,Vector2(350,63)),8,Art.INK)
 		draw_string(ThemeDB.fallback_font,pos+Vector2(12,24),title,HORIZONTAL_ALIGNMENT_LEFT,326,15,GOLD)
-		draw_string(ThemeDB.fallback_font,pos+Vector2(12,47),Pack.description(stack.id),HORIZONTAL_ALIGNMENT_LEFT,326,13,Art.CREAM)
+		draw_string(ThemeDB.fallback_font,pos+Vector2(12,47),Pack.description(stack.id,$"../../Combat".trials.attack_rate()),HORIZONTAL_ALIGNMENT_LEFT,326,13,Art.CREAM)
 		return
 
 func slot_scale(id: String) -> Vector2:
@@ -303,14 +310,17 @@ func slot_scale(id: String) -> Vector2:
 		return Vector2.ONE*1.9
 	return Vector2.ONE*({"sword":2.0,"thorn":1.25,"ice_sabre":2.0}.get(id,1.0))
 
+func pack_panel() -> Rect2:
+	var width := 684 if field.storing else 582
+	return Rect2(size.x/2-width/2.0,size.y/2-204,width,366)
+
 func draw_pack() -> void:
 	var mid := size.y/2
 	if field.crafting_open:
 		slots(field.bag,8)
 		return
 	if field.opened:
-		var width := 684 if field.storing else 582
-		Art.panel(self,Rect2(size.x/2-width/2.0,mid-204,width,366))
+		Art.panel(self,pack_panel())
 		filters.paint(self,filter_origin())
 		Art.label(self,Vector2(size.x/2-(179 if field.storing else 0),mid-135),"PACK   /   20 INCLUDING HOTBAR",MINT,14)
 		slots(field.bag,Pack.CAPACITY)

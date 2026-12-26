@@ -87,6 +87,7 @@ func fighting(actor: CharacterBody2D,c: Node2D,delta: float) -> bool:
 	if inside.is_empty():
 		if state.get("awake",false) or not b.move.is_empty():
 			sleep_again(actor,c)
+		actor.boss.recover(actor,delta)
 		actor.alerted = false
 		return false
 	if not state.get("awake",false):

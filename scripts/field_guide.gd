@@ -153,7 +153,7 @@ func refresh(g: Node) -> void:
 			else:
 				point("E  •  Right-click your leveled weapon to fit an implant")
 			break
-	if s.night or s.duration()-s.elapsed<55:
+	if not Atlas.in_cave(p) and (s.night or s.duration()-s.elapsed<55):
 		if not fire.is_finite():
 			if bag.total("fire_kit")>0:
 				equip(g,"fire_kit","place")
@@ -225,7 +225,7 @@ func tutorial(g: Node) -> void:
 			recipe_index = Book.RECIPES.find(r)
 			point("F  •  Mix "+Pack.CATALOG[r.output].title+" at the deconstructor",f.lab_position)
 			return
-	if bag.total("glow")+(storage.total("glow") if storage else 0)<2:
+	if bag.total("glow")+(storage.total("glow") if storage else 0)<5:
 		request("glow")
 		if bag.total("light_plant")>0 or (storage and storage.total("light_plant")>0):
 			point("F  •  Process a Light Plant for its matter",f.lab_position)
@@ -243,7 +243,7 @@ func tutorial(g: Node) -> void:
 				for den in g.arena.wild.dens:
 					if den.species=="briar" and den.hp>0 and accessible(g,den.pos) and p.distance_to(den.pos)<p.distance_to(closest):
 						closest = den.pos
-		point("Lantern Imp  •  Collect a Briar husk to mix with Light Plant matter",closest if closest.is_finite() else fallback(g,"husk"))
+		point("Lantern Imp  •  Collect 3 Briar husks to mix with 5 Light Plant matter",closest if closest.is_finite() else fallback(g,"husk"))
 
 func paint(hud: Control,g: Node) -> void:
 	if preload("res://scripts/preferences.gd").skip:

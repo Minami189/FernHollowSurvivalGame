@@ -98,6 +98,12 @@ func _draw() -> void:
 		elif c.species=="frost_maw":
 			var radius: float = c.stats.impact_radius/unit_scale
 			draw_circle(p,radius,Color("47aff844"))
+			if c.windup>0:
+				motion = -direction*(3+5*progress)
+				draw_arc(p,radius-4,-PI/2,-PI/2+TAU*maxf(0.01,progress),44,Color("dcffff"),3)
+				for i in 6:
+					var spark := Vector2.RIGHT.rotated(clock*3+i*TAU/6)
+					draw_rect(Rect2((motion+Vector2(0,-13)+spark*(22-10*progress)).round(),Vector2(3,3)),Color("acfaff"))
 			draw_arc(p,radius,0,TAU,44,Color("ffe28c" if c.aim_locked() else "b9f9ff"),2)
 			for i in 12:
 				var ray := Vector2.RIGHT.rotated(i*TAU/12)

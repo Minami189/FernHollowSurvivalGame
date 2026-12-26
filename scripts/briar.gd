@@ -15,6 +15,28 @@ var push := Vector2.ZERO
 var charge := Vector2.ZERO
 var chase := 0.0
 var going_home := false
+var provoker := 0
+var pursuit_left := 0.0
+
+func provoke(body: Node2D,peer) -> void:
+	provoker = int(peer) if peer!=null else 0
+	pursuit_left = 4.0
+	if origin=="retreat":
+		origin = "wild"
+	if attached and body.position.distance_to(position)>40:
+		attached = false
+		victim_id = 0
+	chase = 0
+	calm = 0
+	going_home = false
+	returning = false
+	alerted = true
+	route.clear()
+	repath = 0
+
+func pursuing(point: Vector2) -> bool:
+	return pursuit_left>0 or (alerted and position.distance_squared_to(point)<=250*250)
+
 var calm := 0.0
 var slot_id := -1
 var victim_id := 0
@@ -86,7 +108,7 @@ func begin_attack(point: Vector2,obstacle := false) -> void:
 func aim_locked() -> bool:
 	if species=="quiller":
 		return windup<=QUILL_FLIGHT+0.000001
-	return species=="frost_maw" and windup<=1.5+0.000001
+	return species=="frost_maw"
 
 var barrier := false
 var windup := 0.0
@@ -98,6 +120,10 @@ var repath := 0.0
 
 func disengage(delta: float,arena: Node2D) -> bool:
 	calm = maxf(0,calm-delta)
+	if origin=="icefall" or pursuing(arena.player.position):
+		chase = 0
+		going_home = false
+		return false
 	var resident := origin=="resident_den"
 	if resident and (not arena.wild.dens[den_id].awake or position.distance_to(home)>460):
 		going_home = true
@@ -139,6 +165,7 @@ func disengage(delta: float,arena: Node2D) -> bool:
 	return true
 
 func advance(delta: float, arena: Node2D) -> void:
+	pursuit_left = maxf(0,pursuit_left-delta)
 	swing = maxf(0,swing-delta)
 	flash = maxf(0,flash-delta)
 	if boss:
@@ -202,7 +229,7 @@ func advance(delta: float, arena: Node2D) -> void:
 	if life.current <= 0:
 		return
 	var player_pos: Vector2 = arena.player.position
-	var taunt: Node2D = null if boss or species=="leech" or origin=="retreat" else arena.garden.taunting_pet(self)
+	var taunt: Node2D = null if pursuit_left>0 or boss or species=="leech" or origin=="retreat" else arena.garden.taunting_pet(self)
 	if taunt:
 		player_pos = taunt.position
 		alerted = true
@@ -270,13 +297,15 @@ func advance(delta: float, arena: Node2D) -> void:
 		# Outside camp, roaming packs hear a traveller from farther away.
 		pursuit *= 1.0+0.65*smoothstep(850.0,2300.0,player_pos.distance_to(arena.field.session.fire.position))
 	var room := Plant.Atlas.arena_scale(species)
-	if (boss and not Plant.Atlas.inside(self,player_pos)) or (guardian and not boss and (position.distance_to(home)>240*room or player_pos.distance_to(home)>335*room)):
+	if not boss and pursuing(player_pos):
+		alerted = true
+	elif (boss and not Plant.Atlas.inside(self,player_pos)) or (guardian and not boss and (position.distance_to(home)>240*room or player_pos.distance_to(home)>335*room)):
 		alerted = false
 		returning = true
 		route.clear()
 	elif boss:
 		alerted = true
-	elif origin in ["wave","resident_den","geyser"]:
+	elif origin in ["wave","resident_den","geyser","icefall"]:
 		alerted = true
 	elif distance > stats.forget:
 		if alerted:
@@ -378,10 +407,20 @@ func resolve_attack(arena: Node2D) -> void:
 		return
 	if species=="frost_maw":
 		arena.garden.hit_allies(target,stats.impact_radius,stats.damage,self)
-		if hero.distance_to(target)<=stats.impact_radius and arena.clear_path(position,hero):
-			arena.hurt_player(stats.damage,position,species)
-			if arena.player.shield_time<=0:
-				arena.player.slow_time = 3.0
+		# Resolve the marked ground even if a different player is now nearest.
+		var bodies: Array = arena.coop.live_players() if arena.coop!=null else [arena.player]
+		for body in bodies:
+			if body.position.distance_to(target)>stats.impact_radius or not arena.clear_path(position,body.position):
+				continue
+			if arena.coop!=null and body!=arena.coop.hero:
+				arena.coop.damage(body,stats.damage,position,species)
+			elif body.dash_left<=0 and body.shield_time<=0:
+				var previous = arena.player
+				arena.player = body
+				arena.hurt_player(stats.damage,position,species)
+				arena.player = previous
+				if body.shield_time<=0:
+					body.slow_time = 3.0
 		return
 	if stats.reach>100:
 		arena.barrage.launch("quiller",position,target,stats.damage)

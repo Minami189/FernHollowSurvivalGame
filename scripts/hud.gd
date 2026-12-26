@@ -24,7 +24,7 @@ func _collected(id: String,count: int,fresh: bool,recipes: PackedStringArray) ->
 	finds.append({"id":id,"count":count,"fresh":fresh or not recipes.is_empty(),"recipes":recipes})
 
 func add_light(lights: PackedVector3Array,center: Vector2,radius: float) -> void:
-	if lights.size()<128 and Rect2(Vector2.ZERO,size).grow(radius*1.39).has_point(center):
+	if lights.size()<128 and Rect2(Vector2.ZERO,size).grow(absf(radius)*1.39).has_point(center):
 		lights.append(Vector3(center.x,center.y,radius))
 
 func _process(_delta: float) -> void:
@@ -63,7 +63,8 @@ func _process(_delta: float) -> void:
 	for plant in garden.plants:
 		if garden.shines(plant) and lights.size()<128:
 			var center: Vector2 = plant.get_global_transform_with_canvas().origin
-			add_light(lights,center,garden.light_radius(plant)*transform.x.length())
+			var light_size: float = garden.light_radius(plant)*transform.x.length()
+			add_light(lights,center,-light_size if plant.kind=="fire_kit" else light_size)
 	shade.set_shader_parameter("count",lights.size())
 	if not lights.is_empty():
 		lights.resize(128)
@@ -73,7 +74,7 @@ func _process(_delta: float) -> void:
 	shade.set_shader_parameter("hearth",transform.origin)
 	shade.set_shader_parameter("radius",s.tuning.light_radius * transform.x.length())
 	shade.set_shader_parameter("lit",1.0 if s.fuel > 0 else 0.0)
-	shade.set_shader_parameter("darkness",1.0 - twilight * 0.15 if s.night else twilight * 0.85)
+	shade.set_shader_parameter("darkness",0.0 if garden.Atlas.in_cave(session.player.position) else (1.0 - twilight * 0.15 if s.night else twilight * 0.85))
 	queue_redraw()
 
 func stamp(x: float, y: float, value: String, color := Color.WHITE, width := -1) -> void:
@@ -91,6 +92,9 @@ func daylight_dial(p: Vector2) -> void:
 	var dusk := PI/2-half_night
 	var dawn := PI/2+half_night
 	var angle := lerpf(dusk,dawn,elapsed) if state.night else lerpf(dawn,dusk+TAU,elapsed)
+	var cave := preload("res://scripts/atlas.gd").in_cave(session.player.position)
+	if cave:
+		angle = -PI/2
 	Art.rim(self,p,50)
 	draw_arc(p,35.5,dawn,dusk+TAU,64,Color("f6ba50"),17,true)
 	draw_arc(p,35.5,dusk,dawn,64,Color("69506a"),17,true)
@@ -111,7 +115,7 @@ func daylight_dial(p: Vector2) -> void:
 		var half: int = 8-layer*3
 		draw_colored_polygon(PackedVector2Array([p+arm*(39+layer*3),p+arm*48+side*half,p+arm*(56-layer*2),p+arm*48-side*half]),INK if layer==0 else Art.CREAM)
 	if get_local_mouse_position().distance_to(p)<=51:
-		Art.label(self,p+Vector2(-21,67),("Dawn in " if state.night else "Dusk in ")+clock(state.duration()-state.elapsed))
+		Art.label(self,p+Vector2(-21,67),"Daylight in cave" if cave else ("Dawn in " if state.night else "Dusk in ")+clock(state.duration()-state.elapsed))
 
 func status_dials() -> void:
 	var state := session.state
@@ -132,16 +136,22 @@ func status_dials() -> void:
 		Art.label(self,Vector2(80,112),"Armor %d / 120"%ceili(garden.field.armor),GOLD,13)
 	if garden.field.opened:
 		return
-	if not session.fire.visible:
-		return
-	var fire := session.fire.get_global_transform_with_canvas()
+	if session.fire.visible:
+		fire_gauge(session.fire,state.fuel,heart,food)
+	for plant in garden.plants:
+		if plant.kind=="fire_kit":
+			fire_gauge(plant,plant.fuel,heart,food)
+
+func fire_gauge(node: Node2D,fuel: float,heart: Vector2,food: Vector2) -> void:
+	var tuning := session.state.tuning
+	var fire := node.get_global_transform_with_canvas()
 	var point := (fire.origin-Vector2(0,34*fire.x.length()+17)).round()
 	if not Rect2(Vector2.ZERO,size).grow(-17).has_point(point):
 		return
 	if point.distance_to(heart)<=48 or point.distance_to(food)<=48 or point.distance_to(Vector2(size.x-67,67))<=66:
 		return
-	var icon := "flame" if state.fuel>0 else "embers"
-	Art.gauge(self,point,16,icon,state.fuel/tuning.capacity,GOLD if state.fuel>tuning.wood_seconds else RED)
+	var icon := "flame" if fuel>0 else "embers"
+	Art.gauge(self,point,16,icon,fuel/tuning.capacity,GOLD if fuel>tuning.wood_seconds else RED)
 
 func guardian_bar(actor: CharacterBody2D) -> void:
 	var width := minf(414,size.x-322)

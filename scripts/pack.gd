@@ -55,7 +55,7 @@ static func register(id: String,title: String) -> void:
 
 const ROAST := {"chicken_meat":"roast_chicken","boar_meat":"roast_boar"}
 const HEAL := {"roast_chicken":10,"roast_boar":10,"patch":25,"tonic":45}
-const WEARING_BLADES := ["sword","thorn","pike"]
+const WEARING_BLADES := ["sword","thorn","pike","ice_sabre"]
 const SWORDS := ["sword","thorn","ice_sabre"]
 const WEAPONS := {
 	"sword":[8,1.25,98,114,0],"seed_shot":[9,0.25,335,0,50],
@@ -96,6 +96,9 @@ static func _static_init() -> void:
 		weapon.travel_speed = 530.0
 	for id in WEARING_BLADES:
 		CATALOG[id].durability = roundi(CATALOG.axe.durability*1.25)
+	CATALOG.thorn.durability = 200
+	CATALOG.ice_sabre.durability = 225
+	CATALOG.ice_sabre.repair = {"frost_eye":1}
 	CATALOG.sword.repair = {"flint":1}
 	CATALOG.thorn.repair = {"shell":1}
 	CATALOG.pike.repair = {"spines":1}
@@ -114,10 +117,13 @@ static func make(id: String, count := 1) -> Dictionary:
 static func purpose(id: String) -> String:
 	return {"axe":"Chop trees for wood. Doubles as a weak weapon.","pick":"Break boulders to collect stone.","sword":"Close-range blade. Cleaves groups at 60% damage.","pike":"Long, narrow thrust for keeping enemies back.","ice_sabre":"Sweeps a wide arc with a long blade.","seed_shot":"Fires seeds. Reload with Spittermelon matter.","flare_gun":"Fires heavy shots. Reload with a fire gill.","caster":"Shoots spores. Refill with Spittermelon matter.","thorn":"A quick blade grown from Hardened Pumpkin."}.get(id,description(id))
 
-static func description(id: String) -> String:
+static func attack_interval(item: Item,rate: float) -> float:
+	return (item.interval if item.interval>0 else 0.75)/rate
+
+static func description(id: String,rate := 1.0) -> String:
 	var item: Item = CATALOG[id]
 	if item.damage>0:
-		var seconds := item.interval if item.ammo_capacity>0 or id in SWORDS or id=="pike" else 0.75
+		var seconds := attack_interval(item,rate)
 		return "%.0f damage   •   %.2f attacks/s   •   %.0f reach"%[item.damage,1.0/seconds,item.reach]
 	if id in HEAL or item.nutrition>0:
 		var parts := PackedStringArray()
@@ -131,6 +137,12 @@ static func description(id: String) -> String:
 	if id.begins_with("ally_"):
 		return Atlas.SKILLS[id.trim_prefix("ally_")]
 	return {"wrap":"Carry to prevent snow from draining stamina.","fire_kit":"Place a fire for light and cooking. Press F with wood to stoke.","cord":"Binds tools and biological weapons.","bench_kit":"Place to craft tools, weapons and buildings.","chest_kit":"Place to access 30 shared storage slots.","lab_kit":"Process organisms and mix mobile allies.","post":"Light a safe area at night with wood.","pumpkin_armor":"Absorbs 35% of incoming attack damage.","vine":"Binds tools and can be braided into cord.","flint":"A sharp edge for crafting tools and swords.","wood":"Stoke the campfire or build structures.","stick":"A handle for tools and weapons.","stone":"Build the deconstructor or a light post.","lab_core":"Salvaged power source for a deconstructor."}.get(id,"Material for crafting or mixing organisms.")
+
+func restore_slots(items: Array) -> void:
+	slots.assign(items.duplicate(true))
+	for stack in slots:
+		if stack.get("id")=="ice_sabre" and stack.durability==0:
+			stack.durability = max_durability(stack)
 
 func total(id: String) -> int:
 	var amount := 0

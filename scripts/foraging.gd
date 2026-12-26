@@ -647,7 +647,7 @@ func clicked_resource(point: Vector2) -> bool:
 	return true
 
 func snapshot() -> Dictionary:
-	return {"read_items":read_items.duplicate(),"planted_once":planted_once,"summoned_once":summoned_once,"armor":armor,"core_taken":core_taken,"learned":learned.duplicate(),"bridges":$"../Waters".opened.duplicate(),"bosses":$"../Waters".trophies.duplicate(),"party":$"../Garden".party_snapshot(),"garden":$"../Garden".snapshot(),"scatter_state":scatter.rng.state,"discovery":crafting.discovered.duplicate(),"sites":sites.duplicate(true),"drops":drops.duplicate(true),"next":next_drop,
+	return {"wilting":$"../Garden".wilting.duplicate(true),"read_items":read_items.duplicate(),"planted_once":planted_once,"summoned_once":summoned_once,"armor":armor,"core_taken":core_taken,"learned":learned.duplicate(),"bridges":$"../Waters".opened.duplicate(),"bosses":$"../Waters".trophies.duplicate(),"party":$"../Garden".party_snapshot(),"garden":$"../Garden".snapshot(),"scatter_state":scatter.rng.state,"discovery":crafting.discovered.duplicate(),"sites":sites.duplicate(true),"drops":drops.duplicate(true),"next":next_drop,
 		"selected":selected,"chest":chest.snapshot(),"cooldown":cooldown}
 
 func restore(data: Dictionary) -> void:
@@ -674,7 +674,8 @@ func restore(data: Dictionary) -> void:
 	pending_growth.clear()
 	chunks.rebuild(sites)
 	drops = data.drops.duplicate(true)
-	chest.slots.assign(data.chest.duplicate(true))
+	$"../Garden".wilting = data.get("wilting",[]).duplicate(true)
+	chest.restore_slots(data.chest)
 	selected = data.selected
 	next_drop = data.next
 	cooldown = data.cooldown

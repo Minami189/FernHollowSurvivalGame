@@ -87,7 +87,7 @@ static func tick(world: Node2D) -> void:
 			continue
 		var claimed := false
 		for actor in world.arena.enemies:
-			if actor.giant and actor.species==den.species:
+			if actor.giant and actor.origin!="icefall" and actor.species==den.species:
 				claimed = true
 				break
 		if not claimed:

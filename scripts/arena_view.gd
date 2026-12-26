@@ -116,9 +116,23 @@ static func paint(v: Node2D,actor: CharacterBody2D,clock: float) -> void:
 			continue
 		if h.kind=="lava":
 			lava(v,offset,h,h.left)
+		elif h.kind=="swipe":
+			var center: Vector2 = h.points[0]-actor.position-Vector2.RIGHT.rotated(h.angle)*Events.SWIPE_RADIUS
+			var start: float = h.angle-Events.SWIPE_HALF
+			var end: float = h.angle+Events.SWIPE_HALF
+			var fill := Color("ec41495c") if h.left>0 else Color(0.5,0.92,1,0.78*(1+h.left/0.38))
+			v.draw_arc(center,Events.SWIPE_RADIUS,start,end,30,fill,Events.SWIPE_WIDTH*2)
+			for side in [-1,1]:
+				v.draw_arc(center,Events.SWIPE_RADIUS+side*Events.SWIPE_WIDTH,start,end,30,GOLD if h.left>0 else ICE,2)
+			v.draw_arc(center,Events.SWIPE_RADIUS,start,lerpf(start,end,clampf(1-h.left/h.duration,0,1)),30,ICE,2 if h.left>0 else 5)
 		elif h.kind=="ice":
 			for point in h.points:
 				frost(v,point-actor.position,h.left)
+			if h.has("maw") and h.left>0:
+				var landing: Vector2 = h.maw-actor.position
+				v.draw_arc(landing,Events.SPIKE_RADIUS+5,0,TAU,32,ICE,3)
+				var drop := clampf(h.left/0.65,0,1)
+				Art.draw(v,"frost_maw",(landing-Vector2(0,188*drop*drop)).round(),Vector2.ONE*2.0,Color(1,1,1,1-drop))
 	if state.flight>0:
 		var point: Vector2 = state.landing-actor.position
 		v.draw_arc(point,39,0,TAU,32,ICE,3)

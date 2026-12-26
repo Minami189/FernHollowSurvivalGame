@@ -69,7 +69,7 @@ func run() -> void:
 	check(g.plants.size()==before,"rose placement is idempotent")
 	for id in Pack.WEARING_BLADES:
 		bag.slots[0] = Pack.make(id)
-		check(bag.slots[0].durability==135,id+" starts at 135")
+		check(bag.slots[0].durability=={"thorn":200,"ice_sabre":225}.get(id,135),id+" base durability")
 		bag.slots[0].durability = 1
 		c.recovery = 0
 		c.attack()
@@ -136,14 +136,14 @@ func run() -> void:
 	check(f.active_station=="Deconstructor","F matches prompt")
 	f.core_taken = true
 	bag.insert(Pack.make("axe"))
-	bag.insert(Pack.make("light_plant"))
-	bag.insert(Pack.make("husk"))
+	bag.insert(Pack.make("light_plant",2))
+	bag.insert(Pack.make("husk",3))
 	f.discover()
 	var blocked: int = Book.RECIPES.find_custom(func(r: Resource) -> bool: return r.output=="pulp")
 	ui.choice = blocked
 	click(ui.origin()+ui.ACTION.get_center())
 	check(bag.total("melon")==1 and ui.choice==ui.guided,"wrong mix blocked and guide refocused")
-	for output in ["glow","ally_light_plant"]:
+	for output in ["glow","glow","ally_light_plant"]:
 		check(ui.choice==ui.guided and Book.RECIPES[ui.choice].output==output,"guide selects "+output)
 		await capture("Guided_"+output)
 		click(ui.origin()+ui.ACTION.get_center())

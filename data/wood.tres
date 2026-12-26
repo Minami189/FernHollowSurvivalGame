@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "wood"
 title = "Wood"
-stack_limit = 20
+stack_limit = 32
 durability = 0
 nutrition = 0
 tool = "axe"

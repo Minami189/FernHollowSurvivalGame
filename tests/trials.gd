@@ -158,7 +158,7 @@ func run() -> void:
 	old.field.discovery["core"] = true
 	j.store.migrate_v7(old)
 	check(old.life.items[0].id=="husk" and old.life.items[0].count==2 and old.field.chest[0].id=="carapace" and old.field.drops["0"].item.id=="wing" and old.field.discovery.has("husk"),"existing materials convert without loss")
-	for id in ["sword","thorn","pike"]:
+	for id in ["sword","thorn","pike","ice_sabre"]:
 		f.bag.slots[0] = Pack.make(id)
 		f.bag.slots[0].durability = 7
 		var cost: String = Pack.CATALOG[id].repair.keys()[0]
@@ -166,7 +166,7 @@ func run() -> void:
 		check(f.bag.slots[0].durability==7,"no free repair "+id)
 		f.bag.insert(Pack.make(cost))
 		key(KEY_R)
-		check(f.bag.total(cost)==0 and f.bag.slots[0].durability==135,"repair "+id)
+		check(f.bag.total(cost)==0 and f.bag.slots[0].durability==Pack.CATALOG[id].durability,"repair "+id)
 	j.restore(base)
 	var rose = g.spawn("balm",start+Vector2(0,-80),false)
 	rose.hp = 16.5

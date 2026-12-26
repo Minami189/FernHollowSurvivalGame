@@ -51,7 +51,7 @@ func run() -> void:
 	file.store_buffer(bytes)
 	file.close()
 	converted = journal.store.read("user://bridge_test.tmp")
-	assert(converted.resume.combat.actors.stag.position==Pack.Atlas.LAIRS[0])
+	assert(converted.resume.combat.actors.stag.position==Pack.Atlas.resting_point("stag",Pack.Atlas.LAIRS[0]))
 	assert(converted.resume.combat.actors.stag.hp==100)
 	assert(not water.touches_water(converted.resume.hero.position,10))
 	assert(converted.resume.map_cover==previous.map_cover)
@@ -83,7 +83,7 @@ func run() -> void:
 	var fire = field.session.fire
 	var start: Vector2 = fire.position
 	var fuel: float = field.session.state.fuel
-	for id in ["sword","pike","thorn","axe","pick"]:
+	for id in ["sword","pike","thorn","ice_sabre","axe","pick"]:
 		var stack := Pack.make(id)
 		bag.slots[0] = stack
 		stack.durability -= 8

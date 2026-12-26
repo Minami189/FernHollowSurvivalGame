@@ -21,6 +21,7 @@ static func fanfare() -> AudioStreamWAV:
 	return music
 
 static var SOUNDS := {
+	"wolf_rage":preload("res://assets/sounds/wolf_rage.wav"),
 	"frost":preload("res://assets/sounds/frost.wav"),
 	"blizzard":preload("res://assets/sounds/blizzard.wav"),
 	"hurt":preload("res://assets/sounds/hurt.wav"),
@@ -184,7 +185,7 @@ func _sound(kind: String, attenuation := 0.0, remote := false) -> void:
 	elif kind == "grass":
 		voice.stream = GRASS_STEPS[grass_index]
 		grass_index = (grass_index + 1) % GRASS_STEPS.size()
-	voice.pitch_scale = rng.randf_range(0.95,1.05)
+	voice.pitch_scale = 1.0 if kind=="wolf_rage" else rng.randf_range(0.95,1.05)
 	voice.volume_db = volume_db + attenuation - (8.0 if kind in ["hurt","grass","dirt","wade"] else 0.0)
 	if kind in ["wave_call","claw","quill","ice_hit","fire","eat"]:
 		voice.volume_db -= 5

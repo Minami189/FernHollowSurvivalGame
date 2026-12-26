@@ -4,4 +4,4 @@
 script = ExtResource("1")
 id = "stick"
 title = "Stick"
-stack_limit = 20
+stack_limit = 32

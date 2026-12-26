@@ -39,6 +39,11 @@ func start(field: Node) -> void:
 	selected = ""
 	dragging = -1
 
+func revealed_recipe(row: Array,known: Dictionary) -> bool:
+	if known.has(row[0]):
+		return true
+	return row[1]!="Repair" and not row[3] and row[2].keys().all(func(key): return known.has(key))
+
 func choose(field: Node,id: String) -> void:
 	if not field.crafting.discovered.has(id):
 		return
@@ -60,7 +65,7 @@ func choose(field: Node,id: String) -> void:
 			recipes.append([key,"Repair",Pack.CATALOG[key].repair,false])
 
 	var known: Dictionary = field.crafting.discovered
-	recipes.sort_custom(func(a: Array,b: Array) -> bool: return known.has(a[0]) and not known.has(b[0]))
+	recipes.sort_custom(func(a: Array,b: Array) -> bool: return revealed_recipe(a,known) and not revealed_recipe(b,known))
 
 func source(id: String) -> String:
 	if SOURCES.has(id):
@@ -108,9 +113,9 @@ func shortcuts(ui: Control,field: Node) -> void:
 			badge(ui,box.get_center()+Vector2(13,-13))
 			break
 
-func icon(ui: Control,id: String,p: Vector2,scale: float) -> void:
+func icon(ui: Control,id: String,p: Vector2,scale: float,revealed := false) -> void:
 	ui.draw_set_transform(ui.origin()+p,0,Vector2.ONE*scale)
-	Icons.paint(ui,id,false,Color.WHITE if ui.field.crafting.discovered.has(id) else Color.BLACK)
+	Icons.paint(ui,id,false,Color.WHITE if revealed or ui.field.crafting.discovered.has(id) else Color.BLACK)
 	ui.draw_set_transform(ui.origin())
 
 const PAPER := Color("f2deb0")
@@ -193,7 +198,7 @@ func draw_book(ui: Control) -> void:
 		var mod: Array = Implants.MODS[selected]
 		note = "Secondary weapon socket • %d%% %s. Fit to a compatible implant from level 2."%[mod[1],"cooldown reduction" if mod[0]=="Cooldown" else mod[0].to_lower()]
 	elif Pack.CATALOG[selected].damage>0:
-		note += " "+Pack.description(selected)
+		note += " "+Pack.description(selected,ui.arena.trials.attack_rate())
 	paragraph(ui,134,note)
 	text(ui,401,202,"WHERE TO FIND IT",12,RUST)
 	paragraph(ui,224,source(selected))
@@ -204,9 +209,10 @@ func draw_book(ui: Control) -> void:
 		var row: Array = recipes[i+scroll]
 		var y := 310+i*43
 		var result := Rect2(397,y-19,351,40)
+		var revealed := revealed_recipe(row,known)
 		ui.draw_rect(result,Color("d7b070") if known.has(row[0]) and result.has_point(mouse) else Color("e2c690"))
-		icon(ui,row[0],Vector2(419,y),1.0)
-		if not known.has(row[0]):
+		icon(ui,row[0],Vector2(419,y),1.0,revealed)
+		if not revealed:
 			text(ui,443,y+5,"Undiscovered",13,RUST)
 			continue
 		var costs := PackedStringArray()

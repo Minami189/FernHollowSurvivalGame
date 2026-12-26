@@ -3,6 +3,7 @@ extends RefCounted
 const Atlas = preload("res://scripts/atlas.gd")
 const AIR_TIME := 0.44
 const STREAM_TIME := 5.0
+const MAW_CHANCE := 0.50
 const SPIKE_RADIUS := 31.0
 const GAP := 0.69
 var state := {"hazards":[],"timer":3.0,"cycle":0,"pad":11.0,"seeking":false,"stream":false,
@@ -22,7 +23,8 @@ static func damage(arena: Node2D,body: CharacterBody2D,power: float,source: Vect
 
 func spikes(actor: CharacterBody2D,arena: Node2D) -> void:
 	var points := PackedVector2Array()
-	for hero in players(arena,actor):
+	var heroes := players(arena,actor)
+	for hero in heroes:
 		var spin: float = actor.boss.rng.randf_range(0,TAU)
 		for i in 6:
 			var point: Vector2 = hero.position
@@ -31,8 +33,42 @@ func spikes(actor: CharacterBody2D,arena: Node2D) -> void:
 			if Atlas.inside(actor,point):
 				points.append(point)
 	if not points.is_empty():
-		state.hazards.append({"kind":"ice","points":points,"left":1.05,"duration":1.05})
+		var volley := {"kind":"ice","points":points,"left":1.05,"duration":1.05}
+		# Roll once for the whole party before showing the landing marker.
+		if actor.boss.rng.randf()<MAW_CHANCE:
+			# One shared landing per volley. Prefer a satellite spike with room to land.
+			var landing: Vector2 = points[0]
+			var best := -INF
+			for p in points:
+				var offset: Vector2 = p-actor.home
+				if offset.length()>Atlas.rim("queen",offset.angle())-44 or (actor.home==Atlas.CAVE and offset.y>Atlas.ICE_GATE-44):
+					continue
+				var space := p.distance_to(actor.position)-50.0
+				for body in heroes:
+					space = minf(space,p.distance_to(body.position))
+				for unit in arena.enemies:
+					if unit.origin=="icefall":
+						space = minf(space,p.distance_to(unit.position))
+				if space>best:
+					landing = p
+					best = space
+			volley.maw = landing
+		state.hazards.append(volley)
 		arena.get_node("../Effects").world_sound("ice_hit",points[0])
+
+const SWIPE_RADIUS := 94.0
+const SWIPE_WIDTH := 20.0
+const SWIPE_HALF := 0.95
+
+func ravage(actor: CharacterBody2D,step: float) -> void:
+	var rng: RandomNumberGenerator = actor.boss.rng
+	var start := rng.randf_range(0,TAU)
+	for i in 10:
+		var angle := start+i*2.4+rng.randf_range(-0.5,0.5)
+		var ray := Vector2.RIGHT.rotated(angle)
+		var point := Atlas.arena_limit(actor,actor.position+ray*rng.randf_range(60,235),48)
+		state.hazards.append({"kind":"swipe","points":PackedVector2Array([point]),"angle":angle,
+			"left":0.75+i*step,"duration":0.75})
 
 func eruption(actor: CharacterBody2D) -> void:
 	# Successive rings open a corridor that turns as it moves outward.
@@ -44,6 +80,10 @@ func eruption(actor: CharacterBody2D) -> void:
 			"duration":1.35,"radius":58.0+i*110,"angle":angle+i*turn})
 
 static func overlaps(h: Dictionary,p: Vector2) -> bool:
+	if h.kind=="swipe":
+		var ray := Vector2.RIGHT.rotated(h.angle)
+		var local: Vector2 = p-h.points[0]+ray*SWIPE_RADIUS
+		return absf(local.length()-SWIPE_RADIUS)<=SWIPE_WIDTH and absf(ray.angle_to(local))<=SWIPE_HALF
 	if h.kind=="lava":
 		var v: Vector2 = p-h.points[0]
 		return absf(v.length()-h.radius)<=58 and absf(angle_difference(v.angle(),h.angle))>GAP
@@ -57,7 +97,17 @@ func tick_hazards(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 		var before: float = hazard.left
 		hazard.left -= delta
 		if before>0 and hazard.left<=0:
-			if hazard.kind=="vent":
+			if hazard.kind=="swipe":
+				var point: Vector2 = hazard.points[0]
+				arena.get_node("../Effects").world_sound("swing",point)
+				actor.boss.launch("snow",actor.position,hazard.angle-actor.boss.direction.angle())
+				for body in players(arena,actor):
+					if overlaps(hazard,body.position):
+						damage(arena,body,25,actor.position,Atlas.FAUNA.queen[0],"claw")
+				for pet in arena.garden.allies.duplicate():
+					if overlaps(hazard,pet.position):
+						arena.garden.hit_allies(pet.position,0.1,25,actor)
+			elif hazard.kind=="vent":
 				var origin: Vector2 = hazard.points[0]
 				arena.get_node("../Effects").world_sound("boil",origin)
 				actor.boss.launch("bubble",origin,actor.boss.rng.randf_range(0,TAU))
@@ -65,6 +115,9 @@ func tick_hazards(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 				leech.charge = origin.direction_to(arena.player.position)*115
 				leech.alerted = true
 			else:
+				if hazard.kind=="ice" and hazard.has("maw"):
+					var maw: CharacterBody2D = arena.wild.spawn("frost_maw",hazard.maw,"icefall")
+					maw.alerted = true
 				var power := 15.0 if hazard.kind=="ice" else 21.0
 				for body in players(arena,actor):
 					if overlaps(hazard,body.position):
@@ -75,14 +128,15 @@ func tick_hazards(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 
 func clear(actor: CharacterBody2D,arena: Node2D) -> void:
 	state.hazards.clear()
+	state.erase("needs_skill")
 	state.flight = 0.0
 	state.seeking = false
 	state.stream = false
 	state.timer = 3.0
 	state.pad = 11.0
-	if actor.species=="stag":
+	if actor.species in ["stag","queen"]:
 		for enemy in arena.enemies.duplicate():
-			if enemy.origin=="geyser":
+			if enemy.origin==("geyser" if actor.species=="stag" else "icefall"):
 				arena.wild.hide_actor(enemy)
 
 func tick(actor: CharacterBody2D,arena: Node2D,delta: float) -> bool:
@@ -146,7 +200,8 @@ func pursue(actor: CharacterBody2D,arena: Node2D) -> bool:
 		return false
 	var farthest: Node2D
 	var distance := 300.0
-	for hero in players(arena,actor):
+	var heroes := players(arena,actor)
+	for hero in heroes:
 		var d: float = actor.position.distance_to(hero.position)
 		if d>distance:
 			distance = d

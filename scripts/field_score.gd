@@ -29,7 +29,9 @@ func _ready() -> void:
 	music.name = "Music"
 	add_child(music)
 	arena.attacked.connect(on_action)
-	$"../Waves".launched_wave.connect(func() -> void: arena.attacked.emit("wave_call"))
+	$"../Waves".launched_wave.connect(func() -> void:
+		if not wild.Atlas.in_cave(arena.player.position):
+			arena.attacked.emit("wave_call"))
 
 func on_action(cue: String) -> void:
 	if cue in ["claw","ice_hit","quill","growl","thump"]:
@@ -48,6 +50,8 @@ func select_track() -> String:
 				battle_hold = 3.5
 	if battle_hold>0:
 		return "combat"
+	if wild.Atlas.in_cave(point):
+		return "frost"
 	if arena.survival.night:
 		return "night"
 	for i in BIOMES.size():

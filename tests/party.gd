@@ -27,7 +27,7 @@ func run() -> void:
 		var plant: Array = Atlas.FLORA[kind]
 		var part: String = Atlas.FAUNA[plant[3]][1]
 		var bag := Pack.new()
-		bag.insert(Pack.make(plant[1],2))
+		bag.insert(Pack.make(plant[1],5))
 		bag.insert(Pack.make("wing" if part=="husk" else "husk"))
 		book.observe(bag)
 		for recipe in Book.RECIPES:
@@ -35,7 +35,8 @@ func run() -> void:
 				continue
 			var before := bag.snapshot()
 			check(not book.transact(recipe,bag,null,["Deconstructor"],0,true).is_empty() and before==bag.slots,"wrong partner rejected "+kind)
-			bag.insert(Pack.make(part))
+			check(recipe.costs=={plant[1]:5,part:3},"increased cost "+kind)
+			bag.insert(Pack.make(part,3))
 			book.observe(bag)
 			check(book.transact(recipe,bag,null,["Deconstructor"],0,true).is_empty() and bag.total(recipe.output)==1,"combine "+kind)
 	var world := preload("res://tests/fixture.gd").world()

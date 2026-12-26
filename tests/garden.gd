@@ -38,6 +38,10 @@ func run() -> void:
 		g.remove(plant)
 	for plant in g.plants.duplicate():
 		g.damage(plant,120)
+	check(g.wilting.size()==9 and f.drops.is_empty(),"three second shake begins")
+	for row in g.wilting:
+		row.drop = true
+	g.tick_wilting(3.4)
 	check(f.drops.size()==9 and g.plants.is_empty(),"whole plants drop")
 	var wild = g.spawn("light_plant",Vector2(840,480),true)
 	await physics_frame
@@ -59,9 +63,11 @@ func run() -> void:
 	s.health = 95
 	f.selected = 5
 	p.aim = Vector2.RIGHT
-	for i in 3:
+	for i in 4:
 		c.recovery = 0
 		c.attack()
+	g.wilting.back().drop = true
+	g.tick_wilting(3.4)
 	check(g.plants.is_empty() and f.drops["10"].item.id=="light_plant","blade harvests intact plant")
 	f.pickup("10")
 	check(f.bag.total("light_plant")==1,"plant enters pack")
@@ -82,10 +88,10 @@ func run() -> void:
 	var before: float = s.health
 	actor.advance(0.01,c)
 	actor.advance(1,c)
-	check(wall.hp<96 and s.health==before,"briar attacks wall")
+	check(wall.hp<wall.maximum and s.health==before,"briar attacks wall")
 	f.bag.insert(f.Pack.make("shell"))
 	g.manage(wall,KEY_H)
-	check(wall.hp==96 and f.bag.total("shell")==0,"compatible repair")
+	check(wall.hp==wall.maximum and f.bag.total("shell")==0,"compatible repair")
 	actor.position = Vector2(920,480)
 	g.manage(wall,KEY_M)
 	check(g.place(Vector2(800,600)) and c.dirty,"relocation")
@@ -107,19 +113,19 @@ func run() -> void:
 	actor.position = Vector2(920,480)
 	g._physics_process(0.01)
 	g._physics_process(turret.windup())
-	check(actor.life.current==38 and turret.beam>0,"lit turret fires")
+	check(actor.life.current==43 and turret.beam>0,"lit turret fires")
 	turret.cooldown = 0
 	g._physics_process(0.01)
 	actor.position += Vector2(40,0)
 	g._physics_process(turret.windup())
-	check(actor.life.current==38 and turret.cooldown>0,"missed seed spends cooldown")
+	check(actor.life.current==43 and turret.cooldown>0,"missed seed spends cooldown")
 	actor.position -= Vector2(40,0)
 	turret.cooldown = 0
 	g._physics_process(0.01)
 	g._physics_process(0.13)
 	actor.position = Vector2(1190,480)
 	g._physics_process(0.13)
-	check(turret.cooldown>0 and actor.life.current==38,"airborne volley completes after target leaves")
+	check(turret.cooldown>0 and actor.life.current==43,"airborne volley completes after target leaves")
 	actor.position = Vector2(920,480)
 	check(g.in_light(start) and not g.in_light(Vector2.ZERO),"light coverage")
 	g.remove(lamp)

@@ -44,7 +44,7 @@ func run() -> void:
 					assert(seen.has("geyser") and seen.has("leeches") and seen.has("stream") and seen.has("ring"))
 				if last==2:
 					assert(seen.has("seal") and seen.has("chill") and seen.has("roll_interrupt"))
-					assert(seen.has("ice") and seen.has("jump") and arena.survival.health==85)
+					assert(seen.has("icefall") and seen.has("swipe") and seen.has("ice") and seen.has("jump") and arena.survival.health==85)
 				if last==3:
 					assert(seen.has("lava") and arena.survival.health==(100 if slot==1 else 79))
 			last = phase
@@ -57,7 +57,13 @@ func run() -> void:
 			if not net.host and frames>=slot*60:
 				arena.survival.health = 0
 			if net.host and frames>=28:
+				if frames==28:
+					puppy.life.current = puppy.life.maximum*0.6
 				arena.halls.fighting(puppy,arena,1.0/60)
+				if frames==100:
+					assert(is_equal_approx(puppy.life.current,puppy.life.maximum*0.6))
+				if frames==180:
+					assert(puppy.life.current>puppy.life.maximum*0.63)
 			arena.halls.sync(arena)
 			if frames in range(85,105) and arena.halls.growth>0:
 				seen.one_alive = true
@@ -73,6 +79,10 @@ func run() -> void:
 			net.leave(false)
 			return
 		var actor = arena.get_node(Atlas.BOSSES[phase-1])
+		if net.host and frames==0:
+			arena.scale_boss(actor)
+		if frames==42:
+			assert(actor.life.maximum==Atlas.FAUNA[actor.species][3]*4.5*2.5)
 		var b = actor.boss
 		var room = b.room
 		var offset := Vector2.RIGHT.rotated(TAU*slot/3)*168
@@ -120,8 +130,14 @@ func run() -> void:
 				if frames==85:
 					room.state.flight = 0
 					room.state.hazards.clear()
-					room.spikes(actor,arena)
+					for attempt in 100:
+						room.spikes(actor,arena)
+						if room.state.hazards.back().has("maw"):
+							break
+						room.state.hazards.clear()
 					assert(room.state.hazards[0].points.size()==18)
+				if frames==158:
+					room.ravage(actor,0.22)
 				if frames>85:
 					room.tick_hazards(actor,arena,1.0/60)
 			elif phase==3:
@@ -133,6 +149,11 @@ func run() -> void:
 					room.state.hazards = [ring]
 				if frames>48:
 					room.tick_hazards(actor,arena,1.0/60)
+		if phase==2 and frames>150:
+			var adds: Array = arena.enemies.filter(func(unit): return unit.origin=="icefall")
+			if not adds.is_empty():
+				assert(adds.size()==1 and not adds[0].giant and adds[0].life.maximum==85 and adds[0].get_node("View").scale.x==1.0)
+				seen.icefall = true
 		for h in room.state.hazards:
 			if h.left>0:
 				seen["geyser" if h.kind=="vent" else h.kind] = true

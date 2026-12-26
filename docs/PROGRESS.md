@@ -443,3 +443,25 @@ Manual checks
 - Hover the campfire and press M, then walk and click a green tile. Check Esc, fuel, darkness, resuming a save and dawn rollback.
 - Connect a guest, move the fire and compare positions. Walk and swing close together, then repeat beyond 620 units.
 - Level a worn tool, check the additional uses, repair it and compare the tooltip after reloading.
+
+## Winter audio, combat and pickups
+
+- Cold stacks play a frost cue. The local blizzard loop fades in and out. Ravage opens with a wolf roar and marks ten staggered arcs using shared arena hazards.
+- Rimefang alternates claws with non-roll abilities. The cave stays bright and sheltered while the surface clock continues. Boss HP scales with the connected party.
+- Returning enemies respond to damage and alert neighbors. Defeated plants shake before the host resolves their drops. Pending outcomes persist across saves.
+- Updated weapon timing, durability, companion recipes, field book previews, stack limits and drag-out drops. Placed fires share the starter artwork and HUD gauge. Removed the waterfall over the snow-edge pond.
+- Regression coverage includes tests/rebalance.gd and tests/arena_party.gd with a host and two clients.
+
+## Rimefang reinforcements
+
+Tail Whip reaches 207.5 units and Screech reaches the cave rim. Every icicle volley drops one giant Frost Maw shared by the party. Frost Maws commit to the marked ground immediately and cast at 1.5 times the old rate. Giant enemies now use their enlarged sprite and hitbox on clients too.
+
+## Arena recovery and icefall balance
+
+Empty arenas restore 5% of boss maximum health per second immediately. Each icicle volley rolls once for a 50% chance to summon one ordinary Frost Maw. Existing icefall giants load as normal Frost Maws at the same health percentage.
+
+## Rimefang follow-up fix
+
+When all three eligible skills are cooling down after Claw, Rimefang warns and fires a snowball fan instead of stopping in melee range. The cast preserves existing skill cooldowns and the 0.17-second recovery.
+
+Rimefang can start Tail Whip anywhere within its 207.5-unit damage radius. The previous 81-unit trigger could keep him chasing a player already inside the attack. Icicle volleys now roll once at 50% for a normal Frost Maw.

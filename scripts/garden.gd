@@ -24,6 +24,7 @@ const GRID := 40
 @onready var arena := $"../Combat"
 @onready var player := $"../Player"
 @onready var session := $"../Session"
+var wilting: Array = []
 var fallen_burrs: Array[Vector2] = []
 var plants: Array[Plant] = []
 var active := false
@@ -230,7 +231,8 @@ func damage(plant: Plant, amount: float) -> void:
 			queue_redraw()
 		if plant.wild:
 			$"../Wilderness".reseed(plant)
-			field.spawn_drop(Pack.make(plant.kind),plant.position)
+		if plant.kind in Atlas.FLORA and not field.guest():
+			wilting.append({"point":plant.position,"kind":plant.kind,"left":3.0,"drop":randf()<0.40})
 		remove(plant)
 
 func visible_target(source: CollisionObject2D, target: CollisionObject2D) -> bool:
@@ -240,7 +242,7 @@ func visible_target(source: CollisionObject2D, target: CollisionObject2D) -> boo
 	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
 
 func shines(plant: Plant) -> bool:
-	return not plant.wild and (plant.traits.get("light",false) or (plant.kind in ["post","fire_kit"] and session.state.night and plant.fuel>0))
+	return not plant.wild and (plant.traits.get("light",false) or (plant.fuel>0 and (plant.kind=="fire_kit" or (plant.kind=="post" and session.state.night))))
 
 func light_allies() -> Array:
 	return allies if arena.coop==null else allies+arena.coop.remote_pets()
@@ -263,7 +265,7 @@ func light_radius(plant: Plant) -> float:
 
 func illuminated(p: Vector2, include_lantern := true) -> bool:
 	var s = session.state
-	return not s.night or (s.fuel>0 and p.distance_to(session.fire.position)<=s.tuning.light_radius) or in_light(p,include_lantern)
+	return Atlas.in_cave(p) or not s.night or (s.fuel>0 and p.distance_to(session.fire.position)<=s.tuning.light_radius) or in_light(p,include_lantern)
 
 func taunting_pet(actor: Node2D) -> Node2D:
 	if order!=2 and session.state.health>0:
@@ -362,7 +364,20 @@ func tend_party(delta: float) -> void:
 			rate += healing_rate
 		heal_ally(pet,rate*delta)
 
+func tick_wilting(delta: float) -> void:
+	if wilting.is_empty():
+		return
+	for i in range(wilting.size()-1,-1,-1):
+		var row: Dictionary = wilting[i]
+		row.left -= delta
+		if row.left<=-0.38:
+			if row.drop and not field.guest():
+				field.spawn_drop(Pack.make(row.kind),row.point)
+			wilting.remove_at(i)
+	queue_redraw()
+
 func _physics_process(delta: float) -> void:
+	tick_wilting(delta)
 	tend_party(delta)
 	var ferns: Array[Plant] = []
 	var defense_points := PackedVector2Array()
@@ -402,6 +417,8 @@ func _physics_process(delta: float) -> void:
 			plant.animate(delta)
 		if (plant.kind=="fire_kit" and not field.guest()) or (plant.kind=="post" and session.state.night):
 			plant.fuel = maxf(0,plant.fuel-delta*session.speed)
+			if plant.fuel<0.00001:
+				plant.fuel = 0.0
 		plant.powered = shines(plant)
 		if plant.kind in ["coal","flare"]:
 			preload("res://scripts/fire_flora.gd").tick(self,plant,delta)
@@ -668,6 +685,8 @@ func select(index: int) -> void:
 		preview.free()
 	preview = Plant.new()
 	preview.setup(TYPES[choice],false)
+	if moving and moving.kind=="fire_kit":
+		preview.fuel = moving.fuel
 	preview.collision_layer = 0
 	preview.collision_mask = 0
 	preview.z_index = 4
@@ -820,6 +839,18 @@ func allowed() -> bool:
 	return cursor().distance_to(player.position)<=200 and valid(cursor()) and (moving_fire or moving!=null or field.bag.total(TYPES[choice])>0)
 
 func _draw() -> void:
+	for row in wilting:
+		var p: Vector2 = row.point
+		var t := clampf(-row.left/0.38,0,1)
+		if row.left>0:
+			p.x += roundf(sin(row.left*53)*(5-row.left))
+			Plant.Art.draw(self,row.kind,p)
+		elif row.drop:
+			Plant.Art.draw(self,row.kind,p,Vector2.ONE*lerpf(2,0.85,t))
+		else:
+			for i in 22:
+				var mote := Vector2(sin(i*29.3)*(9+17*t),-i%17-t*(12+i))
+				draw_rect(Rect2((p+mote).round(),Vector2(4,4)),Color(Color("544941" if i%2 else "ad9e89"),1-t))
 	for point in fallen_burrs:
 		Plant.Art.draw(self,"burr",point+Vector2(0,3),Vector2(1.5,1.5),Color("ccbca9"))
 	if not active:

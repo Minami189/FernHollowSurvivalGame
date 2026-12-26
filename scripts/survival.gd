@@ -105,6 +105,6 @@ func snapshot() -> Dictionary:
 func restore(state: Dictionary) -> void:
 	for key in snapshot():
 		if key == "items":
-			bag.slots.assign(state.items.duplicate(true))
+			bag.restore_slots(state.items)
 		else:
 			set(key, state[key])

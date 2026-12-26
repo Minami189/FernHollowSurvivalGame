@@ -461,7 +461,7 @@ func draw_guide() -> void:
 			for move in moves:
 				if move.capitalize() not in names:
 					names.append(move.capitalize())
-			text_at(307,169,"%d HP   •   "%f[3]+" / ".join(names),GOLD,14)
+			text_at(307,169,"%d HP   •   "%arena.boss_hp(id)+" / ".join(names),GOLD,14)
 		else:
 			text_at(307,169,"%d HP    •    %d damage    •    %d reach"%[f[3],f[5],f[6]])
 		if id in Atlas.GAME:
@@ -479,7 +479,7 @@ func draw_guide() -> void:
 		var y := 260
 		for p in Atlas.FLORA.values():
 			if p[3]==id or Atlas.FLORA.get(Atlas.ALTERNATES.get(id,""))==p:
-				text_at(307,y,"1 "+Pack.CATALOG[f[1]].title+" + 2 "+Pack.CATALOG[p[1]].title+" → "+p[4],MINT)
+				text_at(307,y,"3 "+Pack.CATALOG[f[1]].title+" + 5 "+Pack.CATALOG[p[1]].title+" → "+p[4],MINT)
 				y += 23
 	elif id in Atlas.FLORA:
 		var p: Array = Atlas.FLORA[id]
@@ -487,7 +487,7 @@ func draw_guide() -> void:
 		text_at(307,168,"Placed • "+p[2])
 		text_at(307,201,"Deconstruct → 3 "+Pack.CATALOG[p[1]].title)
 		text_at(307,234,"Partner • "+f[0]+"  /  "+Pack.CATALOG[f[1]].title)
-		text_at(307,267,"2 "+Pack.CATALOG[p[1]].title+" + 1 "+Pack.CATALOG[f[1]].title+" → "+p[4],MINT)
+		text_at(307,267,"5 "+Pack.CATALOG[p[1]].title+" + 3 "+Pack.CATALOG[f[1]].title+" → "+p[4],MINT)
 		text_at(307,298,Atlas.SKILLS[id],MINT)
 		text_at(307,326,"Craft at the lab, equip and click to summon.")
 		draw_set_transform(origin()+Vector2(722,263))

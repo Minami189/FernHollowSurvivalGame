@@ -174,16 +174,14 @@ func shockwave() -> void:
 		draw_rect(Rect2(p.round(),Vector2(7,5)),Color(0.71,0.43,0.23,1-t))
 
 func _draw() -> void:
+	if kind=="fire_kit":
+		preload("res://scripts/fire.gd").paint(self,fuel,motion)
+		return
 	if heat.left>0:
 		preload("res://scripts/fire_flora.gd").paint(self)
 	var ink := Color("763e31") if wild else Color("374931")
 	draw_rect(Rect2(-17,3,34,7),Color("44332756"))
 	match kind:
-		"fire_kit":
-			preload("res://scripts/fire.gd").paint(self,fuel,motion)
-			if fuel>0:
-				draw_set_transform(Vector2.ZERO)
-				draw_arc(Vector2(0,-44),8,-PI/2,TAU*minf(1,fuel/get_node("../../Session").state.tuning.capacity)-PI/2,24,Color("ffe3a2"),3)
 		_ when kind in Atlas.FLORA:
 			if kind=="burr":
 				for i in 4:

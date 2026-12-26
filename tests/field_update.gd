@@ -93,12 +93,17 @@ func run() -> void:
 	for species in ["quiller","frost_maw"]:
 		var ranged = c._spawn("Ranged",start+Vector2.RIGHT*90,species)
 		ranged.advance(0.01,c)
-		p.position = ranged.position+Vector2(40,24)
-		var lock := 0.36 if species=="quiller" else 1.50
-		ranged.advance(ranged.stats.windup-lock,c)
 		var mark: Vector2 = p.position
-		check(ranged.target==mark and ranged.aim_locked(),species+" follows movement until commitment")
-		check(ranged.attack_facing==-1 and ranged.target.x>ranged.position.x,species+" keeps sprite facing while tracking across")
+		p.position = ranged.position+Vector2(40,24)
+		var lock := 0.36
+		if species=="frost_maw":
+			lock = 2.6/1.5
+			check(is_equal_approx(ranged.windup,lock) and ranged.aim_locked() and ranged.target==mark,"immediate fixed frost cast")
+		else:
+			ranged.advance(ranged.stats.windup-lock,c)
+			mark = p.position
+			check(ranged.target==mark and ranged.aim_locked(),"quiller tracks until commitment")
+			check(ranged.attack_facing==-1 and ranged.target.x>ranged.position.x,"quiller facing remains fixed")
 		p.position += Vector2.UP*95
 		ranged.advance(lock*0.5,c)
 		check(ranged.target==mark,species+" does not home")
@@ -206,7 +211,7 @@ func run() -> void:
 	check(not migrated.is_empty(),"older journey can open")
 	if not migrated.is_empty():
 		j.restore(migrated.resume)
-		check(f.bag.slots.size()==20 and f.chest.slots.size()==30 and f.bag.slots[14].durability==135 and f.chest.slots[7].durability==135,"storage migration preserves slots and blades")
+		check(f.bag.slots.size()==20 and f.chest.slots.size()==30 and f.bag.slots[14].durability==135 and f.chest.slots[7].durability==200,"storage migration preserves slots and blades")
 	j.restore(base)
 	f.bag.slots[0] = Pack.make("sword")
 	for i in 12:

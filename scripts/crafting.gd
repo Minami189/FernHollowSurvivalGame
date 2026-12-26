@@ -38,12 +38,12 @@ static func _static_init() -> void:
 	for id in Atlas.FLORA:
 		var plant: Array = Atlas.FLORA[id]
 		var part: String = Atlas.FAUNA[plant[3]][1]
-		add(Atlas.hybrid(id),{plant[1]:2,part:1},"Deconstructor")
+		add(Atlas.hybrid(id),{plant[1]:5,part:3},"Deconstructor")
 
 	for id in Atlas.ALTERNATES:
 		var seed: String = Atlas.ALTERNATES[id]
 		var part: String = Atlas.FAUNA[id][1]
-		add(Atlas.hybrid(seed),{Atlas.FLORA[seed][1]:2,part:1},"Deconstructor")
+		add(Atlas.hybrid(seed),{Atlas.FLORA[seed][1]:5,part:3},"Deconstructor")
 		var alternate: Recipe = RECIPES.back()
 		alternate.id += "_"+part
 		alternate.title += " • "+Pack.CATALOG[part].title

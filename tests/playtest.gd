@@ -59,7 +59,7 @@ func run() -> void:
 	old.field.chest[0].durability = 0
 	check(journal.check.valid(old),"pre-map save accepted")
 	journal.store.migrate_v3(old)
-	check(journal.check.valid(old) and old.life.items[0].durability==135 and old.field.chest[0].durability==135,"old swords receive durability")
+	check(journal.check.valid(old) and old.life.items[0].durability==135 and old.field.chest[0].durability==200,"old swords receive durability")
 	journal.restore(original)
 	var life = session.state
 	life.darkness_hit.connect(func() -> void: slashes += 1)
@@ -76,34 +76,24 @@ func run() -> void:
 	journal.restore(original)
 	for id in Atlas.BOSSES:
 		var actor := arena.get_node(id)
-		var boss = actor.boss
 		var hp: float = actor.life.maximum
 		actor.life.current = hp*0.6
-		actor.alerted = true
-		boss.recover(actor,12.0)
-		actor.alerted = false
-		boss.recover(actor,9.9)
-		check(is_equal_approx(actor.life.current,hp*0.6),id+" no combat or early healing")
-		boss.recover(actor,0.6)
-		check(is_equal_approx(actor.life.current,hp*0.61),id+" partial second after delay")
-		arena.strike(actor,1.0)
-		check(boss.quiet_seconds==0.0,id+" hit restarts delay")
-		actor.alerted = false
-		boss.recover(actor,4.0)
+		arena.player.position = actor.home
+		arena.halls.fighting(actor,arena,12.0)
+		check(is_equal_approx(actor.life.current,hp*0.6),id+" living player prevents healing")
+		life.health = 0
+		arena.halls.fighting(actor,arena,0.5)
+		check(is_equal_approx(actor.life.current,hp*0.625),id+" immediate recovery with downed player")
+		life.health = 100
+		arena.player.position = Vector2(800,480)
 		var saved: Dictionary = journal.snapshot()
-		check(journal.check.valid(saved),id+" timer save valid")
-		var record: Dictionary = saved.combat.actors[id].boss
-		boss.quiet_seconds = 0.0
-		boss.restore(record,actor)
-		check(boss.quiet_seconds==4.0,id+" timer restored")
-		record.erase("quiet_seconds")
+		saved.combat.actors[id].boss.quiet_seconds = 9.0
 		check(journal.check.valid(saved),id+" legacy save valid")
-		boss.restore(record,actor)
-		check(boss.quiet_seconds==0.0,id+" legacy timer defaults to zero")
-		boss.recover(actor,100.0)
+		actor.boss.restore(saved.combat.actors[id].boss,actor)
+		arena.halls.fighting(actor,arena,100.0)
 		check(actor.life.current==hp,id+" capped at max HP")
 		check(actor.stats.damage==Atlas.FAUNA[id][5]*1.5,id+" defense damage")
 		actor.life.current = hp*0.6
 		arena._physics_process(1.0)
-		check(is_equal_approx(actor.life.current,hp*0.62),id+" offscreen healing")
+		check(is_equal_approx(actor.life.current,hp*0.65),id+" offscreen healing")
 	quit(int(failed))

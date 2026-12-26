@@ -11,7 +11,7 @@ Snow falls outdoors in Honeyfen. Two 52-second blizzards arrive at different tim
 Rimefang hits add to the same meter. Two stacks slow movement by 30%. This slowdown and the blizzard slowdown do not multiply. Three stacks deal 20 damage and freeze you for 1.2 seconds, then the meter empties. The cave shelters you from snowfall and storm exposure.
 
 - Swamp Puppy sleeps on the giant lily pad. Approach him or land a hit to wake him. The small lily pads grow into an overlapping barrier.
-- Follow the snow trail around the east side of the ice chasm to the danger sign on its north rim. Press F next to the ladder. Walk up the passage together. Rimefang sleeps near the back wall. The entrance freezes shut during the roar. Dodge inside or beyond the marked curved band. Claw targets up to 180 units away and Ravage up to 212. A normal slash deals 25 base damage and snowballs deal 10. Rimefang can attempt another attack after 0.17 seconds. Deal 50 total damage during a single active Furball to stop the roll and stun Rimefang for three seconds. The party shares the counter.
+- Follow the snow trail around the east side of the ice chasm to the danger sign on its north rim. Press F next to the ladder. Walk up the passage together. Rimefang sleeps near the back wall. The entrance freezes shut during the roar. Dodge inside or beyond the marked curved band. Claw targets up to 180 units away. Ravage can start at 212 units. The cave stays in daylight even during an outdoor night. A normal slash deals 25 base damage and snowballs deal 10. Rimefang can attempt another attack after 0.17 seconds. Deal 50 total damage during a single active Furball to stop the roll and stun Rimefang for three seconds. The party shares the counter.
 - Approach Cinder Maw to start its eruption. Watch for the fiery rings as it surfaces.
 
 The boss bar shows the current attack, remaining HP and enraged state. The ice gate and lily pad barrier reopen on victory or when nobody in the fight remains standing. Players outside the fight do not count. Use F at the lower ladder to return.
@@ -28,7 +28,7 @@ After defeating all three bosses, follow the gold ring on the map back to a clea
 
 Each dash costs three of seven bars. Space can dash twice in succession. Right-click an ally to see its role and health. Pick it up to move it or free a party slot. Its HP travels with it in the pack, chest and world. The bar below the item shows remaining health.
 
-Guided recipes have gold borders and arrows. Until the first mobile ally joins, only the current guide recipe can spend materials. For the Lantern Imp, process one Light Plant and mix two units of its matter with a Briar husk.
+Guided recipes have gold borders and arrows. Until the first mobile ally joins, only the current guide recipe can spend materials. For the Lantern Imp, process two Light Plants and mix five Glow with three Briar husks.
 
 F interacts with the closest available building or fire. With no interaction in reach, F picks up the nearest loose item or gathers a resource if the right tool is equipped. Select raw meat and press F by a lit fire to cook one serving. X eats food, applies medicine or equips armor. X on an empty slot removes armor. R repairs the selected tool before it breaks. Each level multiplies maximum durability by 1.2, rounded from the original value after compounding. Each harvesting strike with an axe or pick grants one XP. Use one flint for a sword, one Shell for a Thorn Blade or one set of spines for a pike.
 
@@ -45,15 +45,22 @@ C opens the workbench in range and hand crafting elsewhere. Discover ingredients
 | Ice Sabre | 1 Frost Eye, 1 Sword, 1 Cord | 16 damage, 112 reach |
 | Flare Gun | 1 Fire Gill, 2 Stone, 2 Wood | Starts at 18. One Fire Gill reloads 9. |
 
-The normal sword recovers in 1.25 seconds and the pike recovers in 1.1 seconds. Other melee weapons recover in 0.75 seconds. The axe deals 2 damage and the pumpkin-derived Thorn Blade deals 12. Tools break after their last use.
+The normal sword recovers in 1.25 seconds and the pike recovers in 1.1 seconds. Other melee weapons recover in 0.75 seconds. The axe deals 2 damage and the pumpkin-derived Thorn Blade deals 10. Thorn Blade starts with 200 durability and Ice Sabre with 225. Repair an Ice Sabre with one Frost Eye. Tempo and Frenzy add 10% and 20% to the equipped weapon’s attack rate per card. Tools break after their last use.
+
+Vines, sticks, flint, stone and wood stack to 32. The field book reveals a related recipe when you have discovered all its ingredients.
 
 ## New wildlife and hostiles
 
+An enemy that has already noticed you keeps chasing within 250 units, even beyond its territory. Damage renews the chase at any distance and alerts hostiles within 60 units of the target. The alert stops there.
+
+Ordinary hostiles have a 30% loot chance. Wildlife still supplies meat. A fallen plant shakes for three seconds, then turns to ash or shrinks into a collectible plant (40%). Use F near the drop. Each boss drops three parts for one companion recipe. Solo boss health is 2,970 for Swamp Puppy, 3,510 for Rimefang and 5,670 for Cinder Maw. Each additional connected player adds 75% of the solo total. Joining or leaving preserves the boss’s remaining health percentage. Bosses immediately recover 5% of maximum HP per second while no living player is in their arena.
+
+
 - Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
-- The Quillback fires five traveling quills in one direction at 90 ms intervals, then rests five seconds. Combine one set of spines and two Pulp for a Pip Archer.
-- Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. One Leech Sac and two Nectar make a Rose Sprite at the lab.
-- Frost Maws track for 1.1 seconds, lock their aim for 1.5 seconds, then cast a slowing ice field for 25 damage. One Frost Eye and two Chime make a Thunder Finch.
-- Burning Axolotls flank in threes around fire pits and explode on death. One Fire Gill and two Ray make a Sun Wisp. Its mark heals 18 without damaging enemies.
+- The Quillback fires five traveling quills in one direction at 90 ms intervals, then rests five seconds. Combine three sets of spines and five Pulp for a Pip Archer.
+- Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. Three Leech Sacs and five Nectar make a Rose Sprite at the lab.
+- Frost Maws immediately mark a fixed spot and cast a slowing ice field there after 1.73 seconds for 25 damage. Three Frost Eyes and five Chime make a Thunder Finch.
+- Burning Axolotls flank in threes around fire pits and explode on death. Three Fire Gills and five Ray make a Sun Wisp. Its mark heals 18 without damaging enemies.
 - Entering a new biome adds that region’s special species to the rotation for night waves. Pit packs keep their own casualties until dawn.
 
 A normal den has 200 HP. Two residents emerge on approach and attacking calls three additional defenders. Overextended residents return on foot. Killed defenders remain absent until dawn. Starting on day five, a den that survived three full days can produce a giant with twice the HP and damage. Only one giant per species can be alive. A giant wanders until night, then claims an available site and guards it.
@@ -70,7 +77,7 @@ Press F to interact with the nearest available station, chest, fire, lab core or
 
 Wake up with an empty pack. Space skips the opening. Release it, then press Space while moving to dash out of an attack. Follow the arrow and use F or left-click to pick up sticks and loose flint. Left-click a vine twice, then pick up the drop. When F is assigned to a nearby building, click the item directly. Press C and use 2 sticks, 1 vine and 1 flint to craft the first workbench. Equip the kit and place it on a green tile. The first pickup of a material shows any recipes it unlocks. Cross Willow Ford for the green marshes and mossy trees of Mirewood.
 
-Select an item in hotbar slots 1–8 to equip it. Drag between visible pack, hotbar and chest slots to move, swap or merge items. Release outside the slots to cancel. In the inventory, click an item and then a hotbar slot to move it. A construction item or an intact plant automatically shows a grid. Left click an open green tile within 200 units to use one item. Switch slots to leave. Hover over the campfire within 200 units and press M. Walk to the new spot and click a valid grid tile. Esc cancels. The original fire stays lit until placed and keeps its remaining fuel.
+Select an item in hotbar slots 1–8 to equip it. Drag between visible pack, hotbar and chest slots to move, swap or merge items. Drag from the backpack or hotbar into the world to drop the whole stack. Releasing in the margin of the panel cancels. In the inventory, click an item and then a hotbar slot to move it. A construction item or an intact plant automatically shows a grid. Left click an open green tile within 200 units to use one item. Switch slots to leave. Hover over the campfire within 200 units and press M. Walk to the new spot and click a valid grid tile. Esc cancels. The original fire stays lit until placed and keeps its remaining fuel.
 
 | Item | Where | Cost |
 |---|---|---|
@@ -124,14 +131,14 @@ Follow the snowflake sign and skirt the western end of the glacial canyon for Ho
 
 ## Combinations
 
-Click the drop from a defeated organism. Place whole plants from the hotbar or process them at a deconstructor. Each plant yields three matter. Combine two units of plant matter with one matching enemy drop at the deconstructor. Equip the resulting ally and click to summon. J cycles Follow, Guard at the player's current position and Passive. The initial limit is two companions. Allies move around the player, or around their assigned guard point. Ranged and support allies back away while attacking and try to avoid marked strikes. Armored allies stay closer and can engage in melee. Allies can be hit by enemy area attacks and heal in light.
+Click the drop from a defeated organism. Place whole plants from the hotbar or process them at a deconstructor. Each plant yields three matter. Combine five units of plant matter with three matching enemy drops at the deconstructor. Equip the resulting ally and click to summon. J cycles Follow, Guard at the player's current position and Passive. The initial limit is two companions. Allies move around the player, or around their assigned guard point. Ranged and support allies back away while attacking and try to avoid marked strikes. Armored allies stay closer and can engage in melee. Allies can be hit by enemy area attacks and heal in light.
 
 | Plant | Placed use | Matter | Enemy → drop | Ally |
 |---|---|---|---|---|
 | Light Plant | Light | Glow | Briar → husk | Lantern Imp |
 | Hardened Pumpkin | Wall | Shell | Mottle → carapace | Shellback |
 | Spittermelon | Lit turret | Pulp | Skipper → wing | Pip Archer |
-| Rosebalm | Healing | Nectar | Briar → husk | Rose Sprite |
+| Rosebalm | Healing | Nectar | Leech → Leech Sac | Rose Sprite |
 | Loomfern | Nearby plant effects +5% | Silk | Skipper → wing | Silk Runner |
 | Honeyhazel | Turns ordinary foes into grass | Sap | Swamp Puppy → antler | Orchard Hart |
 | Burr Crown | Four orbiting burrs | Barb | Mottle → carapace | Spine Hound |
@@ -221,14 +228,14 @@ The northwestern arena is part of the flooded basin. Crossing the shoreline hide
 All guardians walk at least 144.5 units per second (85% of base player speed). They close to half their former starting distance before initiating an attack. The hit areas are unchanged. Arena events are independent of that distance.
 
 - Random vents bubble for three seconds and release one leech and 16 bubbles. A vent starts every 14 seconds, or every 10 while enraged. The giant lily lets Swamp Puppy sustain its tracking cone for five seconds. Active Gurgle turns at 0.793 radians per second.
-- In the ice cave, Rimefang walks until someone is over 300 units away, then prioritizes the farthest living player inside. Its leap takes 0.44 seconds. It can attack 0.2 seconds after landing in either phase. A 2.6-second interval between leap starts prevents bouncing continuously between players. Rolling into cave walls and screeching cause falling ice around each player, as do 30% of landings. Move out of the marks within 1.05 seconds.
+- In the ice cave, Rimefang walks until someone is over 300 units away, then prioritizes the farthest living player inside. Its leap takes 0.44 seconds. It can attack 0.2 seconds after landing in either phase. A 2.6-second interval between leap starts prevents bouncing continuously between players. Rolling into cave walls and screeching cause falling ice around each player, as do 30% of landings. Move out of the marks within 1.05 seconds. Each volley has a 50% chance to drop one normal Frost Maw. These summons leave when the fight resets or Rimefang falls.
 - Cinder Maw sends four expanding rings of lava through the caldera. Follow the rotating opening at the bright edges. The opening changes direction on successive eruptions.
 
 - Swamp Puppy marks a slow smack, bites down a long lane, then sprays bubbles in a widening cone. Step sideways during the warning.
-- Rimefang has a fast claw, a three-swipe Ravage with increasing reach, a 3-second Screech cone and a Tail strike with roughly five times the usual knockback distance. Its ten-second Furball roll outruns a walking player but turns slowly. Dodge across its path. Contact briefly stuns.
+- Rimefang has a fast claw, a 1.5-second wolf roar followed by ten smaller curved Ravage strikes around the boss, a 3-second Screech cone that reaches the cave wall and a Tail strike that starts anywhere within its 207.5-unit damage radius with roughly five times the usual knockback distance. Its ten-second Furball roll outruns a walking player but turns slowly. Dodge across its path. Contact briefly stuns.
 - Cinder Maw burrows and breaches with a damaging segmented body. Rifts slow on impact. Meteors explode at the marked spot. During Ferocious Appetite the worm disappears and emerges at the spot locked when the dive began (kept 95 units inside the rim). Only Swamp Puppy's Gurgle and Rimefang's Screech track during windup, locking 0.50 seconds before release.
 
-F6 lists the moves for each boss. The internal identifiers and loot recipes remain compatible. Each boss independently selects a weighted move and approaches until it can use that move. A ×2 label warns of a double attack. Swamp Puppy has a 10% chance to repeat a normal attack. Rimefang and Cinder Maw have a 33% chance. The follow-up skips recovery and warns for 0.15 seconds for Rimefang or 0.12 seconds for the others. Specials and follow-ups cannot start another double. Guardian move data and hit geometry live in scripts/guardian.gd.
+F6 lists the moves for each boss. The internal identifiers and loot recipes remain compatible. Each boss independently selects a weighted move and approaches until it can use that move. A ×2 label warns of a double attack. Swamp Puppy has a 10% chance to repeat a normal attack. Cinder Maw has a 33% chance. Rimefang follows a claw with a ready Ravage, Screech or Tail, using a five-snowball fan if all three are cooling down. Five lines mark the shots for 0.75 seconds before release. Specials and follow-ups cannot start another double. Guardian move data and hit geometry live in scripts/guardian.gd.
 
 
 | Guardian | Normal attacks | Special attacks |
@@ -254,7 +261,7 @@ All bosses use 1.5× body scale. Rimefang has a separate recovery after completi
 | Attack | Pattern | Damage per volley |
 | --- | --- | --- |
 | Swamp Puppy • Smack | 16 bubbles ripple outward from the impact point | 8 |
-| Rimefang • Claw and Ravage | 5 snowballs per swipe, with the second Ravage fan slightly offset | 6 |
+| Rimefang • Claw and Ravage | 5 snowballs per swipe | 10 |
 | Cinder Maw • Breach and Ferocious Appetite | 10 sand shots on each dive and emergence, with alternating angles | 5 |
 
 Each volley can damage the player and each companion once. The original melee hit can still land separately. Projectiles continue during recovery, stop at solid terrain and disappear when you leave the encounter. Dodge through the widening spaces between shots.
@@ -265,7 +272,7 @@ Each volley can damage the player and each companion once. The original melee hi
 The first hit that leaves a living guardian at or below 50% health triggers a growl, red eyes and a burst of bubbles, frost or embers. An attack already in progress keeps its warning. Newly started attacks use the second phase.
 
 - Swamp Puppy strikes three targets per Smack or bites along three lanes. Side strikes vary in position or angle. A ×2 warning repeats the triple pattern once.
-- Rimefang pairs specials when another compatible ability is ready. Only the primary attack can initiate a roll. Claw reaches 168.48 units and Ravage reaches 155.52, 222.48 and 289.44 units. The tail, roll, screech and snow projectiles are also larger in both phases.
+- Rimefang pairs specials when another compatible ability is ready. Only the primary attack can initiate a roll. Each Claw and Ravage swipe shows its arc for 0.75 seconds before striking. The tail, roll, screech and snow projectiles are also larger in both phases.
 - Cinder Maw adds a Meteor to Rift and Ferocious Appetite when Meteor is ready. Meteor itself targets two separate locations. Breach remains its normal attack. Each fireball has a 112-unit blast radius in both phases.
 
 Orange outlines mark additional attacks. Overlapping attacks have separate damage checks.

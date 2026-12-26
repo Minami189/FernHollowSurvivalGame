@@ -70,7 +70,7 @@ const FLORA := {
 	"light_plant":["Light Plant","glow","Permanent light","briar","Lantern Imp","ffcf56"],
 	"pumpkin":["Hardened Pumpkin","shell","High-health barrier","mottle","Shellback","f49a36"],
 	"melon":["Spittermelon","pulp","Shoots in light","skipper","Pip Archer","95be46"],
-	"balm":["Rosebalm","nectar","Heals nearby player","briar","Rose Sprite","f07b91"],
+	"balm":["Rosebalm","nectar","Heals nearby player","leech","Rose Sprite","f07b91"],
 	"loom":["Loomfern","silk","Nearby plant effects +5%","skipper","Silk Runner","6cd9bc"],
 	"hazel":["Honeyhazel","sap","Turns foes into grass every 20s","stag","Orchard Hart","ffd477"],
 	"burr":["Burr Crown","barb","Four orbiting contact thorns","mottle","Spine Hound","ca79ab"],
@@ -81,7 +81,7 @@ const FLORA := {
 }
 # Title, remains, component, HP, speed, damage, reach, blast radius, colour.
 const GAME := ["chicken","boar"]
-const ALTERNATES := {"quiller":"melon","leech":"balm","frost_maw":"bell","axolotl":"flare"}
+const ALTERNATES := {"quiller":"melon","frost_maw":"bell","axolotl":"flare"}
 const REGIONAL := ["leech","frost_maw","axolotl"]
 const FAUNA := {
 	"chicken":["Chicken","chicken_meat","",16,153,0,0,0,"ffda91"],
@@ -199,6 +199,23 @@ static func resting_point(id: StringName,center: Vector2) -> Vector2:
 	return center
 
 const ICE_GATE := 455.0
+# Longest span including the encounter tolerance on both sides.
+static func ice_span() -> float:
+	return 2.0*(rim("queen",0.0)+15.0)
+
+static func ice_ray(actor: Node2D,ray: Vector2) -> float:
+	var low := 0.0
+	var high := ice_span()
+	for i in 11:
+		var mid := (low+high)*0.5
+		var p: Vector2 = actor.position+ray*mid
+		var offset: Vector2 = p-actor.home
+		if offset.length()<=rim("queen",offset.angle()) and (actor.home!=CAVE or offset.y<=ICE_GATE):
+			low = mid
+		else:
+			high = mid
+	return low
+
 const CAVE := Vector2(7400,-11000)
 const RETURN_LADDER := CAVE+Vector2(0,1090)
 

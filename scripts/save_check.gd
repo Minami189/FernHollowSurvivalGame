@@ -44,11 +44,10 @@ static func cast_valid(record: Variant,depth := 0) -> bool:
 	if depth>2 or not record is Dictionary or not record.has_all(Guardian.STATE) or not record.has_all(["rng","extras"]):
 		return false
 	var model := Guardian.new().snapshot()
-	model.erase("quiet_seconds")
 	model.erase("room")
 	if record.has("room") and not like(record.room,Guardian.Events.new().state):
 		return false
-	if typeof(record.get("quiet_seconds",0.0)) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(record.get("quiet_seconds",0.0)) or not like(record,model):
+	if not like(record,model):
 		return false
 	if record.pending!="" and not Guardian.MOVES.has(record.pending):
 		return false
@@ -85,6 +84,7 @@ func valid(data: Variant) -> bool:
 	for key in ["life","hero","field","combat"]:
 		var model_fields: Dictionary = initial[key].duplicate()
 		model_fields.erase("read_items")
+		model_fields.erase("wilting")
 		if not like(data[key],model_fields):
 			return false
 	var life: Dictionary = data.life
@@ -98,6 +98,11 @@ func valid(data: Variant) -> bool:
 		return false
 	for stack in life.items+field.chest:
 		if stack!={} and not item(stack):
+			return false
+	if not field.get("wilting",[]) is Array:
+		return false
+	for row in field.get("wilting",[]):
+		if not like(row,{"left":0.0,"kind":"","point":Vector2.ZERO,"drop":false}) or row.kind not in Atlas.FLORA:
 			return false
 	for key in field.drops:
 		var drop: Variant = field.drops[key]
@@ -166,6 +171,7 @@ func valid(data: Variant) -> bool:
 			return false
 		var actor_model: Dictionary = initial.combat.actors.values()[0].duplicate()
 		actor_model.erase("hp_cap")
+		actor_model.erase("pursuit_left")
 		if not like(actor,actor_model) or not actor.get("launch_point",actor.position) is Vector2:
 			return false
 		if actor.get("attack_facing",1.0) not in [-1.0,1.0]:

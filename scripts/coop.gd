@@ -942,6 +942,8 @@ func state(packet: Array) -> void:
 		foe.windup = row[3]
 		foe.target = row[4]
 		foe.swing = row[5]
+		if row[11] and not foe.giant:
+			foe.enlarge()
 		foe.life.current = row[6]
 		foe.flash = row[7]
 		foe.attack_facing = row[8]
@@ -986,7 +988,7 @@ func sync_world() -> void:
 		if not f.drops.has(key):
 			drops[key] = {}
 	previous_drops = f.drops.duplicate()
-	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity,c.wild.awakened,c.wild.looted,c.trials.progress.state,f.session.fire.position,f.session.fire.visible,c.weather.cracks,c.weather.storm_left])
+	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity,c.wild.awakened,c.wild.looted,c.trials.progress.state,f.session.fire.position,f.session.fire.visible,c.weather.cracks,c.weather.storm_left,garden.wilting])
 	var data := payload.compress(FileAccess.COMPRESSION_FASTLZ)
 	for id in roster:
 		if id!=1:
@@ -1046,6 +1048,10 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 	c.weather.cracks = rows[17]
 	if rows.size()>18:
 		c.weather.storm_left = rows[18]
+	if rows.size()>19:
+		if not garden.wilting.is_empty() or not rows[19].is_empty():
+			garden.queue_redraw()
+		garden.wilting = rows[19]
 	c.wild.queue_redraw()
 
 func request(action: String,key := "",point := Vector2.ZERO,amount := 0.0,stack := {}) -> void:

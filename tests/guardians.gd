@@ -79,8 +79,8 @@ func run() -> void:
 				invalid += 1
 			b.volleys.clear()
 			b.finish(actor)
-		check(normal>5000 and counts.size()==Guardian.WEIGHTS[id].size(),"weighted moves "+id+" "+str(counts))
-		check(invalid==0 and absf(float(doubles)/normal-(0.10 if id=="stag" else 0.33))<0.025,"normal double chance "+id+" "+str(doubles)+"/"+str(normal))
+		check(normal>(3000 if id=="queen" else 5000) and counts.size()==Guardian.WEIGHTS[id].size(),"weighted moves "+id+" "+str(counts))
+		check(invalid==0 and absf(float(doubles)/normal-(0.10 if id=="stag" else 0.0 if id=="queen" else 0.33))<0.025,"normal double chance "+id+" "+str(doubles)+"/"+str(normal))
 		for move in Guardian.WEIGHTS[id]:
 			var base_rate := Guardian.attack_rate(id)
 			rate = base_rate*(1.2 if id=="queen" else 1.0)*(1.56 if move=="claw" else 2.0 if move=="screech" else 1.0)
@@ -107,6 +107,7 @@ func run() -> void:
 			if move=="bite":
 				check(b.contains(actor.position,actor.position+Vector2.LEFT*183) and not b.contains(actor.position,hero.position+Vector2.DOWN*45),"bite lane")
 			if move=="screech":
+				check(b.contains(actor.home+Vector2.RIGHT*530,actor.home+Vector2.LEFT*530),"wall to wall screech")
 				check(b.contains(actor.position,actor.position+Vector2(-230,86)) and not b.contains(actor.position,actor.position+Vector2(-75,86)),"cone widens")
 			if move=="appetite":
 				check(b.volleys.size()==1 and b.volleys[0].origin==actor.position,"sand on ambush dive")
@@ -152,7 +153,8 @@ func run() -> void:
 				check(b.volleys.size()==1 and b.volleys[0].origin==actor.position,"sand on ambush emergence")
 			if move=="smack":
 				check(b.volleys.size()==1 and b.volleys[0].origin==b.aim and b.volleys[0].rays.size()==16,"bubble ring at impact")
-			if move in ["claw","ravage"]:
+			if move=="claw":
+				check(is_equal_approx(b.windup()/rate,0.75),"slash cast")
 				check(b.volleys.size()==1 and b.volleys[0].rays[2].dot(b.direction)>0.99,"forward snow "+move)
 			if move=="furball" or move=="breach":
 				check(is_equal_approx(actor.velocity.length(),313.344 if move=="furball" else 215.0),"moving "+move)
@@ -166,8 +168,10 @@ func run() -> void:
 			if move=="gurgle":
 				check(health.health==health.life.maximum and b.volleys[0].rays.size()==5,"gurgle starts as moving bubbles")
 				b.advance_volleys(actor,arena,0.31)
-			check(health.health<health.life.maximum,"hits "+move)
+			if move!="ravage":
+				check(health.health<health.life.maximum,"hits "+move)
 			if move=="tail":
+				check(b.contains(actor.position,actor.position+Vector2.RIGHT*207) and not b.contains(actor.position,actor.position+Vector2.RIGHT*208),"tail radius 207.5")
 				check(is_equal_approx(timing[0]/rate,0.6),"tail windup in real seconds")
 				check(is_equal_approx(hero.recoil.length_squared()/102400.0,5.0),"fivefold stopping distance")
 			if move=="claw":
@@ -181,11 +185,14 @@ func run() -> void:
 				health.life.maximum = 100
 			if move=="ravage":
 				check(is_equal_approx(b.radius(),212.0),"Ravage reach")
-				var locked_target := b.aim
-				for swipe in 2:
-					actor.advance(0.25,arena)
-					check(b.aim==locked_target and b.contains(actor.position,locked_target),"Ravage holds marked arc")
-					check(b.volleys.size()==b.pulses and b.volleys.back().kind=="snow","snow on each Ravage swipe")
+				check(is_equal_approx(b.windup()/rate,1.5) and b.room.state.hazards.size()==10,"roar then ten swipes")
+				check(health.health==100,"roar does no damage")
+				var swipe: Dictionary = b.room.state.hazards[0]
+				hero.position = swipe.points[0]
+				arena.weather.stacks = 0
+				check(swipe.duration==0.75 and Guardian.Events.overlaps(swipe,hero.position),"marked swipe")
+				b.room.tick_hazards(actor,arena,0.75)
+				check(health.health==75 and b.volleys.size()==1,"swipe damage and snow %s %s"%[health.health,b.volleys.size()])
 			var snapshot := b.snapshot()
 			b.restore(snapshot,actor)
 			check(b.snapshot()==snapshot,"move state "+move)
@@ -213,18 +220,16 @@ func run() -> void:
 			else:
 				actor.advance(timing[2]/rate-0.01,arena)
 				check(is_equal_approx(actor.rest,0.01*base_rate),"recovery speed "+move)
-			if move in Guardian.NORMAL:
+			if move=="claw":
+				check(b.plan(actor) in ["ravage","tail","screech"],"skill after claw")
+			elif move in Guardian.NORMAL:
 				b.pending = move
 				b.start(actor,hero.position)
 				b.double_ready = true
 				actor.rest = 0
 				b.elapsed = timing[1]-0.001
 				actor.advance(0.01,arena)
-				if id=="queen":
-					actor.advance(0.16,arena)
-					check(b.move=="" and b.pending=="claw" and actor.rest>0,"queued claw respects pause")
-					actor.advance(0.01,arena)
-				check(actor.rest==0 and b.follow_up and b.move==move and is_equal_approx(b.elapsed,-0.375 if id=="stag" else -0.125 if id=="queen" else -0.15),"quick double "+move)
+				check(actor.rest==0 and b.follow_up and b.move==move and is_equal_approx(b.elapsed,-0.375 if id=="stag" else -0.15),"quick double "+move)
 				actor.advance(b.windup()/rate+0.001,arena)
 				check(b.elapsed>=0 and not b.double_ready,"second strike "+move)
 				actor.advance(timing[1]/rate,arena)
@@ -250,11 +255,46 @@ func run() -> void:
 			check(health.health==(100 if dodge else 100-Guardian.SHOTS[kind].damage*(1.0 if kind=="snow" else 1.5)),"dodge "+kind if dodge else "ranged hit "+kind)
 		check_phase(actor,arena)
 		check_cooldowns(actor,arena)
+	check_rimefang_followup(arena)
 	check_rooms(arena)
 	world.queue_free()
 	await process_frame
 	quit(1 if failed else 0)
 
+
+func check_rimefang_followup(arena: Node2D) -> void:
+	var ice := arena.get_node("queen") as CharacterBody2D
+	var b := Guardian.new()
+	ice.boss = b
+	ice.position = ice.home
+	ice.rest = 0
+	arena.player.position = ice.home+Vector2.RIGHT*110
+	b.room.state.awake = true
+	b.room.state.needs_skill = true
+	b.cooldowns = {"tail":8.0,"ravage":16.0,"screech":21.0}
+	ice.advance(0.016,arena)
+	check(b.move=="snow_fan" and b.elapsed<0,"Rimefang casts when all non-roll skills are cooling down")
+	if b.move=="snow_fan":
+		var saved := b.snapshot()
+		b.restore(saved,ice)
+		check(b.snapshot()==saved,"snow fan saves during warning")
+		ice.advance(0.74,arena)
+		check(b.volleys.is_empty(),"snow fan respects windup")
+		ice.advance(0.02,arena)
+		check(b.volleys.size()==1 and b.volleys[0].rays.size()==5,"one five-shot fan")
+		ice.advance(0.25,arena)
+		check(b.move=="" and ice.rest==Guardian.ICE_RECOVERY and is_equal_approx(b.cooldowns.tail,8.0-0.016-0.74-0.02-0.25),"recovery and other cooldowns preserved")
+		b.room.state.needs_skill = true
+		b.cooldowns.erase("tail")
+		check(b.plan(ice)=="tail","prefer a ready follow-up")
+		arena.player.position = ice.home+Vector2.RIGHT*208
+		ice.advance(0.18,arena)
+		check(b.move.is_empty() and ice.velocity.x>0,"approach outside tail range")
+		ice.position = ice.home
+		arena.player.position = ice.home+Vector2.RIGHT*200
+		ice.advance(0.016,arena)
+		check(b.move=="tail" and b.elapsed<0 and b.radius()==Guardian.TAIL_RADIUS,"start Tail Whip at 200 units")
+	ice.rest = 0
 
 func check_rooms(arena: Node2D) -> void:
 	var ice := arena.get_node("queen") as CharacterBody2D
@@ -305,6 +345,28 @@ func check_rooms(arena: Node2D) -> void:
 		if not b.room.state.hazards.is_empty():
 			break
 	check(not b.room.state.hazards.is_empty(),"rolling into cave wall drops spikes")
+	var summons := func(unit): return unit.origin=="icefall"
+	b.room.clear(ice,arena)
+	b.rng.seed = 128
+	var marked := 0
+	for i in 1000:
+		b.room.spikes(ice,arena)
+		marked += int(b.room.state.hazards.pop_back().has("maw"))
+	check(marked>445 and marked<555,"one 50 percent roll per volley "+str(marked))
+	for i in 100:
+		b.room.spikes(ice,arena)
+		if b.room.state.hazards.back().has("maw"):
+			break
+		b.room.tick_hazards(ice,arena,1.5)
+		check(not arena.enemies.any(summons),"unmarked ice has no summons")
+	b.room.tick_hazards(ice,arena,1.04)
+	check(not arena.enemies.any(summons),"no summon before impact")
+	b.room.tick_hazards(ice,arena,0.02)
+	b.room.tick_hazards(ice,arena,0.02)
+	var adds: Array = arena.enemies.filter(summons)
+	check(adds.size()==1 and not adds[0].giant and adds[0].stats.damage==25 and adds[0].life.maximum==85,"one normal Frost Maw on marked volley")
+	b.room.clear(ice,arena)
+	check(not arena.enemies.any(summons),"clear ice summons")
 	var falls := 0
 	for i in 500:
 		b.room.state.hazards.clear()
@@ -410,6 +472,7 @@ func check_cooldowns(actor: CharacterBody2D,arena: Node2D) -> void:
 	arena.player.position = actor.home+Vector2.LEFT*100
 	b.enraged = false
 	for kind in Guardian.WEIGHTS[actor.species]:
+		b.room.state.erase("needs_skill")
 		if not times.has(kind):
 			continue
 		b.cooldowns.clear()
@@ -420,6 +483,7 @@ func check_cooldowns(actor: CharacterBody2D,arena: Node2D) -> void:
 		var saved := b.snapshot()
 		b.tick_cooldowns(1)
 		b.restore(saved,actor)
+		actor.rest = 1.0 # Isolate cooldown checks from automatic attack selection.
 		actor.advance(0.5,arena)
 		check(is_equal_approx(b.cooldowns[kind],times[kind]-0.5),"unscaled timer "+kind)
 		b.tick_cooldowns(times[kind]-0.51)

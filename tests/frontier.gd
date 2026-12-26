@@ -117,6 +117,7 @@ func run() -> void:
 	w.Den.tick(w)
 	var walker = residents(c,0)[0]
 	walker.position = den.shore+Vector2(85,0)
+	walker.pursuit_left = 0.0
 	walker.advance(0.016,c)
 	check(walker.going_home and walker in c.enemies,"walk home before hiding")
 	walker.position = den.shore
@@ -232,18 +233,28 @@ func run() -> void:
 	var garden := world.get_node("Garden")
 	var pursuer = w.spawn("briar",start+Vector2(115,0),"wild")
 	pursuer.home = start+Vector2(165,0)
+	pursuer.alerted = true
+	pursuer.chase = 3.995
+	pursuer.advance(0.016,c)
+	check(pursuer.alerted and not pursuer.going_home,"close chase persists")
+	pursuer.position = start+Vector2(315,0)
 	pursuer.chase = 3.995
 	pursuer.advance(0.016,c)
 	check(not pursuer.alerted and pursuer.going_home,"give up after four seconds")
+	pursuer.position = start+Vector2(650,0)
+	var witness = w.spawn("briar",pursuer.position+Vector2(60,0),"guard")
+	var outside = w.spawn("briar",pursuer.position+Vector2(61,0),"guard")
+	witness.going_home = true
 	c.strike(pursuer,1)
-	check(not pursuer.going_home and pursuer.alerted and pursuer.chase==0,"nearby hit interrupts return")
+	check(witness.alerted and not witness.going_home and not outside.alerted,"60 unit alert radius")
+	check(not pursuer.going_home and pursuer.alerted and pursuer.chase==0,"distant hit interrupts return")
 	pursuer.chase = 3.99
 	c.strike(pursuer,1)
 	pursuer.advance(0.02,c)
 	check(pursuer.alerted and pursuer.chase<0.1,"nearby hit renews pursuit")
 	pursuer.chase = 3.0
 	c.strike(pursuer,1,false)
-	check(pursuer.chase==3.0,"companion hits do not extend pursuit")
+	check(pursuer.chase==0,"all damage renews pursuit")
 	var witch = garden.spawn("hazel",start+Vector2(90,0),true)
 	garden.hostile(witch,0.01)
 	p.position += Vector2(0,25)

@@ -128,7 +128,19 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	if active and move=="gurgle":
 		# The individual bubbles carry damage after the cone warning ends.
 		pass
-	elif move in ["claw","ravage"]:
+	elif move=="snow_fan":
+		if not active:
+			for i in Guardian.SHOTS.snow.count:
+				var ray := Vector2.RIGHT.rotated(b.snow_angle(i))
+				var end := ray*minf(Guardian.SHOTS.snow.reach,Atlas.ice_ray(actor,ray))
+				v.draw_dashed_line(Vector2.ZERO,end,Color(SNOW,0.7),2,8)
+				v.draw_line(Vector2.ZERO,end*progress,edge,3)
+	elif move=="ravage":
+		if not active:
+			for i in 3:
+				var age := fposmod(progress*3+i/3.0,1)
+				v.draw_arc(Vector2(0,-40),42+age*85,0,TAU,48,Color(SNOW,1-age),3)
+	elif move=="claw":
 		var center := target-b.direction*Guardian.ARC_RADIUS
 		var start := spin-Guardian.ARC_HALF
 		var stop := spin+Guardian.ARC_HALF
@@ -143,15 +155,24 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	elif move in ["screech","gurgle"]:
 		var half := b.half_angle()
 		var fan := PackedVector2Array([Vector2.ZERO])
-		for i in 31:
-			fan.append(Vector2.RIGHT.rotated(spin-half+2*half*i/30.0)*radius)
+		for i in 41:
+			var ray := Vector2.RIGHT.rotated(spin-half+2*half*i/40.0)
+			var length := Atlas.ice_ray(actor,ray) if move=="screech" else radius
+			fan.append(ray*maxf(1,length))
 		fan.append(Vector2.ZERO)
 		v.draw_colored_polygon(fan,fill)
 		v.draw_polyline(fan,edge,2)
 		for i in 3:
 			var wave := fposmod(t*2+i/3.0,1) if active else progress
-			var r := radius*wave
-			v.draw_arc(Vector2.ZERO,maxf(1,r),spin-half,spin+half,28,Color(tone,0.8),3)
+			if move=="screech":
+				var front := fan.slice(1,fan.size()-1)
+				for j in front.size():
+					front[j] *= maxf(0.001,wave)
+				v.draw_polyline(front,Color(tone,0.8),3)
+			else:
+				v.draw_arc(Vector2.ZERO,maxf(1,radius*wave),spin-half,spin+half,28,Color(tone,0.8),3)
+			if not active:
+				break
 	elif move=="bite":
 		var length := 196
 		var width := 32

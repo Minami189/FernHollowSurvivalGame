@@ -6,4 +6,4 @@
 script = ExtResource("1")
 id = "flint"
 title = "Flint"
-stack_limit = 12
+stack_limit = 32

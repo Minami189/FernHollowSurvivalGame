@@ -41,11 +41,11 @@ func _initialize() -> void:
 
 func run() -> void:
 	var pack := Pack.new()
-	check(pack.slots.size()==20 and pack.insert(Pack.make("wood",400)), "20 capped stacks")
+	check(pack.slots.size()==20 and pack.insert(Pack.make("wood",640)), "20 capped stacks")
 	var before := pack.snapshot()
 	check(not pack.insert(Pack.make("wood")) and pack.snapshot()==before,"capacity rollback")
 	pack.take(0,5)
-	check(not pack.insert(Pack.make("wood",6)) and pack.total("wood")==395,"partial stack overflow rejected")
+	check(not pack.insert(Pack.make("wood",6)) and pack.total("wood")==635,"partial stack overflow rejected")
 	pack = Pack.new()
 	pack.insert(Pack.make("vine",9))
 	check(pack.move(0,pack,8,true) and pack.slots[8].count==5 and pack.slots[0].count==4,"odd split")
@@ -66,7 +66,9 @@ func run() -> void:
 	drag(ui,7,1)
 	check(pack.slots[1].get("id")=="axe" and pack.slots[7].get("id")=="pick","drag swaps tools")
 	drag(ui,1,-1)
-	check(pack.slots[1].get("id")=="axe" and f.drops.is_empty(),"cancel drag outside bar")
+	check(pack.slots[1].is_empty() and f.drops.size()==1,"drop outside bar")
+	pack.slots[1] = f.drops.values()[0].item
+	f.drops.clear()
 	drag(ui,1,7)
 	drag(ui,7,0)
 	pack.move(2,pack,6,true)

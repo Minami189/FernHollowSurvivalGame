@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "vine"
 title = "Vines"
-stack_limit = 15
+stack_limit = 32
 durability = 0
 nutrition = 0
 tool = ""

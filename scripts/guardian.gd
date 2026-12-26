@@ -1,28 +1,18 @@
 extends RefCounted
 
 const DAMAGE_SCALE := 1.5
-const HEAL_DELAY := 10.0
-const HEAL_FRACTION := 0.02
+const HEAL_FRACTION := 0.05
 const Events = preload("res://scripts/arena_events.gd")
 var room := Events.new()
-var quiet_seconds := 0.0
 
 func recover(actor: CharacterBody2D,delta: float) -> void:
-	if actor.alerted or not move.is_empty() or not extras.is_empty() or not volleys.is_empty() or actor.windup>0 or actor.swing>0:
-		quiet_seconds = 0.0
-		return
-	if actor.life.current<=0 or actor.life.current>=actor.life.maximum:
-		return
-	var elapsed := quiet_seconds+delta
-	quiet_seconds = minf(elapsed,HEAL_DELAY)
-	var healing_time := elapsed-quiet_seconds
-	if healing_time>0:
-		actor.life.current = minf(actor.life.maximum,actor.life.current+actor.life.maximum*HEAL_FRACTION*healing_time)
+	if actor.life.current>0 and actor.life.current<actor.life.maximum:
+		actor.life.current = minf(actor.life.maximum,actor.life.current+actor.life.maximum*HEAL_FRACTION*delta)
 
 const ICE_RATE := 0.5
 const ICE_TEMPO := 1.2
 const ICE_RECOVERY := 0.17
-const RAVAGE_STEP := 0.3*ICE_RATE
+const RAVAGE_STEP := 0.22
 const ATTACK_RATE := 1.25
 const BODY_SCALE := 1.5
 const PURSUIT_RATE := 1.3
@@ -34,7 +24,8 @@ const WEIGHTS := {
 	"maw":{"breach":58,"rift":18,"meteor":18,"appetite":6}
 }
 const NORMAL := ["smack","bite","claw","breach"]
-const DOUBLE_CHANCE := {"stag":0.10,"queen":0.33,"maw":0.33}
+const DOUBLE_CHANCE := {"stag":0.10,"queen":0.0,"maw":0.33}
+const TAIL_RADIUS := 207.5
 const CLAW_REACH := 180.0
 const RAVAGE_REACH := 212.0
 
@@ -54,7 +45,8 @@ const TRACKED_LOCK_SECONDS := 0.50
 # Windup, active time, recovery and damage.
 const MOVES := {
 	"smack":[1.25,0.28,1.1,18],"bite":[1.05,0.25,1.0,19],"gurgle":[1.45,1.25,1.2,6],
-	"claw":[0.45,0.18,0.45,25],"ravage":[0.65,2*RAVAGE_STEP+0.11,0.7,9],"screech":[1.15,3.0,1.1,5],
+	"claw":[0.75,0.18,0.45,25],"ravage":[1.5,(9*RAVAGE_STEP+0.9)*ICE_RATE*ICE_TEMPO,0.7,25],"screech":[1.15,3.0,1.1,5],
+	"snow_fan":[0.75,0.12,0.17,0],
 	"tail":[0.36,0.14,0.25,14],"furball":[1.15,10.0,1.7,12],
 	"breach":[0.86,1.48,0.95,18],"rift":[1.55,0.42,0.8,17],"meteor":[1.12,0.48,0.88,24],
 	"appetite":[2.65,0.62,1.65,110]
@@ -85,13 +77,16 @@ const SHOTS := {
 }
 var volleys: Array[Dictionary] = []
 
+func snow_angle(i: int) -> float:
+	return direction.angle()+(i-2)*0.34
+
 func launch(kind: String,origin: Vector2,phase := 0.0) -> void:
 	var count: int = SHOTS[kind].count
 	if kind=="gurgle" and pulses%2==0:
 		count -= 1
 	var rays := PackedVector2Array()
 	for i in count:
-		var angle := direction.angle()+(i-2)*0.34 if kind=="snow" else TAU*i/count
+		var angle := snow_angle(i) if kind=="snow" else TAU*i/count
 		if kind=="gurgle":
 			angle = direction.angle()+(i-(count-1)*0.5)*0.19
 		rays.append(Vector2.RIGHT.rotated(angle+phase))
@@ -142,7 +137,7 @@ static func diving(t: float) -> bool:
 	return t>=0 and sin(t*TAU*1.6)< -0.35
 
 func snapshot() -> Dictionary:
-	var data := {"room":room.state,"quiet_seconds":quiet_seconds,"rng":rng.state,"extras":[]}
+	var data := {"room":room.state,"rng":rng.state,"extras":[]}
 	for cast in extras:
 		data.extras.append(cast.snapshot())
 	for key in STATE:
@@ -153,7 +148,6 @@ func restore(data: Dictionary,actor: CharacterBody2D) -> void:
 	room = Events.new()
 	if data.has("room"):
 		room.state = data.room.duplicate(true)
-	quiet_seconds = clampf(data.get("quiet_seconds",0.0),0.0,HEAL_DELAY)
 	rng.state = data.rng
 	for key in STATE:
 		set(key,data[key].duplicate() if key=="cooldowns" else data[key])
@@ -243,25 +237,34 @@ func choose(species: String) -> String:
 	return pool.keys()[rng.rand_weighted(PackedFloat32Array(pool.values()))]
 
 func plan(actor: CharacterBody2D) -> String:
+	if actor.species=="queen" and room.state.get("needs_skill",false):
+		var ready := ["ravage","screech","tail"].filter(func(skill): return not cooldowns.has(skill))
+		if pending not in ready:
+			pending = "snow_fan" if ready.is_empty() else ready[rng.randi_range(0,ready.size()-1)]
+		return pending
 	if pending.is_empty() or cooldowns.has(pending):
 		pending = choose(actor.species)
 	return pending
 
 func reach(actor: CharacterBody2D) -> float:
-	return {"smack":73,"bite":88,"claw":CLAW_REACH,"ravage":RAVAGE_REACH,"tail":81}.get(plan(actor),155)
+	return {"smack":73,"bite":88,"claw":CLAW_REACH,"ravage":RAVAGE_REACH,"snow_fan":SHOTS.snow.reach,"tail":TAIL_RADIUS}.get(plan(actor),155)
 
 func windup() -> float:
 	if follow_up and move in ["smack","bite"]:
 		return 0.3*ATTACK_RATE
-	var duration: float = QUICK_WINDUP if follow_up else MOVES[move][0]
-	return duration/1.2 if move in ["claw","ravage"] else duration
+	if move in ["claw","ravage","snow_fan"]:
+		return MOVES[move][0]*cast_rate("queen")
+	return QUICK_WINDUP if follow_up else MOVES[move][0]
 
 func start(actor: CharacterBody2D,point: Vector2,repeat := false) -> void:
-	quiet_seconds = 0.0
 	follow_up = repeat or (actor.species=="queen" and follow_up and pending=="claw")
 	if not repeat:
 		move = plan(actor)
+		if move.is_empty():
+			return
 		pending = ""
+		if actor.species=="queen":
+			room.state.needs_skill = move=="claw"
 	double_ready = not follow_up and move in NORMAL and rng.randf()<DOUBLE_CHANCE[actor.species]
 	aim = point
 	direction = actor.position.direction_to(point)
@@ -356,10 +359,10 @@ func finish(actor: CharacterBody2D) -> void:
 func radius() -> float:
 	match move:
 		"smack": return 62
-		"tail": return 166
+		"tail": return TAIL_RADIUS
 		"claw": return CLAW_REACH
 		"ravage": return RAVAGE_REACH
-		"screech": return 400
+		"screech": return Atlas.ice_span()
 		"furball": return 52*BODY_SCALE
 		"gurgle": return 360
 		"rift": return 66*1.35
@@ -452,6 +455,8 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 	delta *= cast_rate(actor.species)
 	var previous := elapsed
 	elapsed += delta
+	if move=="ravage" and previous<=-windup()+0.00001:
+		arena.get_node("../Effects").world_sound("wolf_rage",actor.position)
 	if elapsed<0:
 		return
 	if previous<0 and not secondary:
@@ -461,16 +466,21 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 		launch("sand",aim,PI/10)
 		actor.collision_layer = 4
 	if elapsed>=(Events.STREAM_TIME*cast_rate(actor.species) if room.state.stream else timing[1]):
-		if double_ready and actor.species=="queen":
-			# Queue the follow-up through the normal range and recovery checks.
-			pending = move
-			finish(actor)
-			follow_up = true
-		elif double_ready:
+		if double_ready and actor.species!="queen":
 			actor.rest = 0
 			start(actor,hero.position,true)
 		else:
 			finish(actor)
+		return
+	if move=="snow_fan":
+		if pulses==0:
+			launch("snow",actor.position)
+			pulses = 1
+		return
+	if move=="ravage":
+		if pulses==0:
+			actor.boss.room.ravage(actor,RAVAGE_STEP)
+			pulses = 1
 		return
 	if move in ["furball","breach"]:
 		steer(actor,hero,delta,arena)
@@ -479,7 +489,7 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 	if elapsed+0.000001<next_hit:
 		return
 	var contact := move in ["furball","breach"]
-	var interval: float = {"gurgle":0.32,"ravage":RAVAGE_STEP,"screech":0.5}.get(move,99.0)
+	var interval: float = {"gurgle":0.32,"screech":0.5}.get(move,99.0)
 	if room.state.stream:
 		interval = 0.25
 	if not contact:
@@ -489,8 +499,8 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 		pulses += 1
 		if move=="smack":
 			launch("bubble",aim)
-		elif move in ["claw","ravage"]:
-			launch("snow",actor.position,0.12 if pulses==2 else 0.0)
+		elif move=="claw":
+			launch("snow",actor.position)
 		arena.get_node("../Effects").world_sound({"gurgle":"boil","rift":"stone","meteor":"thunder","screech":"bud_charge","appetite":"stone"}.get(move,"swing"),actor.position)
 	if move=="gurgle":
 		launch("gurgle",actor.position)
@@ -502,6 +512,8 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 			Events.damage(arena,body,amount,actor.position,Atlas.FAUNA[actor.species][0],move)
 			struck = true
 	for ally in arena.garden.allies.duplicate():
+		if move=="screech" and not Atlas.inside(actor,ally.position):
+			continue
 		if contains(actor.position,ally.position) and arena.garden.visible_target(actor,ally):
 			arena.garden.hit_allies(ally.position,0.1,amount,actor)
 			struck = true

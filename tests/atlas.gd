@@ -37,8 +37,8 @@ func run() -> void:
 	var c := world.get_node("Combat")
 	var ui := world.get_node("Overlay/Recipes")
 	var p := world.get_node("Player")
-	check(world.SIZE.x*world.SIZE.y==20*1600*960,"20x playable area")
-	check(Atlas.region(Vector2(4200,-1000))==1 and Atlas.region(Vector2(4200,1600))==2,"east biomes")
+	check(world.SIZE==Vector2(14400,14400),"square playable area")
+	check(Atlas.region(Atlas.LAIRS[1])==1 and Atlas.region(Atlas.LAIRS[2])==2,"east biomes")
 	check(c.enemies.size()==3 and g.plants.size()>=120,"encounters populated")
 	check(not c.path(Vector2(-2500,-900),Vector2(-2250,-680)).is_empty(),"negative map navigation")
 	for i in 3:
@@ -84,11 +84,11 @@ func run() -> void:
 		var info: Array = Atlas.FLORA[id]
 		var foe: Array = Atlas.FAUNA[info[3]]
 		var bag := Pack.new()
-		bag.insert(Pack.make(id))
-		bag.insert(Pack.make(foe[1]))
+		bag.insert(Pack.make(id,2))
+		bag.insert(Pack.make(foe[1],3))
 		book.observe(bag)
 		var ok := true
-		for output in [info[1],Atlas.hybrid(id)]:
+		for output in [info[1],info[1],Atlas.hybrid(id)]:
 			for recipe in Book.RECIPES:
 				if recipe.output==output:
 					ok = ok and book.transact(recipe,bag,null,["Deconstructor"],0,true)==""
@@ -99,8 +99,8 @@ func run() -> void:
 		var part: String = Atlas.FAUNA[id][1]
 		var seed: String = Atlas.ALTERNATES[id]
 		var bag := Pack.new()
-		bag.insert(Pack.make(Atlas.FLORA[seed][1],2))
-		bag.insert(Pack.make(part))
+		bag.insert(Pack.make(Atlas.FLORA[seed][1],5))
+		bag.insert(Pack.make(part,3))
 		book.observe(bag)
 		for recipe in Book.RECIPES:
 			if recipe.output==Atlas.hybrid(seed) and recipe.costs.has(part) and book.transact(recipe,bag,null,["Deconstructor"],0,true)=="":
@@ -193,8 +193,9 @@ func run() -> void:
 	var lamp = g.spawn("flare",point,false)
 	check(g.in_light(p.position),"Sunspire light")
 	g.remove(lamp)
-	var foe = c.enemies[0]
-	foe.position = Vector2(890,480)
+	var foe = ordinary
+	guardian.position = guardian.home
+	foe.position = point+Vector2(15,0)
 	for id in ["bell","burr"]:
 		var tower = g.spawn(id,point,false)
 		c.survival.night = id=="bell"

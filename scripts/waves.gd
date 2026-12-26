@@ -163,6 +163,8 @@ func _physics_process(delta: float) -> void:
 	tick(delta*session.speed)
 
 func banner() -> String:
+	if Atlas.in_cave(session.player.position):
+		return ""
 	if night==0:
 		var life = session.state
 		if not life.night and life.day<=5 and life.duration()-life.elapsed<=45:

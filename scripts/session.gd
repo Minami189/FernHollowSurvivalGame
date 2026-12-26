@@ -56,7 +56,7 @@ func _physics_process(delta: float) -> void:
 	var down: bool = state.health<=0 and get_parent().online
 	if down:
 		state.health = 100
-	state.sheltered = down or $"../Garden".in_light(player.position)
+	state.sheltered = down or preload("res://scripts/atlas.gd").in_cave(player.position) or $"../Garden".in_light(player.position)
 	state.advance(delta * speed, player.get_real_velocity().length_squared() > 0.01, distance())
 	if down:
 		state.health = 0

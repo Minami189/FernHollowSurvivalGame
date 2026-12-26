@@ -14,9 +14,10 @@ void fragment() {
 	float shadow = mix(1.0, smoothstep(0.12, 1.39, d), lit);
 	float cool = mix(1.0, smoothstep(0.0, 1.02, d), lit);
 	for (int i = 0; i < count; i++) {
-		float r = distance(pixel, lights[i].xy) / lights[i].z;
+		float r = distance(pixel, lights[i].xy) / abs(lights[i].z);
 		shadow *= smoothstep(0.12, 1.39, r);
-		cool *= mix(0.45, 1.0, smoothstep(0.0, 1.02, r));
+		// A negative radius marks a hearth with the starter fire's full glow.
+		cool *= mix(lights[i].z < 0.0 ? 0.0 : 0.45, 1.0, smoothstep(0.0, 1.02, r));
 	}
 
 	float shade = darkness * 0.94 * shadow;
