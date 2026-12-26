@@ -32,18 +32,16 @@ static func projectiles(v: Node2D,actor: CharacterBody2D) -> void:
 					v.draw_circle(p,9,Color("77d9fe"))
 					v.draw_circle(p-Vector2(1,1),7,Color.WHITE)
 					v.draw_rect(Rect2(p-ray*17+ray.orthogonal()*5,Vector2(3,3)),SNOW)
-				"sand":
+				"fireball":
 					v.draw_rect(Rect2(p-ray*15,Vector2(3,3)),Color("ffd087"))
 					v.draw_rect(Rect2(p-ray*9-Vector2(2,2),Vector2(5,5)),Color("e18a37"))
-					v.draw_circle(p,7,Color("652f27"))
-					v.draw_circle(p,5,Color("ffb33d"))
+					v.draw_circle(p,10,Color("b23924"))
+					v.draw_circle(p,7,Color("ff912d"))
 					v.draw_rect(Rect2(p-Vector2(3,4),Vector2(5,4)),Color("fff4a1"))
 
 static func label_shift(actor: CharacterBody2D) -> float:
 	if actor.species=="stag":
 		return 14.0 if Atlas.wading(actor.position) else 25.0
-	if actor.boss.move=="appetite" and actor.boss.elapsed>=0:
-		return 50+52*sin(PI*actor.boss.elapsed/0.62)
 	return 50.0
 
 static func wading_puppy(v: Node2D,scale_y: float,clock: float,tint: Color) -> void:
@@ -181,30 +179,39 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 		v.draw_rect(Rect2(0,-width,length,2*width),edge,false,2)
 		v.draw_line(Vector2.ZERO,Vector2(length*progress,0),edge,2)
 		v.draw_set_transform(Vector2.ZERO)
-	elif move=="breach":
+	elif move=="charge":
 		if not active:
-			v.draw_dashed_line(Vector2.ZERO,b.direction*252,EDGE,4,9)
-		for i in range(b.trail.size()-1,-1,-2):
-			var p := b.trail[i]-actor.position
-			v.draw_circle(p,25*Guardian.BODY_SCALE,Color("432331"))
-			v.draw_circle(p,22*Guardian.BODY_SCALE,Color("ab4430"))
-			v.draw_arc(p,19*Guardian.BODY_SCALE,spin,spin+PI,18,FIRE,4)
+			var length := Guardian.CHARGE_SPEED*float(Guardian.MOVES.charge[1])
+			v.draw_set_transform(Vector2.ZERO,spin)
+			v.draw_rect(Rect2(0,-radius,length,2*radius),fill)
+			for side in [-1,1]:
+				v.draw_line(Vector2(0,side*radius),Vector2(length,side*radius),edge,2)
+			for j in 6:
+				var p := Vector2(56*j+55*progress,0)
+				v.draw_polyline(PackedVector2Array([p+Vector2(-13,-12),p,p+Vector2(-13,12)]),edge,4)
+			v.draw_set_transform(Vector2.ZERO)
+	elif move=="inferno_call":
+		if not active:
+			v.draw_dashed_line(Vector2.ZERO,target,edge,3,8)
+			v.draw_arc(target,radius,0,TAU,32,edge,3)
+		else:
+			for i in b.trail.size():
+				v.draw_circle(b.trail[i]-actor.position,21-i*2,Color("ff562042"))
+			v.draw_circle(target,radius,Color("ff61239c"))
+			v.draw_arc(target,radius,0,TAU,32,EDGE,2)
+			for i in 5:
+				preload("res://scripts/arena_view.gd").flame(v,target+Vector2.RIGHT.rotated(i*2.4)*i*6,clock+i)
+	elif move in ["caldera_stomp","eruption"]:
+		if not active:
+			v.draw_arc(Vector2.ZERO,66,-PI/2,-PI/2+TAU*progress,42,EDGE,4)
+			for j in 10:
+				var ray := Vector2.RIGHT.rotated(j*TAU/10)
+				v.draw_line(ray*67,ray*(74+progress*32),FIRE,4)
 	elif move!="":
 		var p := Vector2.ZERO if move in ["tail","furball"] else target
 		v.draw_circle(p,radius,fill)
 		v.draw_arc(p,radius,0,TAU,48,edge,2)
 		v.draw_arc(p,radius,-PI/2,TAU*progress-PI/2,48,FIRE,4)
-		if move in ["rift","appetite","meteor"]:
-			for i in (0 if move=="meteor" and not active else 8):
-				var d := Vector2.RIGHT.rotated(TAU*i/8)
-				var crack := PackedVector2Array([p+d*radius,p+d*radius*(1-0.48*progress)+d.orthogonal()*8*progress,p+d*radius*(1-0.78*progress)])
-				v.draw_polyline(crack,Color("532234"),6)
-				v.draw_polyline(crack,FIRE,2)
-			if move=="meteor" and not active:
-				var core := p+Vector2(0,-285*(1-progress*progress))
-				for j in range(6,-1,-1):
-					v.draw_circle(core+Vector2(3*sin(j+t*19),-j*9),16-j*2,FIRE)
-				v.draw_circle(core,11,EDGE)
 		if active:
 			v.draw_arc(p,radius*minf(1,t*4),0,TAU,40,edge,5)
 			if move=="tail":
@@ -227,8 +234,6 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 			mouth(v,move,spin,t,b)
 		return
 	projectiles(v,actor)
-	if b.hidden():
-		return
 	var sleeping: bool = actor.species in ["stag","queen"] and move=="" and not b.room.state.get("awake",false)
 	var opening: bool = actor.species in ["stag","queen"] and b.room.state.get("intro",0.0)>0
 	if b.enraged and not sleeping and not opening:
@@ -247,15 +252,12 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 			var tip := Vector2.RIGHT.rotated(angle)*27
 			v.draw_circle(tip,9,Color("f6faff"))
 			v.draw_arc(tip*0.48,16,angle,angle+2.1,10,Color("64708f"),4)
-	elif move=="breach" and active and Guardian.diving(t):
-		v.draw_circle(Vector2.ZERO,33,Color("48232b"))
-		v.draw_arc(Vector2.ZERO,28,0,TAU,26,FIRE,4)
 	else:
 		var pose := b.body_pose(actor,clock,t)
 		var lunge := Vector2(pose.x,pose.y)
 		var scale_y := pose.z
 		var rising := b.wake_progress()
-		var sprite: String = actor.species
+		var sprite: String = "maw_call" if move=="inferno_call" and active else actor.species
 		if sleeping or opening:
 			if rising<0.22:
 				sprite = actor.species+"_asleep"
@@ -281,9 +283,14 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 				"stag": red_eye(v,Vector2(24-size.x,top+16*scale_y))
 				"queen": red_eye(v,Vector2(29-size.x,top+8.5*scale_y))
 				"maw":
-					for x in [20,51]:
-						red_eye(v,Vector2(x-size.x,top+6*scale_y))
+					red_eye(v,Vector2(39-size.x,top+17.5*scale_y))
 	v.draw_set_transform(Vector2.ZERO)
+	if active and move=="inferno_call":
+		var trunk := Vector2(67*b.facing,-72)
+		for j in 12:
+			var u := fposmod(t*2+j/12.0,1)
+			var ember := trunk.lerp(target,u)+b.direction.orthogonal()*sin(j*32+t*13)*9
+			v.draw_rect(Rect2(ember.round(),Vector2(5,5)),FIRE if j%2 else EDGE)
 	if active and move in ["gurgle","bite"]:
 		mouth(v,move,spin,t,b)
 	if not b.room.state.get("awake",false) and move=="":

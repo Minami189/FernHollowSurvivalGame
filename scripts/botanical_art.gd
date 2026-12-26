@@ -744,41 +744,41 @@ l llvlvllv il
                 UXUUXUUXV   UXUUXUUXV
                 X   X  X    X   X  X""",
 "maw": """
-      o                      o
-      ow                    wo
-     owwb      o  o        bww
-     owwbb    owwwo      bbwwo
-     bowwbboowyyyywoooobbwwwo
-     bbowwwwoyyyyyywwwwwwwoo
-      bbowwWWwwwwwwwWWwwobb
-      bboWXXWXXXXXXXWXXWobb
-      nboWXXXXXXXXXXXXXWobn
-      nboXXrrrXXXXXrrrXXobn
-      nbWXXrprrrrprrXXWobn
-      nbWXXrppffffprXXWobn
-       boWXXrppppprXXWobn
-       bboWWXXrrrXXWWobb
-        bbwwWWWWWWWwobb
-        nbboowwwwwoobbn
-        nnbbbooooobbbnn
-        bonnnnbbbnnnnbo
-        bowwobbbbbboobbn
-         nboowwwwooobbbn
-         nnnnbbbbbbbnnnn
-         obbbnnnnnnnnbbo
-         owwwwwooobbbbbon
-         nbboowwwwooobbbn
-        nnnnnbbbbbbbbbnnn
-        bboooonnnnnnnnnbn
-       bowwwwwwwooobbbbbn
-      nnbboowwwwwwwooobn
-     bnnnnnbbbbboobbbbbn
-    bowwobnnnnnnnnnnnnn
-   bowwwwwwwwwooobbbbbn
-  nnbboowwwwwwwwwoobbn
- nnnnnnbbbbboooooobbn
- booooobnnnnnnnnnnnn
-bowwwwwwwwooobbbbbn""",
+                                  w        o
+                           o     wyw    o ow
+                      o    wo  owwywo  owwwo
+                      wo  owwobwyWWywbowyywo
+                     owwoowywowywwwwwwywywob
+                    bowywywwwwwwwoooowwwonnbb
+                  nnbowwwwwooobbbzzzzbboozzznn
+                 nzzboooobbbzzzzzzzzzzzzzzzznnn
+                nzzeezzzeeeeezzzzzznnnzzzeeezznn
+               nzeeezeeeeeezzzeennnnnnnnzzeezzznn
+              nzeejjeeeezzzzzzznnboooobnnzzzzzznn
+             nzeejjeeezzzznnnnnnbowyywobnnnzzznnn
+             nzeeeeezzzznnnzzzznboowWwobnznnnnnnnn
+            nzeeezzznnzzzzzeeeznbbowwwobnzzznnnnnn
+            nzezznnzzzzzzzzzzeznnbboooobnnzzznnnnn
+            nzzznnXXnnzzzzzzzzznnnnbbbnnnnzzznnnnn
+            nzznXXywXnnzzzzzzznnnnnnnnnnnzzznnnXnn
+            nznnXXWWXnzzzzzzznnnnzzzznnnzzznnnXXnn
+W           nznznXXXnnzzzznnnznnzzznnnnnnnnnnnXXnn
+Wj          nzzzzzzeeezznnnnnzzznnnnnnnnnnznnnnXnn
+WWj         nzzzzzeejjjeznnnnnnzznnnnnzznnnnnnnnn
+ WWj        nzezzzeeejeeznnnnnzzznnnnzznnnXnnnnnn
+ WWWj       nnezzeWWWWjezznnnzzznbnnnznnnXXnnnnnn
+  WWWWj      nnzWWWWWWjnnzzznznnoboXnnnnnXnXnnnnn
+   WWWWWjj    WWWWWWWjnnnzzznnnnbwnXnnnnnXnzXnnnn
+    WWWWWWW  WWWWWWWjnnnnzznXnnXnon XnnXnzzznnnnn
+      WWWWWWWWWWWWjjnnnXnnznXnnXnn  XnnXnzeznnnnn
+        jjjjjjjjjjnnnnnXnzznnnXnjnn  XnnXnzzznnnnn
+               nzeezn  XnzzzznX   Xnzn  XnnXnzzznn
+               nzzzzn  Xnzzzzn    Xnzn  XnnXnzzznn
+            oo nzeezn  Xnoobbn    Xnon  XonXnoobbn
+           owo nzzzzn  Xbowwob    Xnwb  XwbXbowwob
+           owwobzezn   nbbbbbn    nbbn  nbbnbbbbbn
+            boywoozn   njjnjjn    njjn  njjnnjjnjjn
+             bboobn""",
 }
 static var cache := {}
 static var silhouettes := {}
@@ -786,9 +786,15 @@ static var silhouettes := {}
 static func sprite(id: String) -> Texture2D:
 	if cache.has(id):
 		return cache[id]
-	var shape: String = SHAPES[id.trim_suffix("_asleep").trim_suffix("_blink")]
+	var shape: String = SHAPES[id.trim_suffix("_call").trim_suffix("_asleep").trim_suffix("_blink")]
 	var rows := shape.split("\n",false)
-	if id=="stag_asleep":
+	if id=="maw_call":
+		var trunk := [" owo","owwwb","owyyon"," bowob","  nzez","  nzzzn","   nzeen","    nzzznn","     nzeeznn","      nzzzzznn","        nzeeznn","          nzzzzn"]
+		for i in trunk.size():
+			rows[7+i] = trunk[i]+rows[7+i].substr(trunk[i].length())
+		for i in range(28,rows.size()):
+			rows[i] = "                      "+rows[i].substr(22)
+	elif id=="stag_asleep":
 		rows[14] = rows[14].replace("XXyyX","JJJKK")
 		rows[15] = rows[15].replace("XyXX","XXXX")
 	elif id=="stag_blink":
@@ -818,7 +824,7 @@ static func sprite(id: String) -> Texture2D:
 					else:
 						pixels.set_pixel(x+1,y+1,Color(colors[index+1]))
 					break
-	if id in ["stag","queen","maw"]:
+	if id in ["stag","queen","maw","maw_call"]:
 		var mask := BitMap.new()
 		mask.create_from_image_alpha(pixels)
 		silhouettes[id] = mask

@@ -131,8 +131,6 @@ func _draw() -> void:
 	var boss: bool = c.species in Atlas.BOSSES
 	if boss:
 		preload("res://scripts/guardian_view.gd").paint(self,c,clock)
-		if c.boss.hidden():
-			return
 	elif c.species in Art.SHAPES:
 		var bob := roundf(sin(clock*(17 if c.velocity.length()>0 else 4))*(2 if c.species=="frost_maw" else 1))
 		var face: float = c.attack_facing if c.windup>0 or c.swing>0 else (-1.0 if c.velocity.x<0 else 1.0)
@@ -172,7 +170,7 @@ func _draw() -> void:
 func draw_status() -> void:
 	var c := creature
 	var boss: bool = c.boss!=null
-	if c.grass_time>0 or (boss and c.boss.hidden()) or c.position.distance_squared_to(c.get_parent().player.position)>(2400000 if c.boss else 1100000):
+	if c.grass_time>0 or c.position.distance_squared_to(c.get_parent().player.position)>(2400000 if c.boss else 1100000):
 		return
 	var max_hp: float = c.stats.health
 	if boss:

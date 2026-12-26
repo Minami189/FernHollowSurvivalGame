@@ -15,11 +15,9 @@ func _init(actor: CharacterBody2D) -> void:
 	if b.rolling():
 		circle = b.radius()*36/42
 		return
-	if b.move=="breach" and b.elapsed>=0 and Guardian.diving(b.elapsed):
-		circle = 33*Guardian.BODY_SCALE
-		return
-	Art.sprite(actor.species)
-	mask = Art.silhouettes[actor.species]
+	var sprite: String = "maw_call" if b.move=="inferno_call" and b.elapsed>=0 else actor.species
+	Art.sprite(sprite)
+	mask = Art.silhouettes[sprite]
 	var size := Vector2(mask.get_size())
 	var clock: float = actor.get_node("View").clock
 	var pose := b.body_pose(actor,clock,b.elapsed)

@@ -9,6 +9,9 @@ var petals := PackedVector2Array()
 var outline := PackedVector2Array()
 var flowers: StaticBody2D
 var door: StaticBody2D
+var caldera: StaticBody2D
+var fissure := PackedVector2Array()
+var heat := 0.0
 var growth := 0.0
 var ice := 0.0
 var sealing := false
@@ -36,6 +39,10 @@ func _ready() -> void:
 		var a := TAU*i/COUNT
 		petals.append(Atlas.LAIRS[0]+Vector2.RIGHT.rotated(a)*Atlas.rim("stag",a))
 	flowers = wall(petals,false)
+	for i in 161:
+		var a := TAU*i/160
+		fissure.append(Atlas.LAIRS[2]+Vector2.RIGHT.rotated(a)*Atlas.rim("maw",a))
+	caldera = wall(fissure,false)
 	for i in 97:
 		var a := PI/2+0.21+(TAU-0.42)*i/96
 		outline.append(Atlas.CAVE+Vector2.RIGHT.rotated(a)*Atlas.rim("queen",a))
@@ -115,6 +122,7 @@ func sync(c: Node2D) -> void:
 		camera.force_update_scroll()
 	var bloom := 0.0
 	var seal := 0.0
+	var fire := 0.0
 	focus = null
 	sealing = false
 	for id in Atlas.BOSSES:
@@ -127,6 +135,8 @@ func sync(c: Node2D) -> void:
 		var amount := 1.0-float(state.get("intro",0.0))/INTRO
 		if Atlas.inside(actor,p):
 			focus = actor
+		if id=="maw":
+			fire = maxf(0.01,amount)
 		if id=="stag":
 			bloom = maxf(0.01,amount)
 		if id=="queen":
@@ -134,7 +144,9 @@ func sync(c: Node2D) -> void:
 			sealing = underground and amount<1.0
 	flowers.collision_layer = 1 if bloom>0 else 0
 	door.collision_layer = 1 if seal>0 else 0
-	if growth!=bloom or ice!=seal or was_below!=underground:
+	caldera.collision_layer = 1 if fire>0 else 0
+	if heat!=fire or growth!=bloom or ice!=seal or was_below!=underground:
+		heat = fire
 		growth = bloom
 		ice = seal
 		queue_redraw()
@@ -274,3 +286,27 @@ func _draw() -> void:
 		return
 	ladder(Atlas.LAIRS[1],true)
 	draw_swamp_pads()
+	if heat>0:
+		draw_fissure()
+
+func draw_fissure() -> void:
+	# Sample the interior of the existing Cinder Vale pit at (7480,2690).
+	var tile := preload("res://assets/land_2_3.png")
+	var span := smoothstep(0,1,heat)
+	for band in 4:
+		var line := PackedVector2Array()
+		for i in fissure.size():
+			var ray: Vector2 = Atlas.LAIRS[2].direction_to(fissure[i])
+			var width := (11+4*cos(i*2.8)+4*sin(i*0.63))*span
+			line.append((fissure[i]+ray*(band*4-width)).round())
+		draw_polyline(line,[Color("37212a"),Color("bd6233"),Color("622b30"),Color("291827")][band],6)
+	for i in fissure.size()-1:
+		var at := fissure[i]
+		var ray: Vector2 = Atlas.LAIRS[2].direction_to(at)
+		var depth := 8+span*(18+6*sin(i*2.3))
+		draw_set_transform(at+ray*(depth*0.5+5),ray.angle())
+		draw_texture_rect_region(tile,Rect2(-depth/2,-16,depth,32),Rect2(270+i%9*8,1734+i%7*3,16,16))
+		if i%3==0:
+			draw_rect(Rect2(-depth/2,-8,4,10),Color("ed5927"))
+			draw_rect(Rect2(-depth/2,-6,2,4),Color("ffc05a"))
+	draw_set_transform(Vector2.ZERO)

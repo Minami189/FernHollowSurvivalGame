@@ -21,6 +21,7 @@ static func fanfare() -> AudioStreamWAV:
 	return music
 
 static var SOUNDS := {
+	"trumpet":preload("res://assets/sounds/trumpet.wav"),
 	"wolf_rage":preload("res://assets/sounds/wolf_rage.wav"),
 	"frost":preload("res://assets/sounds/frost.wav"),
 	"blizzard":preload("res://assets/sounds/blizzard.wav"),

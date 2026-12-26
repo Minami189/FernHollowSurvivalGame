@@ -95,7 +95,7 @@ const FAUNA := {
 	"mottle":["Mottle","carapace","plate",84,51,20,96,40,"a98dce"],
 	"stag":["Swamp Puppy","antler","crown",660,86,27,78,66,"9ccd56"],
 	"queen":["Rimefang","veil","pearl",780,65,18,196,53,"67dfca"],
-	"maw":["Cinder Maw","fang","cinder",1260,53,33,98,83,"ff743e"]
+	"maw":["Pyretusk","fang","cinder",1260,53,33,98,83,"ff743e"]
 }
 const KITS := {"fire_kit":"Campfire","bench_kit":"Workbench","lab_kit":"Deconstructor","chest_kit":"Chest"}
 

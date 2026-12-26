@@ -12,13 +12,13 @@ Axe and pickaxe now start with 108 uses (doubled from 54). Sword, Thorn Blade an
 
 The normal sword has a 1.25 s interval. Thorn blade and ice sabre retain 0.75 s. All three deal 60% damage to each creature when a swing connects with multiple creatures. Walking speed drops to 70% during the active swing or shot (up to 0.24 s). Dash and recoil are independent. Map generation checks for a wild Rosebalm in the starting basin, placing one if missing. Older saves run that check once on migration.
 
-Boss damage is 1.5 times the base values in Guardian and Atlas, including projectiles, overlapping attacks and hits on defenses. After 10 seconds without pursuit, attacks or incoming hits, bosses recover 2% of maximum HP each second, including offscreen. Swamp Puppy recovers 13.2 HP/s, Rimefang 15.6 and Cinder Maw 25.2. Saving preserves the delay. Older saves begin with a fresh delay.
+Bosses recover 5% of maximum HP per second when no living player remains in the arena. See [the field guide](ATLAS.md) for attack-specific damage and timing.
 
 Hunger drains by 2 per 30 seconds at rest or 4 while moving. No automatic player regeneration. Five consecutive seconds of darkness deal 50 damage, repeating every five seconds until sheltered. The warning resets in light. Healing companions still work.
 
 The wildlife caps are 12 chickens and 7 boars. Missing chickens return at dawn and dusk, boars at dawn. New animals appear away from the player. Dens wake at 285 units. Residents turn around beyond 460 units from home or when the player leaves the 510-unit area. A continuous four-second chase ends pursuit. Wave attackers pause and resume the raid. Attached leeches remain until killed. Bosses retain arena behavior.
 
-Swamp Puppy has 660 HP, Rimefang 780 and Cinder Maw 1260. Rimefang’s cast and attack animations run 20% faster than the previous tuning, with the claw and screech multipliers retained. Furball still rolls at 217.6 units per second. Snowballs travel at 248 units per second. Ravage strikes three times at 0.25-second intervals. The circular tail sweep has a 0.60-second windup. A two-second pause follows the last active move, including parallel casts, before any new cast or queued claw. Per-ability cooldowns still run in real seconds. The hit flash lasts half a second. Attack reach and recipes are in [the field guide](ATLAS.md#survival-and-equipment).
+Swamp Puppy starts with 2,970 HP, Rimefang with 3,510 and Pyretusk with 5,670. Each extra player adds 75% of solo HP.
 
 # Historical stage tuning
 
@@ -80,7 +80,7 @@ Companions choose points within 118 units of the player, 68 for armored allies, 
 
 ## Ranged warnings
 
-Hostile instant ranged hits lock their target 0.30 seconds before release. This includes wild plant beams and hexes. Frost Maw locks its heading 0.30 seconds before firing. For bosses, only Swamp Puppy's Gurgle and Rimefang's Screech track during windup, locking 0.50 seconds before release; all other boss attack telegraphs stay locked where they started (Ferocious Appetite remains clamped within 214 units of its lair). Each parallel cast uses its own attack speed. Coalroot locks its opening direction and can steer slowly again during the stream. Quillback commits for the last 0.36 of its 0.88 seconds. Seeds and petals commit when their flight starts, after 26% of the cast duration. Gurgle alternates five and four moving bubbles per pulse. Each fan can damage the same unit once.
+Hostile instant ranged hits lock their target 0.30 seconds before release. This includes wild plant beams and hexes. Frost Maw locks its heading 0.30 seconds before firing. For bosses, only Swamp Puppy's Gurgle and Rimefang's Screech track during windup, locking 0.50 seconds before release; all other boss attack telegraphs stay locked where they started. Each parallel cast uses its own attack speed. Coalroot locks its opening direction and can steer slowly again during the stream. Quillback commits for the last 0.36 of its 0.88 seconds. Seeds and petals commit when their flight starts, after 26% of the cast duration. Gurgle alternates five and four moving bubbles per pulse. Each fan can damage the same unit once.
 
 ## Augment update
 

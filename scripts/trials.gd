@@ -35,7 +35,7 @@ const GIFTS := {
 	"Quickstep":["wing","Your dash bars refill 20% faster."],
 	"Overgrowth":["melon","Allies deal 20% more damage."]
 }
-const SITES := ["Swamp Puppy","Rimefang","Cinder Maw"]
+const SITES := ["Swamp Puppy","Rimefang","Pyretusk"]
 var rng := RandomNumberGenerator.new()
 var progress := preload("res://scripts/progression.gd").new()
 var levels := {}

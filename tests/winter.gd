@@ -109,7 +109,18 @@ func run() -> void:
 	hero.position = maw.home+Vector2.DOWN*135
 	h.fighting(maw,arena,0.1)
 	h.sync(arena)
-	check(h.focus==maw and maw.boss.room.state.intro>0,"Cinder Maw entrance")
+	check(h.focus==maw and maw.boss.room.state.intro>0,"Pyretusk entrance")
+	check(h.caldera.collision_layer==1 and hero.test_move(hero.transform,Vector2.LEFT*650),"fire pits seal the west gate")
+	hero.position = Vector2.ZERO
+	h.fighting(maw,arena,0.1)
+	h.sync(arena)
+	check(h.caldera.collision_layer==0 and h.heat==0,"fire pits recede on wipe")
+	hero.position = maw.home+Vector2.DOWN*135
+	h.fighting(maw,arena,0.1)
+	h.sync(arena)
+	arena.strike(maw,50000)
+	h.sync(arena)
+	check(h.caldera.collision_layer==0 and h.heat==0,"fire pits recede on victory")
 	journal.restore(dawn)
 	h.rollback(arena)
 	check(hero.position==Atlas.RETURN_LADDER and not h.sealing and h.ice==0 and h.focus==null,"mid-fight dawn rollback reopens cave")

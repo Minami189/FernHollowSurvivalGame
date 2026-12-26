@@ -46,7 +46,8 @@ func run() -> void:
 					assert(seen.has("seal") and seen.has("chill") and seen.has("roll_interrupt"))
 					assert(seen.has("icefall") and seen.has("swipe") and seen.has("ice") and seen.has("jump") and arena.survival.health==85)
 				if last==3:
-					assert(seen.has("lava") and arena.survival.health==(100 if slot==1 else 79))
+					assert(seen.has("fall") and seen.has("quake") and seen.has("fireball") and seen.has("inferno_call"))
+					assert(seen.has("caldera") and seen.has("lava") and arena.survival.health==(100 if slot==1 else 79))
 			last = phase
 			frames = 0
 			arena.survival.health = 100
@@ -104,6 +105,8 @@ func run() -> void:
 			arena.halls.wake(actor,arena)
 		arena.halls.sync(arena)
 		if arena.halls.focus==actor:
+			if phase==3 and arena.halls.caldera.collision_layer==1:
+				seen.caldera = true
 			if phase==1 and arena.halls.flowers.collision_layer==1:
 				seen.bloom = true
 			if phase==2 and arena.halls.sealing and arena.halls.door.collision_layer==1:
@@ -141,19 +144,30 @@ func run() -> void:
 				if frames>85:
 					room.tick_hazards(actor,arena,1.0/60)
 			elif phase==3:
-				if frames==48:
-					room.eruption(actor)
+				# Sample each cast on the wire, then isolate one ring to check damage.
+				if frames in [30,53,76,99]:
+					room.state.hazards.clear()
+					b.volleys.clear()
+					actor.position = actor.home
+					b.pending = {30:"charge",53:"eruption",76:"inferno_call",99:"caldera_stomp"}[frames]
+					b.start(actor,net.hero.position)
+					b.advance(actor,arena,b.windup()+0.01)
+				if frames==99:
 					var ring: Dictionary = room.state.hazards[1]
 					ring.angle = TAU/3
-					ring.left = 1.35
+					ring.left = 0.75
 					room.state.hazards = [ring]
-				if frames>48:
+				if frames>99:
 					room.tick_hazards(actor,arena,1.0/60)
 		if phase==2 and frames>150:
 			var adds: Array = arena.enemies.filter(func(unit): return unit.origin=="icefall")
 			if not adds.is_empty():
 				assert(adds.size()==1 and not adds[0].giant and adds[0].life.maximum==85 and adds[0].get_node("View").scale.x==1.0)
 				seen.icefall = true
+		if b.move=="inferno_call" and not b.trail.is_empty():
+			seen.inferno_call = true
+		if b.volleys.any(func(w: Dictionary) -> bool: return w.kind=="fireball"):
+			seen.fireball = true
 		for h in room.state.hazards:
 			if h.left>0:
 				seen["geyser" if h.kind=="vent" else h.kind] = true

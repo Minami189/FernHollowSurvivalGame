@@ -286,7 +286,7 @@ func boss_hit(body: CharacterBody2D,amount: float,source: Vector2,attacker: Stri
 	match effect:
 		"tail": body.recoil *= sqrt(5.0)
 		"furball": body.stun_time = maxf(body.stun_time,0.42)
-		"rift": body.slow_time = maxf(2.4,body.slow_time)
+		"charge": body.stun_time = maxf(body.stun_time,0.75)
 
 	if attacker==Atlas.FAUNA.queen[0]:
 		weather.stack(self)
@@ -322,9 +322,9 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 	attacked.emit("thump")
 
 func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF, scaled := false) -> void:
-	if enemy not in enemies or (enemy.boss and enemy.boss.hidden()):
+	if enemy not in enemies:
 		return
-	if enemy.boss and enemy.boss.room.state.get("awake",false) and enemy.species in ["stag","queen"] and not Atlas.inside(enemy,player.position):
+	if enemy.boss and enemy.boss.room.state.get("awake",false) and not Atlas.inside(enemy,player.position):
 		return
 	if not scaled:
 		amount = trials.damage(amount,player_hit)
@@ -436,7 +436,7 @@ func attack() -> void:
 				implants.hit(self,slot,plant.position,prev-maxf(plant.hp,0),plant)
 		var targets: Array[CharacterBody2D] = []
 		for creature in enemies:
-			if creature.life.current<=0 or (creature.boss and creature.boss.hidden()):
+			if creature.life.current<=0:
 				continue
 			if creature.boss:
 				if player.position.distance_to(creature.position)<=reach+260 and BossTarget.new(creature).melee(self) and clear_path(player.position,creature.position):
@@ -489,7 +489,7 @@ func weapon_ray(query: PhysicsRayQueryParameters2D) -> Dictionary:
 		if actor.get_parent()!=self or actor.is_queued_for_deletion():
 			continue
 		ignore.append(actor.get_rid())
-		if actor.boss.hidden() or actor.life.current<=0 or actor.position.distance_to(query.from)>260+query.from.distance_to(query.to):
+		if actor.life.current<=0 or actor.position.distance_to(query.from)>260+query.from.distance_to(query.to):
 			continue
 		var contact := BossTarget.new(actor).segment(query.from,query.to)
 		if contact.is_finite():

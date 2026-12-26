@@ -116,6 +116,23 @@ static func paint(v: Node2D,actor: CharacterBody2D,clock: float) -> void:
 			continue
 		if h.kind=="lava":
 			lava(v,offset,h,h.left)
+		elif h.kind in ["fall","quake"]:
+			var p: Vector2 = h.points[0]-actor.position
+			var progress := clampf(1-h.left/h.duration,0,1)
+			var r: float = h.radius
+			v.draw_circle(p,r,Color("ff602366") if h.left>0 else Color("ffb943aa"))
+			v.draw_arc(p,r,0,TAU,32,DANGER,3)
+			v.draw_arc(p,r,-PI/2,-PI/2+TAU*progress,32,GOLD,3)
+			if h.kind=="fall":
+				flame(v,p-Vector2(0,160*(1-progress*progress)),clock)
+			else:
+				for i in 7:
+					var ray := Vector2.RIGHT.rotated(i*TAU/7)
+					var crack := PackedVector2Array([p,p+ray*r*0.42+ray.orthogonal()*10,p+ray*r*progress])
+					v.draw_polyline(crack,Color("45202b"),6)
+					v.draw_polyline(crack,GOLD,2)
+					if h.left<=0:
+						flame(v,p+ray*r*0.68,clock+i)
 		elif h.kind=="swipe":
 			var center: Vector2 = h.points[0]-actor.position-Vector2.RIGHT.rotated(h.angle)*Events.SWIPE_RADIUS
 			var start: float = h.angle-Events.SWIPE_HALF
@@ -137,3 +154,12 @@ static func paint(v: Node2D,actor: CharacterBody2D,clock: float) -> void:
 		var point: Vector2 = state.landing-actor.position
 		v.draw_arc(point,39,0,TAU,32,ICE,3)
 		v.draw_arc(point,39,-PI/2,-PI/2+TAU*maxf(0.001,1-state.flight/Events.AIR_TIME),32,GOLD,4)
+
+static func flame(v: Node2D,p: Vector2,clock: float) -> void:
+	for i in 6:
+		var width := 10-i
+		var q := (p+Vector2(0.9*i*sin(clock*17+i*0.6),-i*5)).round()
+		v.draw_rect(Rect2(q-Vector2(width,4),Vector2(width*2,9)),Color("bf3526"))
+		v.draw_rect(Rect2(q-Vector2(width-2,3),Vector2(width*2-4,7)),Color("ff7624"))
+		if i<3:
+			v.draw_rect(Rect2(q-Vector2(5-i,2),Vector2(10-2*i,7)),GOLD)

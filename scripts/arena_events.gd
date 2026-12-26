@@ -70,16 +70,21 @@ func ravage(actor: CharacterBody2D,step: float) -> void:
 		state.hazards.append({"kind":"swipe","points":PackedVector2Array([point]),"angle":angle,
 			"left":0.75+i*step,"duration":0.75})
 
+func fire_mark(kind: String,p: Vector2,delay: float,radius: float) -> void:
+	state.hazards.append({"kind":kind,"points":PackedVector2Array([p]),"left":delay,"duration":delay,"radius":radius})
+
 func eruption(actor: CharacterBody2D) -> void:
 	# Successive rings open a corridor that turns as it moves outward.
 	var angle: float = actor.boss.rng.randf_range(0,TAU)
 	var turn := 0.46 if state.cycle%2==0 else -0.46
-	for i in 4:
+	for i in 5:
 		var delay := 1.35+i*0.82
 		state.hazards.append({"kind":"lava","points":PackedVector2Array([actor.home]),"left":delay,
 			"duration":1.35,"radius":58.0+i*110,"angle":angle+i*turn})
 
 static func overlaps(h: Dictionary,p: Vector2) -> bool:
+	if h.kind in ["fall","quake"]:
+		return h.points[0].distance_to(p)<=h.radius
 	if h.kind=="swipe":
 		var ray := Vector2.RIGHT.rotated(h.angle)
 		var local: Vector2 = p-h.points[0]+ray*SWIPE_RADIUS
@@ -118,11 +123,15 @@ func tick_hazards(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 				if hazard.kind=="ice" and hazard.has("maw"):
 					var maw: CharacterBody2D = arena.wild.spawn("frost_maw",hazard.maw,"icefall")
 					maw.alerted = true
-				var power := 15.0 if hazard.kind=="ice" else 21.0
+				var power: float = {"ice":15.0,"fall":12.0,"quake":18.0}.get(hazard.kind,21.0)
 				for body in players(arena,actor):
 					if overlaps(hazard,body.position):
 						damage(arena,body,power,hazard.points[0],Atlas.FAUNA[actor.species][0])
-				arena.get_node("../Effects").world_sound("ice_hit" if hazard.kind=="ice" else "fire",hazard.points[0])
+				if hazard.kind!="ice":
+					for pet in arena.garden.allies.duplicate():
+						if overlaps(hazard,pet.position):
+							arena.garden.hit_allies(pet.position,0.1,power,actor)
+				arena.get_node("../Effects").world_sound({"ice":"ice_hit","quake":"stone","lava":"thunder"}.get(hazard.kind,"fire"),hazard.points[0])
 		if hazard.left< -0.38:
 			state.hazards.erase(hazard)
 
@@ -161,10 +170,6 @@ func tick(actor: CharacterBody2D,arena: Node2D,delta: float) -> bool:
 	if not actor.alerted:
 		return false
 	state.timer -= delta
-	if actor.species=="maw" and state.timer<=0:
-		eruption(actor)
-		state.cycle += 1
-		state.timer = 8.5 if boss.enraged else 12.0
 	if actor.species!="stag":
 		return false
 	state.pad -= delta

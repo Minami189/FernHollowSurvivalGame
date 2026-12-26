@@ -80,7 +80,7 @@ func run() -> void:
 			b.volleys.clear()
 			b.finish(actor)
 		check(normal>(3000 if id=="queen" else 5000) and counts.size()==Guardian.WEIGHTS[id].size(),"weighted moves "+id+" "+str(counts))
-		check(invalid==0 and absf(float(doubles)/normal-(0.10 if id=="stag" else 0.0 if id=="queen" else 0.33))<0.025,"normal double chance "+id+" "+str(doubles)+"/"+str(normal))
+		check(invalid==0 and absf(float(doubles)/normal-(0.10 if id=="stag" else 0.0))<0.025,"normal double chance "+id+" "+str(doubles)+"/"+str(normal))
 		for move in Guardian.WEIGHTS[id]:
 			var base_rate := Guardian.attack_rate(id)
 			rate = base_rate*(1.2 if id=="queen" else 1.0)*(1.56 if move=="claw" else 2.0 if move=="screech" else 1.0)
@@ -109,22 +109,6 @@ func run() -> void:
 			if move=="screech":
 				check(b.contains(actor.home+Vector2.RIGHT*530,actor.home+Vector2.LEFT*530),"wall to wall screech")
 				check(b.contains(actor.position,actor.position+Vector2(-230,86)) and not b.contains(actor.position,actor.position+Vector2(-75,86)),"cone widens")
-			if move=="appetite":
-				check(b.volleys.size()==1 and b.volleys[0].origin==actor.position,"sand on ambush dive")
-				arena.strike(actor,3)
-				check(actor.life.current==actor.stats.health and actor.collision_layer==0,"submerged worm untargetable")
-				var locked := b.aim
-				hero.position += Vector2.DOWN*50
-				actor.advance(0.24,arena)
-				check(b.aim_locked(id) and b.aim==locked,"ambush telegraph does not follow")
-				actor.advance(1.44,arena)
-				hero.position += Vector2.LEFT*75
-				actor.advance(0.288,arena)
-				check(b.aim==locked,"ambush stays locked late")
-				hero.position = locked
-				check(b.volleys.is_empty(),"dive sand expires underground")
-				health.life.maximum = 200
-				health.health = 200
 			if move in ["gurgle","screech"]:
 				hero.position = actor.position+Vector2(75,14)
 				actor.advance(-b.elapsed/rate-0.50,arena)
@@ -149,18 +133,34 @@ func run() -> void:
 			check(b.elapsed<0,"still charging "+move)
 			actor.advance(0.006,arena)
 			check(b.elapsed>=0 and b.elapsed<0.002,"release timing "+move)
-			if move=="appetite":
-				check(b.volleys.size()==1 and b.volleys[0].origin==actor.position,"sand on ambush emergence")
+			if move=="eruption":
+				check(b.windup()==1.5 and b.volleys.size()==1 and b.room.state.hazards.size()==2,"eruption opening salvo")
+				var quake: Dictionary = b.room.state.hazards[0]
+				check(Atlas.inside(actor,quake.points[0]) and quake.kind=="quake","quake in arena")
+				hero.position = quake.points[0]
+				b.room.tick_hazards(actor,arena,0.86)
+				check(health.health==82,"quake damage")
+				hero.position = actor.home+Vector2.LEFT*68
+			if move=="caldera_stomp":
+				check(b.room.state.hazards.size()==5,"five rings")
+				var ring: Dictionary = b.room.state.hazards[0]
+				var gap: Vector2 = Vector2.RIGHT.rotated(ring.angle)*ring.radius
+				check(not Guardian.Events.overlaps(ring,actor.home+gap) and Guardian.Events.overlaps(ring,actor.home-gap),"stomp safe opening")
+			if move=="inferno_call":
+				check(absf(b.aim.distance_to(actor.position)-b.elapsed*170*0.95)<0.001,"tracking speed")
+				hero.position = actor.home+Vector2.DOWN*60
 			if move=="smack":
 				check(b.volleys.size()==1 and b.volleys[0].origin==b.aim and b.volleys[0].rays.size()==16,"bubble ring at impact")
 			if move=="claw":
 				check(is_equal_approx(b.windup()/rate,0.75),"slash cast")
 				check(b.volleys.size()==1 and b.volleys[0].rays[2].dot(b.direction)>0.99,"forward snow "+move)
-			if move=="furball" or move=="breach":
-				check(is_equal_approx(actor.velocity.length(),313.344 if move=="furball" else 215.0),"moving "+move)
+			if move=="furball" or move=="charge":
+				check(is_equal_approx(actor.velocity.length(),313.344 if move=="furball" else 405.0),"moving "+move)
 				hero.position = actor.position+Vector2.DOWN*24
 				var heading := b.direction
 				actor.advance(0.0128,arena)
+				if move=="charge":
+					check(hero.stun_time>0.7 and b.room.state.hazards[0].kind=="fall","charge stun and falling embers")
 				if move=="furball":
 					check(absf(heading.angle_to(b.direction))<0.03 and hero.stun_time>0,"limited turn and stun")
 					hero.advance(0.016,Vector2.ONE,Vector2.LEFT,true)
@@ -168,7 +168,7 @@ func run() -> void:
 			if move=="gurgle":
 				check(health.health==health.life.maximum and b.volleys[0].rays.size()==5,"gurgle starts as moving bubbles")
 				b.advance_volleys(actor,arena,0.31)
-			if move!="ravage":
+			if move not in ["ravage","inferno_call","caldera_stomp"]:
 				check(health.health<health.life.maximum,"hits "+move)
 			if move=="tail":
 				check(b.contains(actor.position,actor.position+Vector2.RIGHT*207) and not b.contains(actor.position,actor.position+Vector2.RIGHT*208),"tail radius 207.5")
@@ -177,12 +177,6 @@ func run() -> void:
 			if move=="claw":
 				check(is_equal_approx(b.radius(),180.0),"claw reach")
 				check(b.contains(actor.position,b.aim) and not b.contains(actor.position,b.aim-b.direction*48),"only outer slash arc hits")
-			if move=="rift":
-				check(is_equal_approx(b.radius(),89.1),"larger earthquake")
-				check(hero.slow_time>2,"rift slow")
-			if move=="appetite":
-				check(actor.collision_layer==4 and health.health==35 and b.radius()==102,"devour radius and 165 damage")
-				health.life.maximum = 100
 			if move=="ravage":
 				check(is_equal_approx(b.radius(),212.0),"Ravage reach")
 				check(is_equal_approx(b.windup()/rate,1.5) and b.room.state.hazards.size()==10,"roar then ten swipes")
@@ -198,16 +192,18 @@ func run() -> void:
 			check(b.snapshot()==snapshot,"move state "+move)
 			actor.get_node("View").queue_redraw()
 			await process_frame
-			var sand_count := 0
+			var volleys := 1
 			var seconds := b.elapsed/rate
 			while b.move!="" and b.elapsed<timing[1]+0.2:
 				actor.advance(1.0/60,arena)
 				seconds += 1.0/60
-				if move=="breach" and not b.volleys.is_empty() and b.volleys.back().distance==0:
-					sand_count += 1
+				if move=="eruption" and not b.volleys.is_empty() and b.volleys.back().distance==0:
+					volleys += 1
 			check(absf(seconds-timing[1]/rate)<0.017,"active duration "+move)
-			if move=="breach":
-				check(sand_count==4,"two moving dives and two emergences")
+			if move=="eruption":
+				check(volleys==10 and timing[1]==5.0,"ten salvos across five seconds")
+			if move=="inferno_call":
+				check(timing[1]==5.0 and health.health<100,"flame tracks changed direction and burns")
 			if move=="smack":
 				check(not b.volleys.is_empty() and health.health==61,"one bubble hit at center and ring lasts into recovery")
 			if move=="screech":
@@ -222,7 +218,7 @@ func run() -> void:
 				check(is_equal_approx(actor.rest,0.01*base_rate),"recovery speed "+move)
 			if move=="claw":
 				check(b.plan(actor) in ["ravage","tail","screech"],"skill after claw")
-			elif move in Guardian.NORMAL:
+			elif move in Guardian.NORMAL and id=="stag":
 				b.pending = move
 				b.start(actor,hero.position)
 				b.double_ready = true
@@ -241,7 +237,7 @@ func run() -> void:
 		actor.advance(0.05,arena)
 		check(b.move=="" and actor.collision_layer==4,"leaving cancels "+id)
 		# Travel past melee range, gaps between shots, and damage capped per wave.
-		var kind: String = {"stag":"bubble","queen":"snow","maw":"sand"}[id]
+		var kind: String = {"stag":"bubble","queen":"snow","maw":"fireball"}[id]
 		b.direction = Vector2.RIGHT
 		for dodge in [true,false]:
 			health.health = 100
@@ -249,7 +245,7 @@ func run() -> void:
 			b.launch(kind,actor.home)
 			b.advance_volleys(actor,arena,0.1)
 			check(is_equal_approx(b.volleys[0].distance,34.0 if kind=="snow" else Guardian.SHOTS[kind].speed*0.1*Guardian.attack_rate(id)),"projectile speed "+kind)
-			for tick in 240:
+			for tick in 310:
 				b.advance_volleys(actor,arena,1.0/60)
 			check(b.volleys.is_empty(),"projectiles expire "+kind)
 			check(health.health==(100 if dodge else 100-Guardian.SHOTS[kind].damage*(1.0 if kind=="snow" else 1.5)),"dodge "+kind if dodge else "ranged hit "+kind)
@@ -430,16 +426,12 @@ func check_phase(actor: CharacterBody2D,arena: Node2D) -> void:
 		b.pending = move
 		b.start(actor,hero.position)
 		b.double_ready = false
-		var count := 2 if id=="stag" and move in Guardian.NORMAL else 1 if id!="stag" and move not in Guardian.NORMAL else 0
+		var count := 2 if id=="stag" and move in Guardian.NORMAL else 1 if id=="queen" and move not in Guardian.NORMAL else 0
 		check(b.extras.size()==count,"simultaneous casts "+move)
 		if id=="queen":
 			check(b.radius()>{"claw":102,"tail":132,"ravage":95,"screech":328,"furball":63}[move],"larger ice area "+move)
 			if count:
 				check(b.extras[0].move!=move and b.extras[0].move not in Guardian.NORMAL,"distinct ability "+move)
-		if id=="maw" and count:
-			check(b.extras[0].move=="meteor" and b.extras[0].radius()==112,"bonus meteor "+move)
-			if move=="meteor":
-				check(b.aim.distance_to(b.extras[0].aim)>112,"separate fireball targets")
 		if move=="smack":
 			check(b.extras[0].aim.distance_to(b.extras[1].aim)>125,"separate smash targets")
 			hero.position = b.extras[0].aim
@@ -454,8 +446,6 @@ func check_phase(actor: CharacterBody2D,arena: Node2D) -> void:
 		check(b.snapshot()==saved,"parallel snapshot "+move)
 		for tick in ceili(700/Guardian.attack_rate(id)):
 			actor.advance(1.0/60,arena)
-			if tick==55 and move=="appetite":
-				check(actor.collision_layer==0 and arena.survival.health<100,"meteor lands while worm hidden")
 			if b.move=="" and b.extras.is_empty():
 				break
 		if id=="queen":
@@ -467,7 +457,7 @@ func check_phase(actor: CharacterBody2D,arena: Node2D) -> void:
 
 func check_cooldowns(actor: CharacterBody2D,arena: Node2D) -> void:
 	var b: Guardian = actor.boss
-	var times := {"gurgle":15,"furball":40,"ravage":20,"screech":25,"tail":10,"appetite":30,"rift":10,"meteor":15}
+	var times := {"gurgle":15,"furball":40,"ravage":20,"screech":25,"tail":10,"caldera_stomp":30,"eruption":15,"inferno_call":15}
 	actor.position = actor.home
 	arena.player.position = actor.home+Vector2.LEFT*100
 	b.enraged = false
@@ -500,7 +490,7 @@ func check_cooldowns(actor: CharacterBody2D,arena: Node2D) -> void:
 	check(blocked,"fallback to normals "+actor.species)
 	b.enraged = true
 	if actor.species=="maw" or actor.species=="queen":
-		var primary := "rift" if actor.species=="maw" else "furball"
+		var primary := "eruption" if actor.species=="maw" else "furball"
 		b.cooldowns.erase(primary)
 		b.pending = primary
 		b.start(actor,arena.player.position)

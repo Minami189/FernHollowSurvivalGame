@@ -12,7 +12,7 @@ Rimefang hits add to the same meter. Two stacks slow movement by 30%. This slowd
 
 - Swamp Puppy sleeps on the giant lily pad. Approach him or land a hit to wake him. The small lily pads grow into an overlapping barrier.
 - Follow the snow trail around the east side of the ice chasm to the danger sign on its north rim. Press F next to the ladder. Walk up the passage together. Rimefang sleeps near the back wall. The entrance freezes shut during the roar. Dodge inside or beyond the marked curved band. Claw targets up to 180 units away. Ravage can start at 212 units. The cave stays in daylight even during an outdoor night. A normal slash deals 25 base damage and snowballs deal 10. Rimefang can attempt another attack after 0.17 seconds. Deal 50 total damage during a single active Furball to stop the roll and stun Rimefang for three seconds. The party shares the counter.
-- Approach Cinder Maw to start its eruption. Watch for the fiery rings as it surfaces.
+- Approach Pyretusk, the fire mammoth, in Cinder Vale. Fire pits seal the caldera until Pyretusk falls or everyone inside goes down.
 
 The boss bar shows the current attack, remaining HP and enraged state. The ice gate and lily pad barrier reopen on victory or when nobody in the fight remains standing. Players outside the fight do not count. Use F at the lower ladder to return.
 
@@ -53,7 +53,7 @@ Vines, sticks, flint, stone and wood stack to 32. The field book reveals a relat
 
 An enemy that has already noticed you keeps chasing within 250 units, even beyond its territory. Damage renews the chase at any distance and alerts hostiles within 60 units of the target. The alert stops there.
 
-Ordinary hostiles have a 30% loot chance. Wildlife still supplies meat. A fallen plant shakes for three seconds, then turns to ash or shrinks into a collectible plant (40%). Use F near the drop. Each boss drops three parts for one companion recipe. Solo boss health is 2,970 for Swamp Puppy, 3,510 for Rimefang and 5,670 for Cinder Maw. Each additional connected player adds 75% of the solo total. Joining or leaving preserves the boss’s remaining health percentage. Bosses immediately recover 5% of maximum HP per second while no living player is in their arena.
+Ordinary hostiles have a 30% loot chance. Wildlife still supplies meat. A fallen plant shakes for three seconds, then turns to ash or shrinks into a collectible plant (40%). Use F near the drop. Each boss drops three parts for one companion recipe. Solo boss health is 2,970 for Swamp Puppy, 3,510 for Rimefang and 5,670 for Pyretusk. Each additional connected player adds 75% of the solo total. Joining or leaving preserves the boss’s remaining health percentage. Bosses immediately recover 5% of maximum HP per second while no living player is in their arena.
 
 
 - Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
@@ -103,7 +103,7 @@ Press V for the map. Fog hides terrain and markers until you travel nearby. Expl
 |---|---|---|
 | Mirewood, northwest | Honeyhazel and Burr Crown | Swamp Puppy |
 | Honeyfen, northeast | Glass Reed and Stormbell | Rimefang |
-| Cinder Vale, southeast | Coalroot and Sunspire | Cinder Maw |
+| Cinder Vale, southeast | Coalroot and Sunspire | Pyretusk |
 
 Each grove hosts one of the local plants. See [Stage 7](STAGE_7.md) for den and wave rules. The initial basin has only widespread species. In the wilderness the base roll is 74% common, 24% local and 2% foreign. Rolls from a later region revert to common species. This keeps rare finds possible without introducing advanced material early. Briars, Skippers and Mottles roam all three regions. Wild plants regrow near their former locations after one or three dawns. Bosses remain unique. Procedural encounters and regional resource scatter supplement the authored starting clearing.
 
@@ -121,7 +121,7 @@ New journeys have no chest. Craft a chest at a workbench for access to shared st
 
 ## River progression
 
-Each stream ends on open land. Both fords are optional. Dry paths lead around them. Inside Mirewood you must wade to the islands and guardian. Look for Swamp Puppy deep in the northwest, Rimefang near the northern snowfields and Cinder Maw in the southeast. The shared world remembers visits to each biome for night waves. Press V to review discovered crossings.
+Each stream ends on open land. Both fords are optional. Dry paths lead around them. Inside Mirewood you must wade to the islands and guardian. Look for Swamp Puppy deep in the northwest, Rimefang near the northern snowfields and Pyretusk in the southeast. The shared world remembers visits to each biome for night waves. Press V to review discovered crossings.
 
 - **Willow Ford** is the wide, green-marked crossing northwest of the old lab.
 - **Vault Steps** crosses the upper channel near the snow line. The western path leads past a grove to the guarded vault.
@@ -144,7 +144,7 @@ Click the drop from a defeated organism. Place whole plants from the hotbar or p
 | Burr Crown | Four orbiting burrs | Barb | Mottle → carapace | Spine Hound |
 | Glass Reed | Healing | Dew | Rimefang → veil | Glasswing |
 | Stormbell | Lightning in light or darkness | Chime | Skipper → wing | Thunder Finch |
-| Coalroot | Cinder stream and flint | Ember | Cinder Maw → fang | Ash Cub |
+| Coalroot | Cinder stream and flint | Ember | Pyretusk → fang | Ash Cub |
 | Sunspire | Permanent light and reactive aura | Ray | Briar → husk | Sun Wisp |
 
 ### Companion field notes
@@ -229,30 +229,28 @@ All guardians walk at least 144.5 units per second (85% of base player speed). T
 
 - Random vents bubble for three seconds and release one leech and 16 bubbles. A vent starts every 14 seconds, or every 10 while enraged. The giant lily lets Swamp Puppy sustain its tracking cone for five seconds. Active Gurgle turns at 0.793 radians per second.
 - In the ice cave, Rimefang walks until someone is over 300 units away, then prioritizes the farthest living player inside. Its leap takes 0.44 seconds. It can attack 0.2 seconds after landing in either phase. A 2.6-second interval between leap starts prevents bouncing continuously between players. Rolling into cave walls and screeching cause falling ice around each player, as do 30% of landings. Move out of the marks within 1.05 seconds. Each volley has a 50% chance to drop one normal Frost Maw. These summons leave when the fight resets or Rimefang falls.
-- Cinder Maw sends four expanding rings of lava through the caldera. Follow the rotating opening at the bright edges. The opening changes direction on successive eruptions.
+- Caldera Stomp sends five expanding lava rings across the arena. Follow the gap between the bright edges. The gap rotates the opposite way on the next ultimate.
 
 - Swamp Puppy marks a slow smack, bites down a long lane, then sprays bubbles in a widening cone. Step sideways during the warning.
 - Rimefang has a fast claw, a 1.5-second wolf roar followed by ten smaller curved Ravage strikes around the boss, a 3-second Screech cone that reaches the cave wall and a Tail strike that starts anywhere within its 207.5-unit damage radius with roughly five times the usual knockback distance. Its ten-second Furball roll outruns a walking player but turns slowly. Dodge across its path. Contact briefly stuns.
-- Cinder Maw burrows and breaches with a damaging segmented body. Rifts slow on impact. Meteors explode at the marked spot. During Ferocious Appetite the worm disappears and emerges at the spot locked when the dive began (kept 95 units inside the rim). Only Swamp Puppy's Gurgle and Rimefang's Screech track during windup, locking 0.50 seconds before release.
+- Pyretusk locks a charge lane for 0.85 seconds. Step aside to avoid a 0.75-second stun, then watch for falling fire along its tracks. Eruption takes 1.5 seconds to cast and releases fireballs and marked quakes for five seconds. When the mammoth lifts its trunk for Inferno Call, keep moving for five seconds. The flame follows at 95% of base walking speed.
 
-F6 lists the moves for each boss. The internal identifiers and loot recipes remain compatible. Each boss independently selects a weighted move and approaches until it can use that move. A ×2 label warns of a double attack. Swamp Puppy has a 10% chance to repeat a normal attack. Cinder Maw has a 33% chance. Rimefang follows a claw with a ready Ravage, Screech or Tail, using a five-snowball fan if all three are cooling down. Five lines mark the shots for 0.75 seconds before release. Specials and follow-ups cannot start another double. Guardian move data and hit geometry live in scripts/guardian.gd.
+F6 lists the moves for each boss. The internal identifiers and loot recipes remain compatible. Each boss independently selects a weighted move and approaches until it can use that move. A ×2 label warns of a double attack. Swamp Puppy has a 10% chance to repeat a normal attack. Rimefang follows a claw with a ready Ravage, Screech or Tail, using a five-snowball fan if all three are cooling down. Five lines mark the shots for 0.75 seconds before release. Specials and follow-ups cannot start another double. Guardian move data and hit geometry live in scripts/guardian.gd.
 
 
 | Guardian | Normal attacks | Special attacks |
 | --- | --- | --- |
 | Swamp Puppy | Smack 28%, Bite 48% | Gurgle 24% |
 | Rimefang | Claw 55% | Ravage 15%, Screech 12%, Tail 12%, Furball 6% |
-| Cinder Maw | Breach 58% | Rift 18%, Meteor 18%, Appetite 6% |
+| Pyretusk | Charge 53% | Eruption 18%, Inferno Call 18%, Caldera Stomp 11% |
 
-Weights apply to ready moves. Cooldowns start at the beginning of a cast and count gameplay seconds independently of attack speed. Phase two shares the same timers, including paired attacks. Twin Meteor counts as one cast.
+Weights apply to ready moves. Cooldowns start at the beginning of a cast and count gameplay seconds independently of attack speed. Phase two shares the same timers, including paired attacks.
 
 | Guardian | Ability cooldowns |
 | --- | --- |
 | Swamp Puppy | Gurgle 15 s |
 | Rimefang | Furball 40 s, Ravage 20 s, Screech 25 s, Tail 10 s |
-| Cinder Maw | Devour 30 s, Rift 10 s, Meteor 15 s |
-
-Devour (Ferocious Appetite) has a 102-unit radius and deals 110 damage. Rift has an 89.1-unit radius.
+| Pyretusk | Caldera Stomp 30 s, Eruption 15 s, Inferno Call 15 s |
 
 All bosses use 1.5× body scale. Rimefang has a separate recovery after completing attacks. The short landing delay applies only to leaps.
 
@@ -262,7 +260,7 @@ All bosses use 1.5× body scale. Rimefang has a separate recovery after completi
 | --- | --- | --- |
 | Swamp Puppy • Smack | 16 bubbles ripple outward from the impact point | 8 |
 | Rimefang • Claw and Ravage | 5 snowballs per swipe | 10 |
-| Cinder Maw • Breach and Ferocious Appetite | 10 sand shots on each dive and emergence, with alternating angles | 5 |
+| Pyretusk • Eruption | 6 fireballs at a random rotation every half second | 12 |
 
 Each volley can damage the player and each companion once. The original melee hit can still land separately. Projectiles continue during recovery, stop at solid terrain and disappear when you leave the encounter. Dodge through the widening spaces between shots.
 
@@ -273,7 +271,7 @@ The first hit that leaves a living guardian at or below 50% health triggers a gr
 
 - Swamp Puppy strikes three targets per Smack or bites along three lanes. Side strikes vary in position or angle. A ×2 warning repeats the triple pattern once.
 - Rimefang pairs specials when another compatible ability is ready. Only the primary attack can initiate a roll. Each Claw and Ravage swipe shows its arc for 0.75 seconds before striking. The tail, roll, screech and snow projectiles are also larger in both phases.
-- Cinder Maw adds a Meteor to Rift and Ferocious Appetite when Meteor is ready. Meteor itself targets two separate locations. Breach remains its normal attack. Each fireball has a 112-unit blast radius in both phases.
+- Pyretusk marks three earthquakes per salvo during Eruption, up from two.
 
 Orange outlines mark additional attacks. Overlapping attacks have separate damage checks.
 

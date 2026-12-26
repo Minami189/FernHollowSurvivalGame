@@ -21,22 +21,22 @@ const Atlas = preload("res://scripts/atlas.gd")
 const WEIGHTS := {
 	"stag":{"smack":28,"bite":48,"gurgle":24},
 	"queen":{"claw":55,"ravage":15,"screech":12,"tail":12,"furball":6},
-	"maw":{"breach":58,"rift":18,"meteor":18,"appetite":6}
+	"maw":{"charge":53,"eruption":18,"inferno_call":18,"caldera_stomp":11}
 }
-const NORMAL := ["smack","bite","claw","breach"]
-const DOUBLE_CHANCE := {"stag":0.10,"queen":0.0,"maw":0.33}
+const NORMAL := ["smack","bite","claw","charge"]
+const DOUBLE_CHANCE := {"stag":0.10,"queen":0.0,"maw":0.0}
 const TAIL_RADIUS := 207.5
 const CLAW_REACH := 180.0
 const RAVAGE_REACH := 212.0
 
 static func attack_rate(species: String) -> float:
-	return ICE_RATE if species=="queen" else ATTACK_RATE
+	return 1.0 if species=="maw" else ICE_RATE if species=="queen" else ATTACK_RATE
 
 # Seconds between cast starts, independent of the attack animation rate.
 const COOLDOWNS := {
 	"gurgle":15.0,
 	"furball":40.0,"ravage":20.0,"screech":25.0,"tail":10.0,
-	"appetite":30.0,"rift":10.0,"meteor":15.0
+	"caldera_stomp":30.0,"eruption":15.0,"inferno_call":15.0
 }
 var cooldowns := {}
 const QUICK_WINDUP := 0.15
@@ -48,8 +48,8 @@ const MOVES := {
 	"claw":[0.75,0.18,0.45,25],"ravage":[1.5,(9*RAVAGE_STEP+0.9)*ICE_RATE*ICE_TEMPO,0.7,25],"screech":[1.15,3.0,1.1,5],
 	"snow_fan":[0.75,0.12,0.17,0],
 	"tail":[0.36,0.14,0.25,14],"furball":[1.15,10.0,1.7,12],
-	"breach":[0.86,1.48,0.95,18],"rift":[1.55,0.42,0.8,17],"meteor":[1.12,0.48,0.88,24],
-	"appetite":[2.65,0.62,1.65,110]
+	"charge":[0.85,1.05,1.1,18],"eruption":[1.5,5.0,1.2,0],
+	"inferno_call":[1.0,5.0,1.2,8],"caldera_stomp":[1.65,4.8,1.6,0]
 }
 const STATE := ["cooldowns","enraged","burst","secondary","pending","double_ready","follow_up","move","elapsed","direction","aim","next_hit","pulses","facing","trail","volleys"]
 var enraged := false
@@ -73,7 +73,7 @@ const SHOTS := {
 	"gurgle":{"count":5,"speed":204.0,"reach":360.0,"size":8.0,"damage":6},
 	"bubble":{"count":16,"speed":156.0,"reach":270.0,"size":8.0,"damage":8},
 	"snow":{"count":5,"speed":340.0,"reach":380.0,"size":9.0,"damage":10},
-	"sand":{"count":10,"speed":196.0,"reach":204.0,"size":6.0,"damage":5}
+	"fireball":{"count":6,"speed":230.0,"reach":1100.0,"size":9.0,"damage":8}
 }
 var volleys: Array[Dictionary] = []
 
@@ -133,9 +133,6 @@ func advance_volleys(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 		if wave.distance>=limit or wave.rays.is_empty():
 			volleys.remove_at(j)
 
-static func diving(t: float) -> bool:
-	return t>=0 and sin(t*TAU*1.6)< -0.35
-
 func snapshot() -> Dictionary:
 	var data := {"room":room.state,"rng":rng.state,"extras":[]}
 	for cast in extras:
@@ -146,6 +143,11 @@ func snapshot() -> Dictionary:
 
 func restore(data: Dictionary,actor: CharacterBody2D) -> void:
 	room = Events.new()
+	# Retire in-progress worm attacks from older checkpoints.
+	if actor.species=="maw" and (data.get("move","") in ["breach","appetite","rift","meteor"] or data.get("pending","") in ["breach","appetite","rift","meteor"] or not data.extras.is_empty() or data.volleys.any(func(w): return w.kind=="sand")):
+		enraged = data.enraged
+		actor.collision_layer = 4
+		return
 	if data.has("room"):
 		room.state = data.room.duplicate(true)
 	rng.state = data.rng
@@ -157,7 +159,7 @@ func restore(data: Dictionary,actor: CharacterBody2D) -> void:
 		cast.restore(record,actor)
 		extras.append(cast)
 	if not secondary:
-		actor.collision_layer = 0 if hidden() else 4
+		actor.collision_layer = 4
 
 const ROLL_THRESHOLD := 50.0
 const ROLL_STUN := 3.0
@@ -169,11 +171,11 @@ func wake_progress() -> float:
 func body_pose(actor: CharacterBody2D,clock: float,t: float) -> Vector3:
 	var scale_y := 2.0+0.06*sin(clock*(12 if actor.velocity.length()>1 else 3))
 	if move=="" and wake_progress()<1:
-		scale_y = scale_y*lerpf(0.12,1.0,smoothstep(0,1,wake_progress())) if actor.species=="maw" else 2.0
-	if move=="breach" and t>=0:
-		scale_y *= 0.76+0.35*sin(t*TAU*1.6)
-	if move=="appetite" and t>=0:
-		scale_y += 1.1*sin(PI*t/0.62)
+		scale_y = 2.0
+	if move=="charge" and t>=0:
+		scale_y += 0.09*sin(t*34)
+	if move=="caldera_stomp" and t<0:
+		scale_y += 0.3*smoothstep(-0.6,0,t)
 	var lunge := Vector2.ZERO
 	if move!="" and t<0:
 		lunge = direction*16*sin(clampf(1+t/windup(),0,1)*PI)
@@ -221,9 +223,6 @@ func cast_name() -> String:
 			label += (" + " if label!="" else "")+cast.move.capitalize()
 	return label
 
-func hidden() -> bool:
-	return move=="appetite" and elapsed<0
-
 func tick_cooldowns(delta: float) -> void:
 	for kind in cooldowns.keys():
 		cooldowns[kind] -= delta
@@ -247,6 +246,8 @@ func plan(actor: CharacterBody2D) -> String:
 	return pending
 
 func reach(actor: CharacterBody2D) -> float:
+	if actor.species=="maw":
+		return 380 if plan(actor)=="charge" else 520
 	return {"smack":73,"bite":88,"claw":CLAW_REACH,"ravage":RAVAGE_REACH,"snow_fan":SHOTS.snow.reach,"tail":TAIL_RADIUS}.get(plan(actor),155)
 
 func windup() -> float:
@@ -271,19 +272,16 @@ func start(actor: CharacterBody2D,point: Vector2,repeat := false) -> void:
 	if direction.is_zero_approx():
 		direction = Vector2.RIGHT
 	facing = -1.0 if direction.x<0 else 1.0
-	if move=="appetite":
-		aim = Atlas.arena_limit(actor,aim,95)
+	if move=="inferno_call":
+		room.state.burn_at = 0.0
+	if move=="charge":
+		room.state.blocked = false
 	elapsed = -windup()
 	next_hit = 0
 	pulses = 0
 	trail.clear()
-	if hidden():
-		launch("sand",actor.position)
-		actor.collision_layer = 0
-
 	if enraged:
 		add_phase_attacks(actor)
-	# Twin Meteor is one cast with two impact points.
 	if move in COOLDOWNS:
 		cooldowns[move] = COOLDOWNS[move]
 
@@ -323,15 +321,6 @@ func add_phase_attacks(actor: CharacterBody2D) -> void:
 				if options.is_empty():
 					return
 				add_cast(options[rng.randi_range(0,options.size()-1)],aim,direction)
-		"maw":
-			if move not in NORMAL and not cooldowns.has("meteor"):
-				var impact := aim
-				if move=="meteor":
-					var inward := aim.direction_to(actor.home)
-					if inward.is_zero_approx():
-						inward = direction
-					impact += inward.rotated(rng.randf_range(-1.1,1.1))*154
-				add_cast("meteor",impact,direction)
 
 func advance_extras(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 	burst = maxf(0.0,burst-delta)
@@ -365,9 +354,8 @@ func radius() -> float:
 		"screech": return Atlas.ice_span()
 		"furball": return 52*BODY_SCALE
 		"gurgle": return 360
-		"rift": return 66*1.35
-		"meteor": return 112
-		"appetite": return 102
+		"charge": return 52
+		"inferno_call": return 38
 	return 34
 
 func half_angle() -> float:
@@ -391,31 +379,21 @@ func contains(origin: Vector2,point: Vector2) -> bool:
 			var along := offset.dot(direction)
 			return along>=0 and along<=196 and absf(offset.dot(direction.orthogonal()))<=32
 		"tail","furball": return offset.length()<=radius()
-		"breach":
-			for i in trail.size():
-				if i%2==0 and trail[i].distance_to(point)<26*BODY_SCALE:
-					return true
-			return offset.length()<34*BODY_SCALE
+		"charge": return offset.length()<=radius()
 	return point.distance_to(aim)<=radius()
 
 func steer(actor: CharacterBody2D,player: Node2D,delta: float,arena: Node2D) -> void:
-	var rolling := move=="furball"
-	if rolling:
-		direction = Vector2.RIGHT.rotated(rotate_toward(direction.angle(),actor.position.direction_to(player.position).angle(),delta*1.48))
-	elif trail.is_empty() or trail[0].distance_to(actor.position)>=9:
-		trail.push_front(actor.position)
-		if trail.size()>12:
-			trail.pop_back()
+	direction = Vector2.RIGHT.rotated(rotate_toward(direction.angle(),actor.position.direction_to(player.position).angle(),delta*1.48))
 	var normal: Vector2 = actor.home.direction_to(actor.position)
 	# Physical cave walls cause a fall. Open entrances only turn the roll back.
-	if actor.position.distance_to(actor.home)>Atlas.rim(actor.species,normal.angle())-(16 if rolling else 88) and normal.dot(direction)>0:
+	if actor.position.distance_to(actor.home)>Atlas.rim(actor.species,normal.angle())-16 and normal.dot(direction)>0:
 		direction = direction.bounce(normal)
-	actor.velocity = direction*attack_rate(actor.species)*(player.settings.walk_speed*3.6864 if rolling else 172.0)
+	actor.velocity = direction*attack_rate(actor.species)*player.settings.walk_speed*3.6864
 	actor.move_and_slide()
 	if actor.get_slide_collision_count()>0:
 		var collision := actor.get_slide_collision(0)
 		direction = direction.bounce(collision.get_normal()).normalized()
-		if rolling and room.state.impact_lock<=0 and collision.get_collider() is StaticBody2D:
+		if room.state.impact_lock<=0 and collision.get_collider() is StaticBody2D:
 			room.state.impact_lock = 0.38
 			room.spikes(actor,arena)
 
@@ -461,16 +439,15 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 		return
 	if previous<0 and not secondary:
 		arena.get_node("../Effects").world_sound("claw" if move in NORMAL else "ice_hit" if actor.species=="queen" else "thump",actor.position)
-	if pulses==0 and move=="appetite":
-		actor.position = aim
-		launch("sand",aim,PI/10)
-		actor.collision_layer = 4
 	if elapsed>=(Events.STREAM_TIME*cast_rate(actor.species) if room.state.stream else timing[1]):
 		if double_ready and actor.species!="queen":
 			actor.rest = 0
 			start(actor,hero.position,true)
 		else:
 			finish(actor)
+		return
+	if actor.species=="maw":
+		mammoth(actor,arena,elapsed-maxf(previous,0))
 		return
 	if move=="snow_fan":
 		if pulses==0:
@@ -482,13 +459,11 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 			actor.boss.room.ravage(actor,RAVAGE_STEP)
 			pulses = 1
 		return
-	if move in ["furball","breach"]:
+	if move=="furball":
 		steer(actor,hero,delta,arena)
-		if move=="breach" and diving(previous)!=diving(elapsed):
-			launch("sand",actor.position,0.0 if diving(elapsed) else PI/10)
 	if elapsed+0.000001<next_hit:
 		return
-	var contact := move in ["furball","breach"]
+	var contact := move=="furball"
 	var interval: float = {"gurgle":0.32,"screech":0.5}.get(move,99.0)
 	if room.state.stream:
 		interval = 0.25
@@ -501,7 +476,7 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 			launch("bubble",aim)
 		elif move=="claw":
 			launch("snow",actor.position)
-		arena.get_node("../Effects").world_sound({"gurgle":"boil","rift":"stone","meteor":"thunder","screech":"bud_charge","appetite":"stone"}.get(move,"swing"),actor.position)
+		arena.get_node("../Effects").world_sound({"gurgle":"boil","screech":"bud_charge"}.get(move,"swing"),actor.position)
 	if move=="gurgle":
 		launch("gurgle",actor.position)
 		return
@@ -520,3 +495,84 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 	if contact and struck:
 		next_hit = elapsed+0.94
 		pulses += 1
+
+const CHARGE_SPEED := 405.0
+
+func mammoth(actor: CharacterBody2D,arena: Node2D,dt: float) -> void:
+	var heroes := Events.players(arena,actor)
+	if heroes.is_empty():
+		return
+	var fx := arena.get_node("../Effects")
+	match move:
+		"charge":
+			if pulses==0:
+				room.state.trampled = []
+			var from := actor.position
+			if not room.state.get("blocked",false) and dt>0:
+				actor.velocity = direction*CHARGE_SPEED
+				var end := Atlas.arena_limit(actor,from+actor.velocity*dt,48)
+				if end.is_equal_approx(from) or actor.move_and_collide(end-from):
+					room.state.blocked = true
+			if elapsed>=next_hit and (trail.is_empty() or trail.back().distance_to(actor.position)>22):
+				trail.append(actor.position)
+				room.fire_mark("fall",actor.position,0.56,34)
+				next_hit = elapsed+0.105
+			for body in heroes+arena.garden.allies.duplicate():
+				if body.name in room.state.trampled:
+					continue
+				var closest := from if from==actor.position else Geometry2D.get_closest_point_to_segment(body.position,from,actor.position)
+				if closest.distance_to(body.position)<=radius():
+					room.state.trampled.append(body.name)
+					if body in heroes:
+						Events.damage(arena,body,MOVES.charge[3]*DAMAGE_SCALE,from,Atlas.FAUNA.maw[0],"charge")
+					else:
+						arena.garden.hit_allies(body.position,0.1,MOVES.charge[3]*DAMAGE_SCALE,actor)
+			pulses += 1
+		"eruption":
+			if elapsed>=next_hit:
+				launch("fireball",actor.position,rng.randf_range(0,TAU))
+				for i in (3 if enraged else 2):
+					var angle := rng.randf_range(0,TAU)
+					var point: Vector2 = actor.home+Vector2.RIGHT.rotated(angle)*sqrt(rng.randf())*(Atlas.rim("maw",angle)-65)
+					room.fire_mark("quake",point,0.85,64)
+				next_hit += 0.5
+				pulses += 1
+		"inferno_call":
+			if pulses==0:
+				aim = actor.position
+				room.state.prey = arena.player.name
+				fx.world_sound("trumpet",actor.position)
+			var target: CharacterBody2D = arena.player
+			for body in heroes:
+				if body.name==room.state.prey:
+					target = body
+			var heading := actor.position.direction_to(target.position)
+			if not heading.is_zero_approx():
+				direction = heading
+			facing = -1 if direction.x<0 else 1
+			aim = aim.move_toward(target.position,0.95*target.settings.walk_speed*dt)
+			if elapsed>=next_hit:
+				trail.push_front(aim)
+				if trail.size()>9:
+					trail.pop_back()
+				if pulses%4==0:
+					fx.world_sound("fire",aim)
+				next_hit += 0.1
+				pulses += 1
+			if elapsed>=room.state.get("burn_at",0.0):
+				var hit := false
+				for body in heroes+arena.garden.allies.duplicate():
+					if body.position.distance_to(aim)<=radius():
+						if body in heroes:
+							Events.damage(arena,body,MOVES.inferno_call[3]*DAMAGE_SCALE,aim,Atlas.FAUNA.maw[0])
+						else:
+							arena.garden.hit_allies(body.position,0.1,MOVES.inferno_call[3]*DAMAGE_SCALE,actor)
+						hit = true
+				if hit:
+					room.state.burn_at = elapsed+0.55
+		"caldera_stomp":
+			if pulses==0:
+				fx.world_sound("thunder",actor.position)
+				room.eruption(actor)
+				room.state.cycle += 1
+				pulses = 1
