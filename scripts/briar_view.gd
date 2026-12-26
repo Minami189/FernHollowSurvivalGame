@@ -173,7 +173,7 @@ func draw_status() -> void:
 		bars.draw_set_transform(Vector2(0,-60-preload("res://scripts/guardian_view.gd").label_shift(c)))
 	if c.species=="frost_maw":
 		bars.draw_set_transform(Vector2(0,-9))
-	if c.alerted or c.life.current < max_hp:
+	if not boss and (c.alerted or c.life.current < max_hp):
 		bars.draw_rect(Rect2(-17,-24,34,5),Color("512442"))
 		bars.draw_rect(Rect2(-16,-23,32*c.life.current/max_hp,3),Color("ff725e"))
 	if c.windup > 0:

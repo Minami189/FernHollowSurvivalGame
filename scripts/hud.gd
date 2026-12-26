@@ -143,15 +143,46 @@ func status_dials() -> void:
 	var icon := "flame" if state.fuel>0 else "embers"
 	Art.gauge(self,point,16,icon,state.fuel/tuning.capacity,GOLD if state.fuel>tuning.wood_seconds else RED)
 
+func guardian_bar(actor: CharacterBody2D) -> void:
+	var width := minf(414,size.x-322)
+	var center := size.x/2
+	var accent := Color(garden.Atlas.FAUNA[actor.species][8])
+	var box := Rect2(roundf(center-width/2),34,width,17)
+	var ratio: float = actor.life.current/actor.life.maximum
+	var title: String = garden.Atlas.FAUNA[actor.species][0]
+	if actor.boss.enraged:
+		title += "   •   Enraged"
+	var move: String = actor.boss.cast_name()
+	if move!="":
+		title += "   /   "+move
+	stamp(box.position.x,25,title,accent,width)
+	draw_rect(box.grow(5),INK)
+	draw_rect(box.grow(3),GOLD,false,2)
+	draw_rect(box,Color("482335"))
+	var fill := Rect2(box.position,Vector2(width*ratio,17))
+	draw_rect(fill,Color("bf3242" if actor.boss.enraged else "ac443d"))
+	draw_rect(Rect2(fill.position,Vector2(fill.size.x,4)),Color("ff9372"))
+	for side in [-1,1]:
+		var tip := Vector2(center+side*(width/2+7),43)
+		for j in 3:
+			var d := Vector2(0,12-j*3)
+			var h := Vector2(12-j*3,0)
+			draw_colored_polygon(PackedVector2Array([tip-d,tip+h,tip+d,tip-h]),[INK,GOLD,accent][j])
+	stamp(box.position.x,48,"%d / %d" % [ceili(actor.life.current),actor.life.maximum],Color.WHITE,width)
+
 func _draw() -> void:
 	var s := session.state
 	var t := s.tuning
 	var mid := size.x / 2
+	garden.arena.weather.overlay(self)
 	status_dials()
+	var boss = garden.arena.halls.focus
+	if is_instance_valid(boss) and not garden.field.opened and $"../Guide".page==0:
+		guardian_bar(boss)
 	if not garden.field.opened and not get_tree().paused and $"../Guide".page==0:
 		$"../Guide".book.shortcuts(self,garden.field)
 	if not get_tree().paused and not garden.field.opened and session.speed==1 and session.player.get_node("Avatar").wake<0:
-		if not garden.arena.trials.teaching(session.player.position) and garden.arena.trials.celebration<=0:
+		if not is_instance_valid(boss) and not garden.arena.trials.teaching(session.player.position) and garden.arena.trials.celebration<=0:
 			guide.paint(self,garden)
 	var warning: String = $"../../Waves".banner()
 	if garden.arena.weather.cracks.any(func(q: Dictionary) -> bool: return q.left>0 and q.point.distance_to(session.player.position)<110):
@@ -162,11 +193,17 @@ func _draw() -> void:
 	var color := Art.CREAM
 	var progress = garden.arena.trials.progress
 	var p: Vector2 = session.player.position
-	if garden.arena.weather.cold:
+	if garden.arena.halls.prompt(p)!="":
+		message = garden.arena.halls.prompt(p)
+	elif garden.arena.halls.sealing:
+		message = "The ice gate is closing"
+	elif garden.arena.weather.snow and garden.arena.weather.storm_left>0:
+		message = "Stay near a lit campfire or leave the snow"
+	elif garden.arena.weather.cold and not is_instance_valid(boss):
 		message = "Cold drains stamina   •   Carry a Woolleaf Wrap"
 	elif garden.Atlas.region(p)==2 and garden.arena.weather.cracks.is_empty():
 		message = "Volcanic ground   •   Dodge glowing cracks"
-	elif garden.Atlas.flooded(p):
+	elif garden.Atlas.flooded(p) and not is_instance_valid(boss):
 		message = "Wade through pale water   •   Avoid dark pools"
 	if progress.landing(p)>=0:
 		message = "F  •  Ride the marsh ferry" if progress.state.has(24) else "Search Lantern Island to unlock this ferry"
@@ -199,7 +236,7 @@ func _draw() -> void:
 		stamp(mid-60,23,"TIME  ×%s" % session.speed,RED,120)
 	if not message.is_empty() and not garden.field.opened:
 		stamp(mid-168,size.y-92,message,color,336)
-	if not garden.allies.is_empty() and not garden.active:
+	if not garden.allies.is_empty() and not garden.active and not is_instance_valid(boss):
 		stamp(mid-144,44,"J   %s     •     Allies %d / %d" % [garden.ORDERS[garden.order],garden.allies.size(),garden.ally_limit],MINT,288)
 		if session.player.hart_cooldown>0 and not garden.field.opened:
 			Art.label(self,Vector2(mid+163,39),"Hart  %ds"%ceili(session.player.hart_cooldown),GOLD,13)

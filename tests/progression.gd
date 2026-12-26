@@ -70,7 +70,14 @@ func run() -> void:
 	for bend in [Atlas.TRAILS[0][2],Atlas.TRAILS[0][3]]:
 		check(not c.path(p.position,bend,false).is_empty() and not c.path(bend,ruin,false).is_empty(),"lab approach "+str(bend))
 	for i in 3:
-		var center: Vector2 = Atlas.LAIRS[i]
+		var center := Atlas.home(i)
+		if i==0:
+			check(not p.test_move(Transform2D(0,center),Vector2.RIGHT*500),"dormant water flowers allow passage")
+			continue
+		if i==1:
+			check(not p.test_move(Transform2D(0,center),Vector2.DOWN*1080),"open ice corridor")
+			check(p.test_move(Transform2D(0,center),Vector2.RIGHT*600),"solid cave wall")
+			continue
 		check(p.test_move(Transform2D(0,center),Vector2.RIGHT*380*Atlas.arena_scale(Atlas.BOSSES[i])),"solid arena ridge")
 		for angle in world.highlands.GATES[i]:
 			var gate := Vector2.RIGHT.rotated(angle)*380*Atlas.arena_scale(Atlas.BOSSES[i])

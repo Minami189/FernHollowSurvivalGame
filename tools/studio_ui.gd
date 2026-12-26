@@ -608,7 +608,7 @@ func terrain() -> void:
 				for v in points:
 					draw_circle(v,5,INK)
 					draw_circle(v,3,WHITE)
-	for i in 3:
+	for i in Model.Waters.CHANNELS.size():
 		var p := Model.Waters.at(i,model.data.SPANS[i][0])
 		var v := Vector2.RIGHT*110*zoom
 		draw_line(screen(p)-v,screen(p)+v,INK,9)

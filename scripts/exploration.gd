@@ -15,7 +15,7 @@ func _init() -> void:
 	cover.fill(255)
 
 func cell(point: Vector2) -> Vector2i:
-	return Vector2i(((point-Atlas.BOUNDS.position)/CELL).floor()).clamp(Vector2i.ZERO,SIZE-Vector2i.ONE)
+	return Vector2i(((Atlas.surface(point)-Atlas.BOUNDS.position)/CELL).floor()).clamp(Vector2i.ZERO,SIZE-Vector2i.ONE)
 
 func visit(point: Vector2) -> void:
 	var center := cell(point)

@@ -13,6 +13,8 @@ static func players(arena: Node2D,actor: CharacterBody2D) -> Array:
 	return group.filter(func(body: Node2D) -> bool: return Atlas.inside(actor,body.position))
 
 static func damage(arena: Node2D,body: CharacterBody2D,power: float,source: Vector2,attacker: String,effect := "") -> void:
+	if attacker==Atlas.FAUNA.queen[0] and effect.is_empty():
+		effect = "frost"
 	if arena.coop!=null and arena.coop.host and body!=arena.coop.hero:
 		arena.coop.damage(body,power,source,attacker,true,effect)
 	else:
@@ -97,7 +99,7 @@ func tick(actor: CharacterBody2D,arena: Node2D,delta: float) -> bool:
 		var progress: float = 1.0-state.flight/AIR_TIME
 		actor.position = state.takeoff.lerp(state.landing,smoothstep(0,1,progress))
 		if state.flight<=0:
-			actor.rest = 0.2
+			actor.rest = boss.ICE_RECOVERY
 			arena.get_node("../Effects").world_sound("thump",actor.position)
 			if boss.rng.randf()<0.30:
 				spikes(actor,arena)

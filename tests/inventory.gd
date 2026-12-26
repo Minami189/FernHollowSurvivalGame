@@ -161,7 +161,7 @@ func run() -> void:
 	f.session.state.hunger = 90
 	press(KEY_4)
 	press(KEY_X)
-	f.advance_use(0.46)
+	f.advance_use(1.0)
 	check(f.session.state.hunger==100 and pack.total("berries")==1,"food caps and consumes one")
 	press(KEY_X)
 	check(pack.total("berries")==1,"no waste at full hunger")

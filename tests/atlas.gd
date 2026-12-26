@@ -39,7 +39,7 @@ func run() -> void:
 	var p := world.get_node("Player")
 	check(world.SIZE.x*world.SIZE.y==20*1600*960,"20x playable area")
 	check(Atlas.region(Vector2(4200,-1000))==1 and Atlas.region(Vector2(4200,1600))==2,"east biomes")
-	check(c.enemies.size()==3 and g.plants.size()==42,"encounters populated")
+	check(c.enemies.size()==3 and g.plants.size()>=120,"encounters populated")
 	check(not c.path(Vector2(-2500,-900),Vector2(-2250,-680)).is_empty(),"negative map navigation")
 	for i in 3:
 		var boss = c.enemies[i]

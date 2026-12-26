@@ -179,6 +179,8 @@ func restore(data: Dictionary,trophies: Array) -> void:
 		progress.sites = data.sites.duplicate()
 		if progress.sites.size()==4:
 			progress.sites.append(Atlas.ISLAND)
+		elif progress.sites.size()==5:
+			progress.sites[4] = Atlas.ISLAND
 	drops = data.get("drops",[]).duplicate(true)
 	reviewed = data.get("reviewed",false)
 	rng.state = data.get("rng",rng.state)

@@ -79,13 +79,13 @@ for(let x=0;x<w;x++){
   const weight=east
   const snow=Math.sin(x/34+y/21)+Math.cos(y/15-x/43)+.22*Math.sin(y*.52+x*.34)
   const driftEdge=snow+.18*Math.cos(y/2+x/4)+.2*Math.sin(y/5-x/6)
-  const cover=.41+.56*smooth((driftEdge+1.68)/1.52)
+  const cover=.72+.28*smooth((driftEdge+1.68)/1.52)
   const frost=driftEdge<-.6?[187,208,215]:driftEdge>.87?[242,249,255]:[211,229,240]
   const k=y*(w*4+1)+4*x+1
   const blade=![137,168,153].includes(b[k])
   for(let i=0;i<3;i++){
    const target=frost[i]*(1-south)+[192,88,43][i]*south
-   b[k+i]=Math.round(b[k+i]+weight*((blade?cover*.57:cover)*(1-south)+.49*south)*(target-b[k+i]))
+   b[k+i]=Math.round(b[k+i]+weight*((blade?cover*.76:cover)*(1-south)+.49*south)*(target-b[k+i]))
   }
  }
 }
@@ -120,13 +120,13 @@ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
 // Old guardian sites. Broken flagstones mark the perimeter of the fighting space.
 const rooms=JSON.parse(fs.readFileSync('outputs/.godot/rooms.json'))
 require('./shore.cjs')({w,h,rect,oval,line,rand,r,pick,mireEdge,frostEdge,ashEdge})
-rooms.forEach(([X,Y,outline],zone)=>{
- const cx=(X+3900)/2,cy=(Y+8000)/2
+function guardianFloor([X,Y,outline],zone){
+ const cx=zone===1?320:(X+3900)/2,cy=zone===1?320:(Y+8000)/2
  const {sin,cos,atan2,hypot}=Math
- for(let y=-307;y<=307;y++)for(let x=-307;x<=307;x++){
+ for(let y=-307;y<=(zone===1?581:307);y++)for(let x=-307;x<=307;x++){
   const a=atan2(y,x),d=hypot(x,y),rim=outline[(Math.round(a*360/Math.PI)+720)%720]/2
   const wave=sin(x/17+y/24)+cos(y/9-x/15)+.45*sin(x/5+y/7)
-  const edge=rim-d+wave*2,opacity=smooth((edge+24)/16)
+  const edge=(zone===1&&y>158?Math.max(rim-d,50-Math.abs(x)):rim-d)+wave*2,opacity=smooth((edge+24)/16)
   if(!opacity)continue
   let color
   if(zone===0){
@@ -174,7 +174,8 @@ rooms.forEach(([X,Y,outline],zone)=>{
    line(x,y,u,v,'254d74',2);line(x,y,u,v,'70b7d5');x=u;y=v
   }
  }
-})
+}
+rooms.forEach((site,i)=>{if(i!==1)guardianFloor(site,i)})
 // Split the world into independently culled terrain sections and a small atlas.
 const full=b,stride=w*4+1
 for(let row=0;row<4;row++)for(let col=0;col<4;col++){
@@ -191,6 +192,10 @@ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
  b.writeUInt32LE(full.readUInt32LE(from),to)
 }
 save('woodlands')
+start(640,910)
+rect(0,0,w,h,'0d162e')
+guardianFloor(rooms[1],1)
+save('rime_floor')
 
 
 // Ice vaults wrap the north and south walls of the cave.

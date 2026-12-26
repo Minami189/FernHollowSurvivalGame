@@ -69,8 +69,9 @@ func restore(record: Dictionary) -> void:
 	$"../Combat".trials.restore(data.get("trials",{}),data.field.bosses)
 	$"../Combat".trials.apply_stats($"../Combat",true)
 	session.state.restore(data.life)
-	$"../Combat".weather.cracks.clear()
-	$"../Combat".weather.timer = 9.0
+	$"../Combat".weather = preload("res://scripts/biome_weather.gd").new()
+	hero.immobilized = false
+	hero.frost_slow = false
 	hero.get_node("Camera").offset = Vector2.ZERO
 	hero.chilled = false
 	session.fire.visible = data.get("fire_present",true)
@@ -126,6 +127,7 @@ func resume(index: int) -> bool:
 
 func restart() -> void:
 	restore(dawn)
+	$"../Combat".halls.rollback($"../Combat")
 	if persist(dawn):
 		field.tell("Day %d   •   Back at dawn"%session.state.day)
 

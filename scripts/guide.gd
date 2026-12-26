@@ -258,7 +258,7 @@ func text_at(x: int,y: int,value: String,color := DIM,px := 14) -> void:
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
 func project(p: Vector2) -> Vector2:
-	return MAP.position+(p-Atlas.BOUNDS.position)/Atlas.BOUNDS.size*MAP.size
+	return MAP.position+(Atlas.surface(p)-Atlas.BOUNDS.position)/Atlas.BOUNDS.size*MAP.size
 
 var atlas_texture: ImageTexture
 
@@ -340,9 +340,9 @@ func draw_map() -> void:
 		var dock := project(water.fords[i])
 		draw_rect(Rect2(dock-Vector2(6,6),Vector2(12,12)),PAPER)
 		draw_rect(Rect2(dock-Vector2(4,4),Vector2(8,8)),MINT if i==0 else GOLD)
-		var name_at := Vector2(47,162+[1,0,2][i]*55)
+		var name_at := Vector2(47,162+[1,0][i]*55)
 		draw_line(name_at+Vector2(128,-4),dock,Color("e7dbcd80"),1)
-		text_at(57,int(name_at.y)+18,["Wide shallows","Guarded vault","Wild grove"][i],DIM,12)
+		text_at(57,int(name_at.y)+18,["Wide shallows","Guarded vault"][i],DIM,12)
 		draw_string(ThemeDB.fallback_font,name_at,water.NAMES[i],HORIZONTAL_ALIGNMENT_CENTER,120,14,MINT if i==0 else GOLD)
 	for plant in garden.plants:
 		if not exploration.known(plant.position):

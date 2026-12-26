@@ -219,7 +219,7 @@ func follow_point(hero: Vector2,delta: float,index: int,reach: float) -> Vector2
 	for i in 16:
 		var distance := radius if i%2==0 else leash*0.96
 		var candidate := hero+Vector2.RIGHT.rotated(phase+i*TAU/16)*distance
-		if not Atlas.BOUNDS.grow(-16).has_point(candidate) or not garden.arena.clear_path(hero,candidate):
+		if not (Atlas.BOUNDS.grow(-16).has_point(candidate) or Atlas.in_cave(candidate)) or not garden.arena.clear_path(hero,candidate):
 			continue
 		var motion := candidate-position
 		var score := -candidate.distance_to(preferred)*(0.18 if kite else 0.65)-motion.length()*0.15

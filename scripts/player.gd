@@ -13,6 +13,8 @@ var grass_time := 0.0
 var slow_time := 0.0
 var recoil := Vector2.ZERO
 var aim := Vector2.RIGHT
+var frost_slow := false
+var immobilized := false
 var chilled := false
 var dash_bars := 7
 var speed_bonus := 0
@@ -41,7 +43,7 @@ func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> vo
 		movement = Vector2.ZERO
 		dash = false
 		dash_left = 0
-	if grass_time>0:
+	if grass_time>0 or immobilized:
 		velocity = Vector2.ZERO
 		dash_left = 0
 		recoil = Vector2.ZERO
@@ -64,6 +66,8 @@ func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> vo
 	velocity = movement.limit_length() * (settings.walk_speed+speed_bonus) * (0.9 if Atlas.wading(position) else 1.0)
 	if burst > 0.0:
 		velocity = velocity.lerp(_dash_direction * settings.dash_speed, burst / delta)
+	if frost_slow:
+		velocity *= 0.7
 	velocity += recoil
 	recoil = recoil.move_toward(Vector2.ZERO,1600.0*delta)
 	move_and_slide()

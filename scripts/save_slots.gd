@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION := 15
+const VERSION := 16
 var map_template := {}
 var legacy_bank: Callable
 const MAGIC := 0x46535231
@@ -94,7 +94,7 @@ func read(path: String) -> Dictionary:
 			var flags: Variant = state.field.get("bridges")
 			if flags is Array and flags.size()==6:
 				state.field.bridges = [flags[0],flags[2],flags[4]]
-	if version in [9,10,11,12,13,14] and not map_template.is_empty():
+	if version in [9,10,11,12,13,14,15] and not map_template.is_empty():
 		for state in [data.dawn,data.resume]:
 			if not state is Dictionary or not state.get("field") is Dictionary or not state.field.get("sites") is Dictionary:
 				return {}
@@ -119,6 +119,8 @@ func read(path: String) -> Dictionary:
 						if old_boss.has(attr):
 							moved[attr] = old_boss[attr]
 					state.combat.actors[id] = moved
+			if version in [13,14,15]:
+				upgrade_marsh(state)
 			if version<13 and state.get("map_cover") is PackedByteArray:
 				state.map_cover = preload("res://scripts/exploration.gd").expand(state.map_cover)
 			if legacy_bank.is_valid() and state.get("hero") is Dictionary:
@@ -324,7 +326,7 @@ func commit(slot: int,dawn: Dictionary,resume: Dictionary) -> bool:
 		if old:
 			old.seek(4)
 			var prior := old.get_32()
-			var backup := source+(".before-flood" if prior==14 else ".before-headwaters" if prior==13 else ".before-riverlands" if prior>=10 else ".before-arena-update" if prior==9 else ".before-crossroads")
+			var backup := source+(".before-north-marsh" if prior==15 else ".before-flood" if prior==14 else ".before-headwaters" if prior==13 else ".before-riverlands" if prior>=10 else ".before-arena-update" if prior==9 else ".before-crossroads")
 			if prior<VERSION and not FileAccess.file_exists(backup):
 				if DirAccess.copy_absolute(source,backup)!=OK:
 					return false
@@ -337,6 +339,46 @@ func commit(slot: int,dawn: Dictionary,resume: Dictionary) -> bool:
 	error = ""
 	return true
 
+
+func upgrade_marsh(state: Dictionary) -> void:
+	# Removing two ponds shifted every volcanic pit's index.
+	var wild: Variant = state.combat.get("wild")
+	if wild is Dictionary and wild.get("pit_days") is Dictionary:
+		var remapped := {}
+		for key in wild.pit_days:
+			if key is int and key>=5:
+				remapped[key-2] = wild.pit_days[key]
+		wild.pit_days = remapped
+	if not state.field.get("garden") is Array or not wild is Dictionary:
+		return
+	var plants: Array = state.field.garden
+	var occupied := PackedVector2Array()
+	var remaining: int = map_template.field.garden.size()
+	for row in plants:
+		if not row is Array or row.size()<3 or not row[1] is Vector2:
+			return
+		occupied.append(row[1])
+		if row[2]:
+			remaining -= 1
+	if wild.get("regrowth") is Array:
+		for seed in wild.regrowth:
+			if seed is Dictionary and seed.get("pos") is Vector2:
+				occupied.append(seed.pos)
+				remaining -= 1
+	for row in map_template.field.garden:
+		if remaining<=0:
+			break
+		if not row[2] or row[1].distance_to(state.get("campfire",Vector2(800,480)))<640:
+			continue
+		var clear := true
+		for pos in occupied:
+			if pos.distance_squared_to(row[1])<10000:
+				clear = false
+				break
+		if clear:
+			plants.append(row.duplicate(true))
+			occupied.append(row[1])
+			remaining -= 1
 
 func upgrade_guest(guest: Dictionary,legacy_fog: bool) -> void:
 	legacy_bank.call(guest)

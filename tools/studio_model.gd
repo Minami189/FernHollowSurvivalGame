@@ -75,7 +75,7 @@ func select_at(p: Vector2,r: float,tool: String) -> bool:
 				r = d
 				pick(key,i)
 	if tool in ["MOVE","SPANS"]:
-		for i in 3:
+		for i in water.fords.size():
 			var d := p.distance_to(water.fords[i])
 			if d<r:
 				r = d
@@ -192,7 +192,10 @@ func problem() -> String:
 	for key in ["LAIRS","VAULTS","GROVES","LAB"]:
 		for i in data[key].size():
 			var p: Vector2 = data[key][i]
-			if water.touches_water(p,38):
+			var landing: bool = key=="LAIRS" and i==1
+			if landing and water.touches_water(p+Vector2.UP*36,20):
+				return "Keep the ladder landing clear of ice holes."
+			if water.touches_water(p,18 if landing else 38):
 				return "%s %d overlaps water or a pit." % [NAMES[key],i+1]
 			if key in ["LAIRS","VAULTS"] and Atlas.region(p)!=i:
 				return "%s %d is outside its biome." % [NAMES[key],i+1]

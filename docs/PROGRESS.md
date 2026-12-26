@@ -1,16 +1,30 @@
 [Exploration and five-night balance](STAGE_10_11.md) • [Dedicated multiplayer](COOP.md)
 
-# Phases 3 and 4
+# Winter encounters
+
+The surface marker for Rimefang anchors the northern lip of an ice chasm. The ladder descends along the back wall. Moving the marker also moves the collision strips. Regenerate banks and terrain after edits. Swamp lily pads grow in staggered groups over a continuous closed barrier. Atlas.home(1) is the underground encounter. The cave uses separate collision and a baked crystal floor in assets/rime_floor.png. Run the existing terrain generator when editing its outline. The main atlas projects underground players onto the ladder.
+
+Boss entrance timers travel with the existing room snapshots. The host decides when to wake or reset a guardian. Clients draw the room, block movement and display the boss bar locally. The storm schedule follows the shared day clock. Cold and shelter are local to each player.
+
+Run tests/winter.gd for storm, shelter, freeze, travel, barrier and checkpoint checks. The three-player tests/arena_party.gd scenario checks two guests combining damage to interrupt Furball and keeps the host outside while the guests go down one at a time. Confirm the lily pad barrier stays closed for the surviving guest and open after the second falls.
+
+# Northern Mirewood
+
+Reed Narrows and its side ponds, sign and path are retired. Verify open ground at (723, -744), two optional fords, and the reward route from Lantern Island through the grove to Swamp Puppy. Wild planting now tries 96 scattered sites plus two per grove, with additional coverage near paths. The host still generates the shared roster.
+
+Version 16 migrates older guardian homes, adjusts saved pit indices for the two removed pools and fills gaps in existing woodland populations while reserving pending regrowth. Version 15 gets a .before-north-marsh backup when replaced. In a two-player session walk through Willow Ford and listen for local and nearby splashes, then move apart to check attenuation.
+
+# Previous phases 3 and 4
 
 Mirewood now has continuous shallows, deep pockets, an island grove and a reward camp that activates shared ferry travel. The terrain bake blends both sides of a submerged depth boundary independently of the shoreline. See docs/ATLAS.md for the new camp and weather rules.
 
 Save version 15 rebuilds affected site lists, preserves shared storage and adds the island to older four-camp saves. The original fire's presence is saved separately. Additional fires use the existing building records. The host schedules Cinder Vale hazards and applies hits to players still in range. Match client and host versions.
 
-Run tests/floodplain.gd for routes, island rewards, fire lifecycle, saving, cold and quakes. Run tests/flood_party.gd with separate host and guest profiles to check shared camp actions, reward unlock and quake warnings. Inspect the shallow transition at (723, -744) and the basin around (-1940, -4900).
+Run tests/floodplain.gd for routes, island rewards, fire lifecycle, saving, cold and quakes. Run tests/flood_party.gd with separate host and guest profiles to check shared camp actions, reward unlock and quake warnings. Inspect the shallow transition at (1440, -1260) and the basin around (-1940, -5280).
 
 # Open waterways and co-op chunks
 
-The three fords now cross short streams. Biome boundaries control climate independently. There are 75 pool shapes including marsh water, ice canyons and pits. Tests in tests/progression.gd close all three fords together and check dry routes to every grove, vault and lair.
+At this stage three fords crossed short streams. Biome boundaries control climate independently. There are 75 pool shapes including marsh water, ice canyons and pits. Tests in tests/progression.gd close all three fords together and check dry routes to every grove, vault and lair.
 
 Save version 14 updates resource placement, relocates surviving guardians with their remaining HP and checks player positions against new ponds. Version 13 files get a .before-headwaters backup on replacement. Use matching host and guest versions.
 

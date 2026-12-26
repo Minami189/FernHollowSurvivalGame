@@ -128,7 +128,19 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	if active and move=="gurgle":
 		# The individual bubbles carry damage after the cone warning ends.
 		pass
-	elif move in ["claw","ravage","screech","gurgle"]:
+	elif move in ["claw","ravage"]:
+		var center := target-b.direction*Guardian.ARC_RADIUS
+		var start := spin-Guardian.ARC_HALF
+		var stop := spin+Guardian.ARC_HALF
+		v.draw_arc(center,Guardian.ARC_RADIUS,start,stop,36,fill,Guardian.ARC_WIDTH*2)
+		for r in [Guardian.ARC_RADIUS-Guardian.ARC_WIDTH,Guardian.ARC_RADIUS+Guardian.ARC_WIDTH]:
+			v.draw_arc(center,r,start,stop,36,edge,2)
+		for a in [start,stop]:
+			var d := Vector2.RIGHT.rotated(a)
+			v.draw_line(center+d*(Guardian.ARC_RADIUS-Guardian.ARC_WIDTH),center+d*(Guardian.ARC_RADIUS+Guardian.ARC_WIDTH),edge,2)
+		for i in 3:
+			v.draw_arc(center,Guardian.ARC_RADIUS+14*(i-1),start,lerpf(start,stop,progress),28,SNOW,5 if active else 1)
+	elif move in ["screech","gurgle"]:
 		var half := b.half_angle()
 		var fan := PackedVector2Array([Vector2.ZERO])
 		for i in 31:
@@ -139,10 +151,7 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 		for i in 3:
 			var wave := fposmod(t*2+i/3.0,1) if active else progress
 			var r := radius*wave
-			if move in ["screech","gurgle"] or not active:
-				v.draw_arc(Vector2.ZERO,maxf(1,r),spin-half,spin+half,28,Color(tone,0.8),3)
-			else:
-				v.draw_arc(Vector2.ZERO,radius-i*11,spin-half,spin+half,28,SNOW,4)
+			v.draw_arc(Vector2.ZERO,maxf(1,r),spin-half,spin+half,28,Color(tone,0.8),3)
 	elif move=="bite":
 		var length := 196
 		var width := 32
@@ -199,44 +208,51 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	projectiles(v,actor)
 	if b.hidden():
 		return
-	if b.enraged:
+	var sleeping: bool = actor.species in ["stag","queen"] and move=="" and not b.room.state.get("awake",false)
+	var opening: bool = actor.species in ["stag","queen"] and b.room.state.get("intro",0.0)>0
+	if b.enraged and not sleeping and not opening:
 		aura(v,actor.species,clock,b.burst)
 	var wet: bool = actor.species=="stag" and Atlas.wading(actor.position)
 	v.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*Guardian.BODY_SCALE)
-	if not wet:
-		v.draw_rect(Rect2(-32,2,64,9),Color("301d2f55"))
+	var shadow := 43.0 if b.rolling() else 32.0
+	v.draw_circle(Vector2.ZERO,shadow,Color("20203938"))
 	var tint := Color(32,32,32) if actor.flash>0 else Color.WHITE
 	if move=="furball" and active:
 		v.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*radius/42.0)
 		v.draw_circle(Vector2.ZERO,36,Color("373853"))
 		v.draw_circle(Vector2.ZERO,33,Color.WHITE if actor.flash>0 else Color("afc7e0"))
 		for i in 7:
-			var angle := clock*8*Guardian.attack_rate(actor.species)+i*TAU/7
+			var angle := t*8.0/Guardian.ICE_TEMPO+i*TAU/7
 			var tip := Vector2.RIGHT.rotated(angle)*27
 			v.draw_circle(tip,9,Color("f6faff"))
 			v.draw_arc(tip*0.48,16,angle,angle+2.1,10,Color("64708f"),4)
-		if b.enraged:
-			red_eye(v,Vector2(0,-9).rotated(clock*8*Guardian.attack_rate(actor.species)))
 	elif move=="breach" and active and Guardian.diving(t):
 		v.draw_circle(Vector2.ZERO,33,Color("48232b"))
 		v.draw_arc(Vector2.ZERO,28,0,TAU,26,FIRE,4)
 	else:
-		var bob := sin(clock*(12 if actor.velocity.length()>1 else 3))
-		var scale_y := 2.0+0.06*bob
-		if move=="breach" and active:
-			scale_y *= 0.76+0.35*sin(t*TAU*1.6)
-		if move=="appetite" and active:
-			scale_y += 1.1*sin(PI*t/0.62)
-		var lunge := b.direction*16*sin(progress*PI) if not active else Vector2.ZERO
-		if b.room.state.flight>0:
-			lunge.y = 108*sin(PI*b.room.state.flight/Guardian.Events.AIR_TIME)
-			scale_y *= 1.12
+		var pose := b.body_pose(actor,clock,t)
+		var lunge := Vector2(pose.x,pose.y)
+		var scale_y := pose.z
+		var rising := b.wake_progress()
+		var sprite: String = actor.species
+		if sleeping or opening:
+			if rising<0.22:
+				sprite = actor.species+"_asleep"
+			elif rising<0.34:
+				sprite = actor.species+"_blink"
+		elif actor.species=="maw" and move=="" and rising<1:
+			if rising>0:
+				aura(v,actor.species,clock,1.0-rising)
+			for k in 3:
+				var f := fposmod(clock*0.48+k/3.0,1)
+				v.draw_set_transform(Vector2.ZERO,0,Vector2(1,0.46))
+				v.draw_arc(Vector2.ZERO,48+f*(42+100*rising),0,TAU,40,Color(tone,1-f),3)
 		v.draw_set_transform(-lunge,0,Vector2(-b.facing,1)*Guardian.BODY_SCALE)
 		if wet:
 			wading_puppy(v,scale_y,clock,tint)
 		else:
-			Art.draw(v,actor.species,Vector2(0,7),Vector2(2,scale_y),tint)
-		if b.enraged:
+			Art.draw(v,sprite,Vector2(0,7),Vector2(2,scale_y),tint)
+		if b.enraged and not sleeping and not opening:
 			var size := Art.sprite(actor.species).get_size()
 			var foot := roundf(2*sin(clock*3)) if wet else 7.0
 			var top := foot-roundf((size.y-(7 if wet else 0))*scale_y)
@@ -249,25 +265,12 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	v.draw_set_transform(Vector2.ZERO)
 	if active and move in ["gurgle","bite"]:
 		mouth(v,move,spin,t,b)
-	var label: String = Atlas.FAUNA[actor.species][0]
-	if b.room.state.flight>0:
-		label = "Leap"
-	if move!="":
-		label = "Lily torrent" if b.room.state.stream else move.capitalize()
-		if b.extras.size()==2:
-			label = "Triple "+label
-		elif not b.extras.is_empty() and b.extras[0].move==move:
-			label = "Twin "+label
-		if b.double_ready or b.follow_up:
-			label += " ×2"
-	elif not b.extras.is_empty():
-		label = ""
-	for cast in b.extras:
-		if cast.move!=move:
-			label += (" + " if label!="" else "")+cast.move.capitalize()
-	v.draw_set_transform(Vector2(0,-label_shift(actor)))
-	v.draw_string_outline(ThemeDB.fallback_font,Vector2(-90,-96),label,HORIZONTAL_ALIGNMENT_CENTER,180,15,4,Color("382336"))
-	v.draw_string(ThemeDB.fallback_font,Vector2(-90,-96),label,HORIZONTAL_ALIGNMENT_CENTER,180,15,Color("fff0bb"))
+	if not b.room.state.get("awake",false) and move=="":
+		if actor.species!="maw":
+			for i in 3:
+				var age := fposmod(clock*0.45+i/3.0,1.0)
+				v.draw_string(ThemeDB.fallback_font,Vector2(29+age*28,(-86 if sleeping else -49)-age*48),"Z",HORIZONTAL_ALIGNMENT_LEFT,-1,12+int(age*10),Color("feffff",1-age))
+		return
 
 static func mouth(v: Node2D,move: String,spin: float,t: float,b: Guardian) -> void:
 	v.draw_set_transform(Vector2.ZERO,spin)

@@ -8,8 +8,8 @@ extends Resource
 @export var extra_per_day := 4
 @export var wild_cap := 62
 @export var den_count := 12
-@export var grove_plants := 1
-@export var scattered_plants := 32
+@export var grove_plants := 2
+@export var scattered_plants := 96
 @export_range(0.0,1.0) var outer_bias := 0.78
 @export_group("Night")
 @export var warning_seconds := 12.0

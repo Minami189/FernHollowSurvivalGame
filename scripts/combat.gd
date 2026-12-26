@@ -7,6 +7,7 @@ const Plant = preload("res://scripts/plant.gd")
 const Vitality = preload("res://scripts/vitality.gd")
 const Pack = preload("res://scripts/pack.gd")
 const Item = preload("res://scripts/item.gd")
+const BossTarget = preload("res://scripts/boss_target.gd")
 const Briar = preload("res://scenes/briar.tscn")
 const MIN_WALK_RATIO := 0.85
 const CELL := 20
@@ -55,7 +56,10 @@ var blade := ""
 var spread := 0.0
 var reach := 0.0
 
+var halls := preload("res://scripts/boss_halls.gd").new()
+
 func _ready() -> void:
+	add_child(halls)
 	survival.hurt.connect(func() -> void: preload("res://scripts/hit_flash.gd").show(player.get_node("Avatar")))
 	field.site_changed.connect(func(_key: String) -> void: dirty = true)
 
@@ -84,6 +88,8 @@ func _spawn(id: String, point: Vector2, species := "briar") -> CharacterBody2D:
 	creature.position = point
 	creature.name = id
 	add_child(creature)
+	if creature.boss:
+		creature.position = Atlas.resting_point(id,creature.home)
 	enemies.append(creature)
 	return creature
 
@@ -147,6 +153,13 @@ func restore(data: Dictionary) -> void:
 		actor.push = record.get("push",Vector2.ZERO)
 		actor.charge = record.get("charge",Vector2.ZERO)
 		actor.position = record.position
+		if id=="queen" and not Atlas.in_cave(actor.home):
+			actor.home = Atlas.CAVE
+			actor.position = Atlas.CAVE
+			actor.route.clear()
+			actor.boss = preload("res://scripts/guardian.gd").new()
+		if actor.boss and not actor.boss.room.state.get("awake",false) and id in ["stag","queen"]:
+			actor.position = Atlas.resting_point(id,actor.home)
 		actor.life.current = record.hp
 		if actor.boss:
 			actor.life.current = clampf(record.hp*actor.life.maximum/float(record.get("hp_cap",Atlas.FAUNA[actor.species][3])),0,actor.life.maximum)
@@ -210,6 +223,8 @@ func update_grid() -> void:
 
 # Raiders may plan through destructible defenses, never through rivers.
 func raid_route(start: Vector2,end: Vector2) -> PackedVector2Array:
+	if Atlas.in_cave(start) or Atlas.in_cave(end):
+		return PackedVector2Array()
 	update_grid()
 	for cell in walls:
 		grid.set_point_solid(cell,false)
@@ -225,6 +240,12 @@ func raid_route(start: Vector2,end: Vector2) -> PackedVector2Array:
 	return result
 
 func path(start: Vector2, end: Vector2,partial := true) -> PackedVector2Array:
+	if Atlas.in_cave(start) or Atlas.in_cave(end):
+		if not (Atlas.in_cave(start) and Atlas.in_cave(end)):
+			return PackedVector2Array()
+		if clear_path(start,end):
+			return PackedVector2Array([end])
+		return PackedVector2Array([Atlas.CAVE+Vector2(0,350),end])
 	update_grid()
 	var from := Vector2i((start/CELL).floor())
 	var was_solid := grid.is_point_solid(from)
@@ -243,13 +264,17 @@ func boss_hit(body: CharacterBody2D,amount: float,source: Vector2,attacker: Stri
 	var health: float = survival.health
 	if body.dash_left<=0 and body.shield_time<=0:
 		hurt_player(amount,source,attacker)
-	player = previous
 	if survival.health>=health:
+		player = previous
 		return
 	match effect:
 		"tail": body.recoil *= sqrt(5.0)
-		"furball": body.stun_time = 0.42
+		"furball": body.stun_time = maxf(body.stun_time,0.42)
 		"rift": body.slow_time = maxf(2.4,body.slow_time)
+
+	if attacker==Atlas.FAUNA.queen[0]:
+		weather.stack(self)
+	player = previous
 
 func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knockback := true) -> void:
 	if coop!=null and coop.host and player!=coop.hero:
@@ -283,6 +308,8 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF, scaled := false) -> void:
 	if enemy not in enemies or (enemy.boss and enemy.boss.hidden()):
 		return
+	if enemy.boss and enemy.boss.room.state.get("awake",false) and enemy.species in ["stag","queen"] and not Atlas.inside(enemy,player.position):
+		return
 	if not scaled:
 		amount = trials.damage(amount,player_hit)
 	if coop!=null and not coop.host:
@@ -290,10 +317,14 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		enemy.life.current = maxf(0,enemy.life.current-amount)
 		enemy.flash = 0.5
 		return
+	var before_hit: float = enemy.life.current
 	if not enemy.life.hit(Vitality.Team.PLAYER,amount):
 		return
 	if enemy.boss:
 		enemy.boss.quiet_seconds = 0.0
+		halls.wake(enemy,self)
+		if enemy.boss.damage_roll(enemy,before_hit-enemy.life.current):
+			$"../Effects".world_sound("ice_hit",enemy.position)
 	elif player_hit and enemy.origin!="retreat" and player.position.distance_to(enemy.position)<=enemy.stats.forget:
 		enemy.chase = 0.0
 		enemy.going_home = false
@@ -355,7 +386,7 @@ func in_melee(target: Vector2,pad: float,close_fallback := true) -> bool:
 	return offset.length()<=reach+pad and ((close_fallback and offset.length()<pad) or absf(dir.angle_to(offset))<=spread)
 
 func attack() -> void:
-	if field.use_left>0 or player.stun_time>0 or player.grass_time>0 or garden.active or recovery > 0 or field.opened or survival.health <= 0:
+	if player.immobilized or field.use_left>0 or player.stun_time>0 or player.grass_time>0 or garden.active or recovery > 0 or field.opened or survival.health <= 0:
 		return
 	var slot: Dictionary = field.bag.slots[field.selected]
 	if slot.is_empty():
@@ -392,6 +423,10 @@ func attack() -> void:
 		var targets: Array[CharacterBody2D] = []
 		for creature in enemies:
 			if creature.life.current<=0 or (creature.boss and creature.boss.hidden()):
+				continue
+			if creature.boss:
+				if player.position.distance_to(creature.position)<=reach+260 and BossTarget.new(creature).melee(self) and clear_path(player.position,creature.position):
+					targets.append(creature)
 				continue
 			if creature.attached or in_melee(creature.position,18.0*creature.get_node("Shape").scale.x):
 				if creature.attached or clear_path(player.position,creature.position):
@@ -434,7 +469,25 @@ func _unhandled_input(event: InputEvent) -> void:
 
 var weather := preload("res://scripts/biome_weather.gd").new()
 
+func weapon_ray(query: PhysicsRayQueryParameters2D) -> Dictionary:
+	var ignore := query.exclude
+	var target := {}
+	for actor in get_tree().get_nodes_in_group("guardian_bodies"):
+		if actor.get_parent()!=self or actor.is_queued_for_deletion():
+			continue
+		ignore.append(actor.get_rid())
+		if actor.boss.hidden() or actor.life.current<=0 or actor.position.distance_to(query.from)>260+query.from.distance_to(query.to):
+			continue
+		var contact := BossTarget.new(actor).segment(query.from,query.to)
+		if contact.is_finite():
+			query.to = contact
+			target = {"position":contact,"collider":actor}
+	query.exclude = ignore
+	var hit := get_world_2d().direct_space_state.intersect_ray(query)
+	return target if hit.is_empty() else hit
+
 func _physics_process(delta: float) -> void:
+	halls.sync(self)
 	weather.tick(self,delta)
 	implants.tick(self,delta)
 	trials.tick(self,delta)
@@ -462,7 +515,7 @@ func _physics_process(delta: float) -> void:
 				query.exclude = [$"../Waters".get_rid()]
 				break
 		query.hit_from_inside = true
-		var hit := get_world_2d().direct_space_state.intersect_ray(query)
+		var hit := weapon_ray(query)
 		var struck := false
 		for j in wild.dens.size():
 			var den: Dictionary = wild.dens[j]
@@ -502,6 +555,10 @@ func _physics_process(delta: float) -> void:
 					creature.victim_id = 0
 		if creature.boss:
 			creature.boss.recover(creature,delta)
+			if not halls.fighting(creature,self,delta):
+				if coop!=null:
+					player = coop.hero
+				continue
 		if creature.boss or creature.stunned>0 or creature.grass_time>0 or creature.origin in ["wave","retreat","founder","keeper","resident_den"] or creature.position.distance_squared_to(player.position)<1100000 or creature.alerted:
 			creature.advance(delta,self)
 		if coop!=null:

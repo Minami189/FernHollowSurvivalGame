@@ -5,6 +5,7 @@ const BOUNDS := Rect2(-3900,-8000,14400,14400)
 const REGIONS := ["Mirewood","Honeyfen","Cinder Vale"]
 const ICE_ARENA_SCALE := 1.68
 const LILY := Vector2(-104,-94)
+const PUPPY_REST := LILY+Vector2(0,22)
 
 static func arena_scale(species: String) -> float:
 	return {"stag":1.44,"queen":ICE_ARENA_SCALE,"maw":1.65}.get(species,1.0)
@@ -19,7 +20,9 @@ static func rim(id: String,a: float) -> float:
 
 static func inside(actor: Node2D,p: Vector2) -> bool:
 	var offset: Vector2 = p-actor.home
-	return offset.length()<=rim(actor.species,offset.angle())+15
+	if actor.species=="queen" and actor.home==CAVE and offset.y>ICE_GATE:
+		return false
+	return offset.length()<=rim(actor.species,offset.angle())+(0 if actor.species=="stag" else 15)
 
 static func arena_limit(actor: Node2D,p: Vector2,margin: float) -> Vector2:
 	var offset: Vector2 = p-actor.home
@@ -133,18 +136,18 @@ static func travel_lane(p: Vector2) -> bool:
 	return trail_distance(p)<68
 
 # Shared by the terrain bake and movement. Leave hummocks for the grove and cache.
-const ISLAND := Vector2(-980,-5310)
+const ISLAND := Vector2(-1800,-4590)
 static var flood := {}
 static func build_flood() -> void:
 	flood.clear()
-	var home: Vector2 = LAIRS[0]
-	for row in range(floori((home.y-1700)/8),ceili((home.y+1650)/8)):
+	var home := Vector2(-1940,-5280)
+	for row in range(floori((home.y-2230)/8),ceili((home.y+1650)/8)):
 		var y := row*8.0+4
-		var t := (y-home.y)/1660.0
+		var t := (y-home.y)/(2230.0 if y<home.y else 1660.0)
 		var width := sqrt(maxf(0,1-t*t))*(1560+130*sin(y/168)+54*cos(y/57)+16*sin(y/13))
 		var x := home.x+155*t+100*sin(y/289)+47*sin(y/76)
 		var spans := [Vector2(maxf(BOUNDS.position.x+70,x-width),x+width)]
-		for island in [ISLAND,Vector2(-2910,-5850),Vector2(-2380,-3890)]:
+		for island in [ISLAND,Vector2(-2500,-5120),Vector2(-2410,-4010)]:
 			var dy: float = (y-island.y)/176.0
 			if absf(dy)>=1:
 				continue
@@ -187,7 +190,33 @@ static func bank(i: int,t: float) -> float:
 			return lerpf(a.y,b.y,clampf((t-a.x)/(b.x-a.x),0,1))
 	return points.back().y if i==1 else points.back().x
 
+const RIME_REST := Vector2(0,-286)
+
+static func resting_point(id: StringName,center: Vector2) -> Vector2:
+	match id:
+		"stag": return center+PUPPY_REST
+		"queen": return center+RIME_REST
+	return center
+
+const ICE_GATE := 455.0
+const CAVE := Vector2(7400,-11000)
+const RETURN_LADDER := CAVE+Vector2(0,1090)
+
+static func in_cave(p: Vector2) -> bool:
+	return Rect2(CAVE-Vector2(620,560),Vector2(1240,1740)).has_point(p)
+
+static func playable(p: Vector2) -> bool:
+	return BOUNDS.has_point(p) or in_cave(p)
+
+static func surface(p: Vector2) -> Vector2:
+	return LAIRS[1] if in_cave(p) else p
+
+static func home(i: int) -> Vector2:
+	return CAVE if i==1 else LAIRS[i]
+
 static func region(p: Vector2) -> int:
+	if in_cave(p):
+		return 1
 	if p.x>=bank(2,p.y):
 		return 2
 	if p.x>=bank(0,p.y) and p.y<bank(1,p.x):

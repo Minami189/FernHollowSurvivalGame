@@ -21,6 +21,9 @@ static func fanfare() -> AudioStreamWAV:
 	return music
 
 static var SOUNDS := {
+	"frost":preload("res://assets/sounds/frost.wav"),
+	"blizzard":preload("res://assets/sounds/blizzard.wav"),
+	"hurt":preload("res://assets/sounds/hurt.wav"),
 	"victory":fanfare(),
 	"wave_call": preload("res://assets/music/wave_call.wav"),
 	"fire": preload("res://assets/sounds/fire.wav"),
@@ -40,6 +43,7 @@ static var SOUNDS := {
 	"spore": preload("res://assets/sounds/spore.wav"),
 	"swing": preload("res://assets/sounds/swing.wav"),
 	"grass": preload("res://assets/sounds/grass.wav"),
+	"wade": preload("res://assets/sounds/wade0.wav"),
 	"dirt": preload("res://assets/sounds/dirt.wav"),
 	"boil": preload("res://assets/sounds/boil.wav"),
 	"saw": preload("res://assets/sounds/saw.wav"),
@@ -58,6 +62,13 @@ static var GRASS_STEPS := [
 	preload("res://assets/sounds/grass4.wav"),
 	preload("res://assets/sounds/grass5.wav"),
 ]
+static var WADE_STEPS := [
+	SOUNDS.wade,
+	preload("res://assets/sounds/wade1.wav"),
+	preload("res://assets/sounds/wade2.wav"),
+	preload("res://assets/sounds/wade3.wav")
+]
+var wade_index := [0,2]
 var grass_index := 0
 const COLORS := {
 	"wood": ["8e4b29","e5a253","ffe4a0"],
@@ -81,6 +92,7 @@ var offset := Vector2.ZERO
 @onready var field := $"../Foraging"
 
 func _ready() -> void:
+	$"../Session".state.hurt.connect(player_sound.bind("hurt"))
 	$"../Session".state.healed.connect(_heal.bind($"../Player"))
 	$"../Session".state.darkness_hit.connect(func() -> void:
 		_sound("growl",-4)
@@ -99,7 +111,7 @@ func _ready() -> void:
 		voice.stream = SOUNDS[kind]
 		if kind in ["growl","claw"]:
 			voice.process_mode = Node.PROCESS_MODE_ALWAYS
-		voice.max_polyphony = 2
+		voice.max_polyphony = 3 if kind=="frost" else 2
 		voice.name = kind
 		add_child(voice)
 		voices[kind] = voice
@@ -140,7 +152,7 @@ func _plant_effect(cue: String, point: Vector2, tint: Color) -> void:
 func distance_gain(point: Vector2) -> float:
 	return 1.0-smoothstep(80.0,620.0,point.distance_to(field.player.position))
 
-const PLAYER_CUES := ["grass","dirt","swing","spore","eat","fire","boil","saw","thump"]
+const PLAYER_CUES := ["hurt","grass","dirt","wade","swing","spore","eat","fire","boil","saw","thump"]
 func player_sound(kind: String) -> void:
 	_sound(kind)
 	var net = field.network()
@@ -162,14 +174,18 @@ func _sound(kind: String, attenuation := 0.0, remote := false) -> void:
 	if DisplayServer.get_name()=="headless":
 		return
 	var voice: AudioStreamPlayer = remote_voices[kind] if remote else voices[kind]
-	if remote and kind=="grass":
+	if kind=="wade":
+		var channel := int(remote)
+		voice.stream = WADE_STEPS[wade_index[channel]]
+		wade_index[channel] = (wade_index[channel]+1)%WADE_STEPS.size()
+	elif remote and kind=="grass":
 		voice.stream = GRASS_STEPS[remote_step]
 		remote_step = (remote_step+1)%GRASS_STEPS.size()
 	elif kind == "grass":
 		voice.stream = GRASS_STEPS[grass_index]
 		grass_index = (grass_index + 1) % GRASS_STEPS.size()
 	voice.pitch_scale = rng.randf_range(0.95,1.05)
-	voice.volume_db = volume_db + attenuation - (8.0 if kind in ["grass","dirt"] else 0.0)
+	voice.volume_db = volume_db + attenuation - (8.0 if kind in ["hurt","grass","dirt","wade"] else 0.0)
 	if kind in ["wave_call","claw","quill","ice_hit","fire","eat"]:
 		voice.volume_db -= 5
 	if kind == "thump":
@@ -181,7 +197,27 @@ var walked := 0.0
 
 var last_exposure := 0.0
 
+var storm_gain := 0.0
+
+func cold_stack() -> void:
+	_sound("frost",-4)
+
+func update_blizzard(delta: float) -> void:
+	var weather = $"../Combat".weather
+	var active: bool = weather.snow and weather.storm_left>0
+	var voice: AudioStreamPlayer = voices.blizzard
+	if not active and storm_gain==0:
+		return
+	storm_gain = move_toward(storm_gain,1.0 if active else 0.0,delta/1.2)
+	if storm_gain<=0:
+		voice.stop()
+		return
+	voice.volume_db = volume_db-10+linear_to_db(storm_gain)
+	if not voice.playing and DisplayServer.get_name()!="headless":
+		voice.play()
+
 func _physics_process(delta: float) -> void:
+	update_blizzard(delta)
 	var exposure: float = field.session.state.exposure
 	if exposure>0 and (last_exposure<=0 or exposure<last_exposure):
 		_sound("whisper",-6)

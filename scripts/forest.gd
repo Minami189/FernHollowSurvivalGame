@@ -29,6 +29,8 @@ var obstacles: Dictionary = {}
 var scenery: Dictionary = {}
 
 func surface_at(point: Vector2) -> String:
+	if Atlas.wading(point):
+		return "wade"
 	return "dirt" if Atlas.trail_distance(point)<32 else "grass"
 
 var winter_crowns: Array[Texture2D] = []

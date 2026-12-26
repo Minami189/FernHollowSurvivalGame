@@ -1,14 +1,13 @@
 extends StaticBody2D
 
 const Atlas = preload("res://scripts/atlas.gd")
-const NAMES := ["Willow Ford","Vault Steps","Reed Narrows"]
+const NAMES := ["Willow Ford","Vault Steps"]
 static var SPANS: Array = preload("res://scripts/world_layout.gd").data["SPANS"]
 # Short stream reaches are independent of the climate curves. Each has a dry
 # way around either end, even when its ford is moved in Map Studio.
 const CHANNELS := [
 	[Vector2(1310,-1560),Vector2(1500,-1430),Vector2(1440,-1260),Vector2(1370,-1080),Vector2(1260,-1000)],
-	[Vector2(2350,-2670),Vector2(2180,-2420),Vector2(2287,-2112),Vector2(2200,-1970),Vector2(1960,-1830)],
-	[Vector2(390,-920),Vector2(524,-815),Vector2(723,-744),Vector2(947,-604),Vector2(975,-475)]
+	[Vector2(2350,-2670),Vector2(2180,-2420),Vector2(2287,-2112),Vector2(2200,-1970),Vector2(1960,-1830)]
 ]
 static var FALLS: Array = preload("res://scripts/world_layout.gd").data["FALLS"]
 static var POOLS: Array = preload("res://scripts/world_layout.gd").data["POOLS"]
@@ -89,6 +88,15 @@ func build_banks() -> void:
 			if h>1:
 				brush.cut(self,Rect2(x-6,y-h,12,h*2),-1,3 if center.x<Atlas.bank(0,center.y)+360 else Atlas.region(center))
 
+	# The northern shelf follows the lair marker when moving it in Map Studio.
+	for x in range(-408,324,12):
+		var u := (x+48.0)/366.0
+		var span := sqrt(maxf(0,1-u*u))
+		var ledge := smoothstep(24,140,absf(x))
+		var cut := 18*sin(x*0.037)+8*sin(x*0.093)+36*sin(x*0.014)
+		var back := 24+(1-span)*133+ledge*(cut-0.07*x)
+		var height := span*(302+25*sin(x*0.021)-0.18*x+12*sin(x*0.061))
+		brush.cut(self,Rect2(Atlas.LAIRS[1]+Vector2(x-6,back),Vector2(12,height)),-1,1)
 	brush.apply(self)
 
 func strip(rect: Rect2,slot: int,tone: int) -> void:

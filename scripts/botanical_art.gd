@@ -20,6 +20,67 @@ const LEAVES := """
 ...gvvlvvlvg
 .....ggvgg"""
 const SHAPES := {
+"icicle": """
+     ccccc
+   ccTTTcckk
+  cTTWWTTcckk
+ cTWWTTTccckkd
+cTWWTTccccckkd
+cTWTccTTccckkd
+cTTccTTccckkkd
+cTccTTccckkkdd
+ cTWTccccckkd
+ cTWTTcccckkd
+ cTWTcccckkdd
+  cTTccckkkd
+  cTTccckkkd
+  cTccckkkdd
+   TTccckkd
+   TTccckkd
+   Tccckkdd
+    Tcckkd
+    Tcckkd
+    Tcckkd
+     Tckd
+     Tckd
+     Tckd
+      Tkd
+      Tkd
+      Tk
+       c
+       c""",
+"ice_shell": """
+         TTTc
+       TTWTTTcc
+     TTWTTcccTTcc
+   TTWTTccccccTTck
+  TTTcccccTTccckkkk
+ TTccccccTTccckkkckk
+ TccccccTTccckkkcckk
+ TcctccTTccckkkcckkd
+ TcctcTTccckkkcckkkd
+ TcccTTccckkkccckkkd
+ TccTTccckkkccckkkkd
+ TcTTcccckkccckkkTkd
+ TcTcccckkccckkkTTkd
+ TccccckkccckkkTTkkd
+ TcccckkccckkkTTkkdd
+ TccckkccckkkTTkkkdd
+ TcckkccckkkTTkkkddd
+ TckkccckkkTTkkkdddd
+ TkkccckkkTTkkkddddk
+ TcccccccTTkkkkkkkdd
+  cTTTTTTcccccckkkd""",
+"flake": """
+    T
+ c  T  c
+  T T T
+   TTT
+cTTTWTTTc
+   TTT
+  T T T
+ c  T  c
+    T""",
 "chicken": """
          pp p
         ppppp
@@ -720,11 +781,22 @@ l llvlvllv il
 bowwwwwwwwooobbbbbn""",
 }
 static var cache := {}
+static var silhouettes := {}
 
 static func sprite(id: String) -> Texture2D:
 	if cache.has(id):
 		return cache[id]
-	var rows: PackedStringArray = SHAPES[id].split("\n",false)
+	var shape: String = SHAPES[id.trim_suffix("_asleep").trim_suffix("_blink")]
+	var rows := shape.split("\n",false)
+	if id=="stag_asleep":
+		rows[14] = rows[14].replace("XXyyX","JJJKK")
+		rows[15] = rows[15].replace("XyXX","XXXX")
+	elif id=="stag_blink":
+		rows[14] = rows[14].replace("XXyyX","JJJKK")
+	elif id=="queen_asleep":
+		rows[7] = rows[7].replace("XXcX","UUUU")
+	elif id=="queen_blink":
+		rows[7] = rows[7].replace("XXcX","UVVU")
 	var width := 0
 	for i in rows.size():
 		width = maxi(width,rows[i].length())
@@ -746,6 +818,10 @@ static func sprite(id: String) -> Texture2D:
 					else:
 						pixels.set_pixel(x+1,y+1,Color(colors[index+1]))
 					break
+	if id in ["stag","queen","maw"]:
+		var mask := BitMap.new()
+		mask.create_from_image_alpha(pixels)
+		silhouettes[id] = mask
 	cache[id] = ImageTexture.create_from_image(pixels)
 	return cache[id]
 

@@ -26,7 +26,7 @@ var chest_position := Vector2.INF
 @onready var bag: Pack = session.state.bag
 var armor := 0.0
 var chest := Pack.new(Pack.STORAGE)
-const USE_TIME := 0.45
+const USE_TIME := 1.0
 const RELOAD_TIME := 1.5
 var use_left := 0.0
 var reload_recipe: Resource
@@ -290,7 +290,7 @@ func spawn_drop(stack: Dictionary, point: Vector2) -> void:
 	var key := str(next_drop)
 	next_drop += 1
 	drops[key] = {"item":stack,
-		"pos":point.clamp(Pack.Atlas.BOUNDS.position+Vector2.ONE*14,Pack.Atlas.BOUNDS.end-Vector2.ONE*14),"wait_life":lifetime}
+		"pos":point if Pack.Atlas.in_cave(point) else point.clamp(Pack.Atlas.BOUNDS.position+Vector2.ONE*14,Pack.Atlas.BOUNDS.end-Vector2.ONE*14),"wait_life":lifetime}
 	queue_redraw()
 
 func gather(key: String) -> void:
@@ -525,6 +525,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if not opened:
 			var combat := $"../Combat"
+			if combat.halls.travel(combat):
+				return
 			var progress = combat.trials.progress
 			if progress.landing(player.position)>=0 and progress.state.has(24):
 				if not progress.ferry(player):

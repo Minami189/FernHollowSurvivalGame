@@ -14,13 +14,13 @@ func run() -> void:
 	var journal = world.get_node("Journal")
 	var bag = field.bag
 	var water = world.get_node("Waters")
-	assert(water.fords.size()==3 and water.opened.size()==3)
-	for i in 3:
+	assert(water.fords.size()==2 and water.opened.size()==3)
+	for i in water.fords.size():
 		assert(water.slots.has(i))
 		assert(Pack.Atlas.wading(water.fords[i]))
 	for p in world.highlands.rocks:
 		assert(not water.touches_water(p,34),"Boulder covers water at "+str(p))
-	print("PASS three fords and dry boulder walls")
+	print("PASS two fords and dry boulder walls")
 	var legacy: Dictionary = journal.snapshot()
 	legacy.map_cover.resize(130000)
 	legacy.field.bridges = [true,true,true,false,false,false]
@@ -42,10 +42,11 @@ func run() -> void:
 	previous.combat.actors.stag.position = previous.combat.actors.stag.home
 	previous.combat.actors.stag.hp = 100
 	previous.field.sites.erase("branch")
+	previous.field.garden.resize(48)
 	bytes = var_to_bytes({"slot":1,"sequence":1,"dawn":previous,"resume":previous})
 	file = FileAccess.open("user://bridge_test.tmp",FileAccess.WRITE)
 	file.store_32(journal.store.MAGIC)
-	file.store_32(14)
+	file.store_32(15)
 	file.store_buffer(journal.store.digest(bytes))
 	file.store_buffer(bytes)
 	file.close()
@@ -54,6 +55,7 @@ func run() -> void:
 	assert(converted.resume.combat.actors.stag.hp==100)
 	assert(not water.touches_water(converted.resume.hero.position,10))
 	assert(converted.resume.map_cover==previous.map_cover)
+	assert(converted.resume.field.garden.size()>105)
 	print("PASS moved boss and new pond migration")
 	for route in Pack.Atlas.TRAILS:
 		for j in range(1,route.size()):

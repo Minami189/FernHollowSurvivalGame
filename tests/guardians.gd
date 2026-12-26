@@ -54,14 +54,14 @@ func run() -> void:
 		check(actor.stats.speed>=hero.settings.walk_speed*0.85,"walk floor "+id)
 		if id=="queen":
 			b.pending = "claw"
-			hero.position = actor.home+Vector2.LEFT*210
+			hero.position = actor.position+Vector2.LEFT*210
 			actor.advance(1.0/60,arena)
 			check(b.room.state.flight==0 and actor.velocity.x<0,"Rimefang walks close")
-			hero.position = actor.home+Vector2.LEFT*360
+			hero.position = actor.position+Vector2.DOWN*360
 			actor.advance(1.0/60,arena)
 			check(b.room.state.flight>0 and actor.velocity.is_zero_approx(),"Rimefang jumps far")
 			b.room.tick(actor,arena,0.45)
-			check(b.room.state.flight==0 and is_equal_approx(actor.rest,0.2),"landing recovery")
+			check(b.room.state.flight==0 and is_equal_approx(actor.rest,0.17),"landing recovery")
 		b.rng.seed = 147
 		var rate := 0.5 if id=="queen" else 1.25
 		var normal := 0
@@ -155,7 +155,7 @@ func run() -> void:
 			if move in ["claw","ravage"]:
 				check(b.volleys.size()==1 and b.volleys[0].rays[2].dot(b.direction)>0.99,"forward snow "+move)
 			if move=="furball" or move=="breach":
-				check(is_equal_approx(actor.velocity.length(),217.6 if move=="furball" else 215.0),"moving "+move)
+				check(is_equal_approx(actor.velocity.length(),313.344 if move=="furball" else 215.0),"moving "+move)
 				hero.position = actor.position+Vector2.DOWN*24
 				var heading := b.direction
 				actor.advance(0.0128,arena)
@@ -171,7 +171,8 @@ func run() -> void:
 				check(is_equal_approx(timing[0]/rate,0.6),"tail windup in real seconds")
 				check(is_equal_approx(hero.recoil.length_squared()/102400.0,5.0),"fivefold stopping distance")
 			if move=="claw":
-				check(is_equal_approx(b.radius(),168.48),"claw reach")
+				check(is_equal_approx(b.radius(),180.0),"claw reach")
+				check(b.contains(actor.position,b.aim) and not b.contains(actor.position,b.aim-b.direction*48),"only outer slash arc hits")
 			if move=="rift":
 				check(is_equal_approx(b.radius(),89.1),"larger earthquake")
 				check(hero.slow_time>2,"rift slow")
@@ -179,10 +180,11 @@ func run() -> void:
 				check(actor.collision_layer==4 and health.health==35 and b.radius()==102,"devour radius and 165 damage")
 				health.life.maximum = 100
 			if move=="ravage":
-				check(is_equal_approx(b.radius(),155.52),"first Ravage radius")
-				for reach in [222.48,289.44]:
+				check(is_equal_approx(b.radius(),212.0),"Ravage reach")
+				var locked_target := b.aim
+				for swipe in 2:
 					actor.advance(0.25,arena)
-					check(is_equal_approx(b.radius(),reach),"growing slash")
+					check(b.aim==locked_target and b.contains(actor.position,locked_target),"Ravage holds marked arc")
 					check(b.volleys.size()==b.pulses and b.volleys.back().kind=="snow","snow on each Ravage swipe")
 			var snapshot := b.snapshot()
 			b.restore(snapshot,actor)
@@ -205,8 +207,8 @@ func run() -> void:
 				check(health.health==40,"six screech hits and one icicle impact")
 			check(b.move=="" and actor.rest>0 and absf(b.elapsed-timing[1])<0.021,"duration and recovery "+move)
 			if id=="queen":
-				check(actor.rest==2.0,"two second recovery "+move)
-				actor.advance(1.99,arena)
+				check(actor.rest==0.17,"170 ms recovery "+move)
+				actor.advance(0.16,arena)
 				check(b.move=="" and is_equal_approx(actor.rest,0.01),"no early cast "+move)
 			else:
 				actor.advance(timing[2]/rate-0.01,arena)
@@ -219,10 +221,10 @@ func run() -> void:
 				b.elapsed = timing[1]-0.001
 				actor.advance(0.01,arena)
 				if id=="queen":
-					actor.advance(1.99,arena)
+					actor.advance(0.16,arena)
 					check(b.move=="" and b.pending=="claw" and actor.rest>0,"queued claw respects pause")
 					actor.advance(0.01,arena)
-				check(actor.rest==0 and b.follow_up and b.move==move and is_equal_approx(b.elapsed,-0.375 if id=="stag" else -0.15),"quick double "+move)
+				check(actor.rest==0 and b.follow_up and b.move==move and is_equal_approx(b.elapsed,-0.375 if id=="stag" else -0.125 if id=="queen" else -0.15),"quick double "+move)
 				actor.advance(b.windup()/rate+0.001,arena)
 				check(b.elapsed>=0 and not b.double_ready,"second strike "+move)
 				actor.advance(timing[1]/rate,arena)
@@ -241,11 +243,11 @@ func run() -> void:
 			hero.position = actor.home+Vector2.RIGHT.rotated(0.18 if dodge else 0.0)*150
 			b.launch(kind,actor.home)
 			b.advance_volleys(actor,arena,0.1)
-			check(is_equal_approx(b.volleys[0].distance,24.8 if kind=="snow" else Guardian.SHOTS[kind].speed*0.1*Guardian.attack_rate(id)),"projectile speed "+kind)
+			check(is_equal_approx(b.volleys[0].distance,34.0 if kind=="snow" else Guardian.SHOTS[kind].speed*0.1*Guardian.attack_rate(id)),"projectile speed "+kind)
 			for tick in 240:
 				b.advance_volleys(actor,arena,1.0/60)
 			check(b.volleys.is_empty(),"projectiles expire "+kind)
-			check(health.health==(100 if dodge else 100-Guardian.SHOTS[kind].damage*1.5),"dodge "+kind if dodge else "ranged hit "+kind)
+			check(health.health==(100 if dodge else 100-Guardian.SHOTS[kind].damage*(1.0 if kind=="snow" else 1.5)),"dodge "+kind if dodge else "ranged hit "+kind)
 		check_phase(actor,arena)
 		check_cooldowns(actor,arena)
 	check_rooms(arena)
@@ -260,6 +262,40 @@ func check_rooms(arena: Node2D) -> void:
 	ice.boss = Guardian.new()
 	var b: Guardian = ice.boss
 	b.rng.seed = 72
+	ice.position = ice.home
+	hero.position = ice.home+Vector2.LEFT*170
+	b.room.state.awake = true
+	b.room.state.intro = 0.0
+	var start := ice.position+Vector2(-150,-66)
+	var end := ice.position+Vector2(150,-66)
+	var hit: Dictionary = arena.weapon_ray(PhysicsRayQueryParameters2D.create(start,end,5))
+	check(hit.get("collider")==ice,"projectile connects above the shadow")
+	arena.angle = 0
+	arena.reach = 120
+	arena.spread = 0.5
+	check(arena.BossTarget.new(ice).melee(arena),"melee connects with extended sprite")
+	b.move = "furball"
+	b.elapsed = 0
+	b.cooldowns.furball = 40
+	b.elapsed = -0.1
+	arena.weapon_hit(ice,50,{})
+	b.elapsed = 0
+	arena.weapon_hit(ice,49,{})
+	check(b.rolling() and b.room.state.roll_damage==49,"windup damage excluded")
+	b.finish(ice)
+	b.move = "furball"
+	arena.weapon_hit(ice,1,{})
+	check(b.rolling() and b.room.state.roll_damage==1,"new roll starts fresh")
+	var partial := b.snapshot()
+	b.restore(partial,ice)
+	arena.weapon_hit(ice,48,{})
+	check(b.rolling() and b.room.state.roll_damage==49,"49 damage preserves roll after restore")
+	arena.weapon_hit(ice,1,{})
+	check(b.move=="" and ice.stunned==3 and ice.velocity==Vector2.ZERO and b.cooldowns.furball>0,"50 damage interrupts and preserves cooldown")
+	ice.advance(2.99,arena)
+	check(ice.stunned>0,"stun lasts three seconds")
+	ice.advance(0.02,arena)
+	check(ice.stunned==0 and not b.room.state.has("roll_stun"),"roll stun expires")
 	hero.position = ice.home+Vector2.RIGHT*375
 	ice.position = ice.home+Vector2.RIGHT*410
 	b.move = "furball"
@@ -361,7 +397,7 @@ func check_phase(actor: CharacterBody2D,arena: Node2D) -> void:
 			if b.move=="" and b.extras.is_empty():
 				break
 		if id=="queen":
-			check(actor.rest==2.0,"recovery starts after last cast "+move)
+			check(actor.rest==0.17,"recovery starts after last cast "+move)
 		if count==2:
 			check(arena.survival.health<100,"side strike damages "+move)
 		check(b.move=="" and b.extras.is_empty() and actor.collision_layer==4,"combo ends "+move)

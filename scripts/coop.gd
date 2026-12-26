@@ -420,6 +420,7 @@ func reset_local() -> void:
 	$"../Overlay/Guide".show_page(0)
 	journal.restore(checkpoint)
 	c.player = hero
+	c.halls.rollback(c)
 	hero.stun_time = 0
 	c.survival.health = 20.0
 	f.tell("Team down   •   Back at dawn")
@@ -495,7 +496,7 @@ func update_player(epoch: int,data: Dictionary) -> void:
 		return
 	if not data.get("tick") is int or data.tick<=roster[id].tick:
 		return
-	if not data.get("pos") is Vector2 or not data.pos.is_finite() or not Atlas.BOUNDS.has_point(data.pos) or not data.get("aim") is Vector2 or not data.aim.is_finite():
+	if not data.get("pos") is Vector2 or not data.pos.is_finite() or not Atlas.playable(data.pos) or not data.get("aim") is Vector2 or not data.aim.is_finite():
 		return
 	if not data.get("hp") is float or not is_finite(data.hp) or not data.get("help") is bool or not data.get("gear") is bool or not data.get("swing") is float:
 		return
@@ -947,6 +948,7 @@ func state(packet: Array) -> void:
 		foe.home = row[17]
 		if foe.boss:
 			foe.boss.restore(row[9],foe)
+			foe.alerted = foe.boss.room.state.get("awake",false)
 		foe.origin = row[10]
 		foe.giant = row[11]
 		foe.life.maximum = row[12]
@@ -984,7 +986,7 @@ func sync_world() -> void:
 		if not f.drops.has(key):
 			drops[key] = {}
 	previous_drops = f.drops.duplicate()
-	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity,c.wild.awakened,c.wild.looted,c.trials.progress.state,f.session.fire.position,f.session.fire.visible,c.weather.cracks])
+	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity,c.wild.awakened,c.wild.looted,c.trials.progress.state,f.session.fire.position,f.session.fire.visible,c.weather.cracks,c.weather.storm_left])
 	var data := payload.compress(FileAccess.COMPRESSION_FASTLZ)
 	for id in roster:
 		if id!=1:
@@ -1042,6 +1044,8 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 	garden.set_fire_position(rows[15])
 	f.session.fire.visible = rows[16]
 	c.weather.cracks = rows[17]
+	if rows.size()>18:
+		c.weather.storm_left = rows[18]
 	c.wild.queue_redraw()
 
 func request(action: String,key := "",point := Vector2.ZERO,amount := 0.0,stack := {}) -> void:

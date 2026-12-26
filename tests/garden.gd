@@ -22,7 +22,7 @@ func run() -> void:
 	var p := world.get_node("Player")
 	var s = c.survival
 	var fx := world.get_node("Effects")
-	check(g.plants.size()==42 and f.chest.total("melon")==0,"wild plants replace free samples")
+	check(g.plants.size()>=120 and f.chest.total("melon")==0,"wild plants replace free samples")
 	var start: Vector2 = p.position
 	c.hurt_player(5,start-Vector2(30,0))
 	check(fx.voices.thump.playing and p.recoil.x>0,"impact sound and direction")

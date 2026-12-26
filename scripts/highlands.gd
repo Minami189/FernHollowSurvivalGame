@@ -32,7 +32,7 @@ func populate(water: StaticBody2D,world: Node2D = null,body: StaticBody2D = null
 	for prop in preload("res://scripts/world_layout.gd").data.OBJECTS:
 		if prop[0]=="crag":
 			add_rock(world,body,prop[1],Atlas.region(prop[1]))
-	for i in Atlas.LAIRS.size():
+	for i in [2]:
 		var scale := Atlas.arena_scale(Atlas.BOSSES[i])
 		var count := roundi(36*scale)
 		for step in count:

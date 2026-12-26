@@ -2,6 +2,7 @@
 
 These sources are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
+- Four wading steps mix trimmed and filtered splash1 and splash2 from [Water Splash and sand footsteps](https://opengameart.org/content/water-splash-and-sand-footsteps) by Peludo with a soft dirt contact.
 - [Footsteps grass.wav](https://freesound.org/people/jedg/sounds/505833/) by jedg, high quality MP3 preview. Six filtered grass contacts layered with quieter left and right sand steps from [Fantozzi’s Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone), edited by qubodup.
 - [Breaking Rock](https://opengameart.org/content/breaking-rock) by themightyglider, based on SoundCollectah. Used for stone. Flint is gathered by hand.
 - [Park ambiences](https://opengameart.org/content/park-ambiences) by Thimras. This retired ambience is no longer played. The first 51 seconds of park_ambience_birds.wav were high-pass filtered, amplified and crossfaded into a 48-second stereo loop.

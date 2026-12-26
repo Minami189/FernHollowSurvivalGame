@@ -92,7 +92,7 @@ func valid(data: Variant) -> bool:
 	var combat: Dictionary = data.combat
 	if not preload("res://scripts/barrage.gd").valid(combat.get("fans",[])):
 		return false
-	if not life.health>0 or life.day<1 or not is_finite(life.elapsed) or life.elapsed<0 or not Atlas.BOUNDS.has_point(data.hero.position):
+	if not life.health>0 or life.day<1 or not is_finite(life.elapsed) or life.elapsed<0 or not Atlas.playable(data.hero.position):
 		return false
 	if life.items.size()!=initial.life.items.size() or field.chest.size()!=initial.field.chest.size() or field.selected<0 or field.selected>=Pack.BAR:
 		return false

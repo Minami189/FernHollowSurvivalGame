@@ -104,7 +104,7 @@ func run() -> void:
 	score.battle_hold = 0
 	check(score.select_track()=="idle","starting grassland theme")
 	for i in 3:
-		p.position = Atlas.LAIRS[i]
+		p.position = Atlas.home(i)
 		var actor: CharacterBody2D = arena.get_node(Atlas.BOSSES[i])
 		check(score.select_track()==score.BIOMES[i],"local theme "+score.BIOMES[i])
 		actor.alerted = true

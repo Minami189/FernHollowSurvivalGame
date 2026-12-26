@@ -127,7 +127,7 @@ func populate() -> void:
 	rng.seed = arena.field.layout_seed if arena.field.layout_seed else randi()
 	delay = rules.grace_seconds
 	for i in Atlas.BOSSES.size():
-		arena._spawn(Atlas.BOSSES[i],Atlas.LAIRS[i],Atlas.BOSSES[i])
+		arena._spawn(Atlas.BOSSES[i],Atlas.home(i),Atlas.BOSSES[i])
 	for i in Atlas.GROVES.size():
 		var center: Vector2 = Atlas.GROVES[i]
 		var pair: Array = ["light_plant","melon","pumpkin"] if Atlas.region(center)==0 and not in_region(center,0) else Atlas.SPECIAL[Atlas.region(center)]
@@ -137,7 +137,9 @@ func populate() -> void:
 				garden.spawn(pair[(i+j)%pair.size()],sprout,true)
 	var starter_lights := 0
 	for i in rules.scattered_plants:
-		var p := random_site(220.0,starter_lights<3)
+		var p := trail_plant_site() if i>=7 and i%3==0 else Vector2.INF
+		if not p.is_finite():
+			p = random_site(220.0,i<7)
 		if not p.is_finite():
 			continue
 		var zone := Atlas.region(p)
@@ -215,6 +217,21 @@ func pick(pool: Array) -> String:
 func outside(p: Vector2) -> bool:
 	var offset := (p-Atlas.BOUNDS.get_center()).abs()/(Atlas.BOUNDS.size*0.5)
 	return maxf(offset.x,offset.y)>0.68
+
+# Keep some encounters in sight of paths without obstructing the walking lane.
+func trail_plant_site() -> Vector2:
+	for attempt in 32:
+		var route: Array = Atlas.TRAILS[rng.randi_range(0,Atlas.TRAILS.size()-1)]
+		var i := rng.randi_range(1,route.size()-1)
+		var a: Vector2 = route[i-1]
+		var b: Vector2 = route[i]
+		var offset := a.direction_to(b).orthogonal()*rng.randf_range(110,250)*(-1 if rng.randf()<0.5 else 1)
+		var point := (a.lerp(b,rng.randf())+offset).snapped(Vector2.ONE*40)
+		if point.distance_to(session.fire.position)<rules.camp_radius or Atlas.travel_lane(point):
+			continue
+		if garden.clear_of_plants(point,200) and garden.valid(point):
+			return point
+	return Vector2.INF
 
 func random_site(spacing: float,basin := false,den := false) -> Vector2:
 	var edge := rng.randf()<rules.outer_bias and not basin

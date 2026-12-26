@@ -30,7 +30,7 @@ func run() -> void:
 	for i in 1200:
 		await physics_frame
 		if net.host:
-			phase = 1 if i<300 else 2 if i<490 else 3 if i<674 else 4
+			phase = 1 if i<300 else 2 if i<490 else 3 if i<674 else 4 if i<890 else 5
 			arena.survival.elapsed = phase*50.0
 		else:
 			phase = floori(arena.survival.elapsed/50.0)
@@ -40,8 +40,10 @@ func run() -> void:
 			if last!=0:
 				print("peer ",slot," phase ",last," hp ",arena.survival.health," effects ",seen)
 				if last==1:
+					assert(seen.has("bloom"))
 					assert(seen.has("geyser") and seen.has("leeches") and seen.has("stream") and seen.has("ring"))
 				if last==2:
+					assert(seen.has("seal") and seen.has("chill") and seen.has("roll_interrupt"))
 					assert(seen.has("ice") and seen.has("jump") and arena.survival.health==85)
 				if last==3:
 					assert(seen.has("lava") and arena.survival.health==(100 if slot==1 else 79))
@@ -49,6 +51,22 @@ func run() -> void:
 			frames = 0
 			arena.survival.health = 100
 		if phase==4:
+			# Host remains alive outside. Only the guests enter the pool.
+			var puppy = arena.get_node("stag")
+			net.hero.position = puppy.home+Vector2.RIGHT*(650 if net.host else 100)
+			if not net.host and frames>=slot*60:
+				arena.survival.health = 0
+			if net.host and frames>=28:
+				arena.halls.fighting(puppy,arena,1.0/60)
+			arena.halls.sync(arena)
+			if frames in range(85,105) and arena.halls.growth>0:
+				seen.one_alive = true
+			if frames>165 and arena.halls.growth==0:
+				seen.reopened = true
+			frames += 1
+			continue
+		if phase==5:
+			assert(seen.has("one_alive") and seen.has("reopened"))
 			print("PASS synchronized boss arenas on peer ",slot)
 			if net.host:
 				await create_timer(2.0).timeout
@@ -58,9 +76,30 @@ func run() -> void:
 		var b = actor.boss
 		var room = b.room
 		var offset := Vector2.RIGHT.rotated(TAU*slot/3)*168
+		if phase==2 and net.host and frames==0:
+			actor.position = actor.home
 		if phase==2 and slot==2:
 			offset = offset.normalized()*356
-		net.hero.position = Atlas.LAIRS[phase-1]+offset
+		net.hero.position = Atlas.home(phase-1)+offset
+		if phase==2 and frames>=110:
+			if net.host and frames==110:
+				b.move = "furball"
+				b.elapsed = 0.3
+			if slot in [1,2] and b.rolling() and not seen.has("sent_hit"):
+				arena.weapon_hit(actor,25,{})
+				seen.sent_hit = true
+			if actor.stunned>0 and b.move=="":
+				seen.roll_interrupt = true
+		if net.host and frames==24:
+			arena.halls.wake(actor,arena)
+		arena.halls.sync(arena)
+		if arena.halls.focus==actor:
+			if phase==1 and arena.halls.flowers.collision_layer==1:
+				seen.bloom = true
+			if phase==2 and arena.halls.sealing and arena.halls.door.collision_layer==1:
+				seen.seal = true
+			if phase==2 and arena.weather.stacks==1:
+				seen.chill = true
 		if net.host:
 			if phase==1:
 				if frames==45:

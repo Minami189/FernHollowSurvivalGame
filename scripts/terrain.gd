@@ -16,9 +16,9 @@ func _ready() -> void:
 
 # This layer has a fixed depth, independent of the player's world Y coordinate.
 func _draw() -> void:
-	for i in 3:
+	for i in $"../Waters".fords.size():
 		var ford: Vector2 = $"../Waters".fords[i]
-		var sign := ford+Vector2(173,53 if i==2 else -66)
+		var sign := ford+Vector2(173,-66)
 		for j in 12:
 			if not $"../Waters".touches_water(sign,17):
 				break
@@ -27,8 +27,6 @@ func _draw() -> void:
 	waymark(Vector2(2390,-915),3)
 	waymark(Vector2(2490,-315),4)
 	landmarks()
-	if get_parent().editing or $"../Foraging".chunks.view.grow(1).has_point($"../Foraging".chunks.cell(Atlas.LAIRS[1])):
-		preload("res://scripts/arena_view.gd").cave_floor(self)
 	for p in [Vector2(1020,100),Vector2(1430,-90),Vector2(1710,-470),Vector2(2050,-670)]:
 		lab_marker(p)
 	var forest := get_parent()

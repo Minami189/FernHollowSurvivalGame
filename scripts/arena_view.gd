@@ -6,27 +6,37 @@ const ICE := Color("b2faff")
 const DANGER := Color("ff654e")
 const GOLD := Color("ffdd82")
 
-static func crystal(v: Node2D,p: Vector2,length: float,wide: float) -> void:
-	var top := p-Vector2(0,length)
-	var a := top+Vector2(-wide,0)
-	var b := top+Vector2(wide,-3)
-	var side := p+Vector2(wide*0.6,-length*0.45)
-	v.draw_colored_polygon(PackedVector2Array([a,b,side,p]),Color("315984"))
-	v.draw_colored_polygon(PackedVector2Array([a+Vector2(3,1),top,p-Vector2(0,5)]),Color("e1ffff"))
-	v.draw_colored_polygon(PackedVector2Array([top,b-Vector2(2,-3),side-Vector2(2,0),p-Vector2(0,5)]),Color("70c9ee"))
-	v.draw_line(top,p-Vector2(0,6),ICE,2)
+const Art = preload("res://scripts/botanical_art.gd")
 
-static func cave_floor(v: Node2D) -> void:
-	var center: Vector2 = Atlas.LAIRS[1]
-	for i in 72:
-		var a := TAU*i/72
-		if sin(a)>0.15:
-			continue
-		var p := center+Vector2.RIGHT.rotated(a)*(Atlas.rim("queen",a)-58)
-		if Atlas.trail_distance(p)<94:
-			continue
-		for j in 3:
-			crystal(v,p+Vector2(12*j,8*sin(i+j)),32+17*cos(i*3+j),9)
+static var seal: Texture2D
+
+static func gate(v: Node2D,center: Vector2,progress: float) -> void:
+	if not seal:
+		var image := Image.create(270,36,false,Image.FORMAT_RGBA8)
+		for x in 270:
+			var top := roundi(7+3*sin(x*0.15)+2*cos(x*0.44)+sin(x*2.3))
+			var bottom := roundi(30+2*cos(x*0.18)+2*sin(x*0.7))
+			for y in range(top,bottom+1):
+				var d := y-top
+				var grain := sin((x+y*0.17)*0.64)+cos(x*0.28)+sin(x*0.08)
+				var color := Color("294370")
+				if d==0 or bottom==y:
+					color = Color("1e3459")
+				elif d<4:
+					color = Color("edffff")
+				elif d<7:
+					color = Color("98daed")
+				elif d<11+grain*2:
+					color = Color("689fc4")
+				elif d<16+grain*2:
+					color = Color("486f9e")
+				image.set_pixel(x,y,color)
+		seal = ImageTexture.create_from_image(image)
+	var width := 270*progress
+	for side in [-1,1]:
+		var left := 0.0 if side<0 else 540-width
+		var dest := Rect2(center+Vector2(left-270,-42),Vector2(width,72))
+		v.draw_texture_rect_region(seal,dest,Rect2(left/2,0,width/2,36))
 
 static func vent(v: Node2D,p: Vector2,t: float,clock: float) -> void:
 	v.draw_set_transform(p,0,Vector2(1,0.56))
@@ -50,18 +60,22 @@ static func vent(v: Node2D,p: Vector2,t: float,clock: float) -> void:
 static func frost(v: Node2D,p: Vector2,left: float) -> void:
 	var k := clampf(1-left/1.05,0.001,1)
 	var r := Events.SPIKE_RADIUS
-	v.draw_circle(p,r,Color("79296066") if left>0 else Color("edffffbb"))
-	v.draw_arc(p,r,0,TAU,28,Color("612b50"),3)
-	v.draw_arc(p,r,-PI/2,-PI/2+TAU*k,28,ICE,3)
-	for i in 6:
-		var ray := Vector2.RIGHT.rotated(i*TAU/6)
-		v.draw_line(p+ray*6,p+ray*22,ICE,2)
+	if left>0:
+		v.draw_circle(p,r,Color("401f49a6"))
+		v.draw_arc(p,r,0,TAU,32,Color("341c42"),5)
+		v.draw_arc(p,r,-PI/2,-PI/2+TAU*k,32,GOLD,3)
+		Art.draw(v,"flake",p+Vector2(0,11))
+	else:
+		v.draw_circle(p,r,Color("b5ffff",0.65*maxf(0,1+left/0.38)))
 	if left<0.52:
-		var y := 190*(1-pow(1-clampf(left/0.52,0,1),2))
-		crystal(v,p-Vector2(0,y),58,14)
+		var y := roundf(190*(1-pow(1-clampf(left/0.52,0,1),2)))
+		Art.draw(v,"icicle",(p-Vector2(0,y)).round(),Vector2(2,2),Color(1,1,1,smoothstep(-0.34,-0.1,left)))
 	if left<=0:
-		for i in 7:
-			v.draw_rect(Rect2(p+Vector2.RIGHT.rotated(i*2.4)*(-left*97),Vector2(5,6)),Color.WHITE)
+		var age := -left/0.38
+		for i in 12:
+			var shard := Vector2.RIGHT.rotated(i*2.4)*age*(32+i%4*6)
+			shard.y -= 24*sin(PI*age)
+			v.draw_rect(Rect2((p+shard).round(),Vector2(4,6)),Color(ICE,1-age))
 
 static func lava(v: Node2D,p: Vector2,h: Dictionary,left: float) -> void:
 	var inner := maxf(2,h.radius-58)

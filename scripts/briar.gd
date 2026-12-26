@@ -36,6 +36,7 @@ var alerted := false
 func _ready() -> void:
 	if species in Plant.Atlas.BOSSES:
 		boss = Guardian.new()
+		add_to_group("guardian_bodies")
 		$Shape.scale = Vector2.ONE*Guardian.BODY_SCALE
 	waypoint = position
 	idle = wander_rng.randf_range(stats.idle_min,stats.idle_max)
@@ -143,7 +144,8 @@ func advance(delta: float, arena: Node2D) -> void:
 	if boss:
 		hit_stop = 0
 		push = Vector2.ZERO
-		stunned = 0
+		if not boss.room.state.get("roll_stun",false):
+			stunned = 0
 		boss.advance_volleys(self,arena,delta)
 	if hit_stop>0:
 		hit_stop = maxf(0,hit_stop-delta)
@@ -185,6 +187,10 @@ func advance(delta: float, arena: Node2D) -> void:
 		boss.tick_cooldowns(delta)
 	if stunned>0:
 		stunned = maxf(0,stunned-delta)
+		if boss:
+			boss.room.tick_hazards(self,arena,delta)
+			if stunned<=0:
+				boss.room.state.erase("roll_stun")
 		velocity = Vector2.ZERO
 		windup = 0
 		return

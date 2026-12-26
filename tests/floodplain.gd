@@ -18,6 +18,15 @@ func run() -> void:
 	var s := world.get_node("Session")
 	var hero := world.get_node("Player")
 	var progress = c.trials.progress
+	var water := world.get_node("Waters")
+	assert(world.surface_at(water.fords[0])=="wade")
+	assert(world.surface_at(Atlas.LAIRS[0]+Atlas.LILY)=="grass" or world.surface_at(Atlas.LAIRS[0]+Atlas.LILY)=="dirt")
+	assert(world.surface_at(Vector2(723,-744))=="grass")
+	assert(not water.touches_water(Vector2(1100,-802)))
+	assert(world.surface_at(Vector2(-1700,-5010))=="wade")
+	assert(Atlas.LAIRS[0].y<Atlas.ISLAND.y-1300 and Atlas.LAIRS[0].y<Atlas.GROVES[10].y-1000)
+	assert(g.plants.size()>=120)
+	print("PASS footsteps, reward order and ",g.plants.size()," wild plants")
 	assert(not f.near_chest() and f.reserve()==null)
 	for center in [Atlas.ISLAND,Atlas.LAIRS[0]]:
 		for i in 360:

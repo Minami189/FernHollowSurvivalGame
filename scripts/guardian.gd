@@ -21,7 +21,7 @@ func recover(actor: CharacterBody2D,delta: float) -> void:
 
 const ICE_RATE := 0.5
 const ICE_TEMPO := 1.2
-const ICE_RECOVERY := 2.0
+const ICE_RECOVERY := 0.17
 const RAVAGE_STEP := 0.3*ICE_RATE
 const ATTACK_RATE := 1.25
 const BODY_SCALE := 1.5
@@ -35,7 +35,8 @@ const WEIGHTS := {
 }
 const NORMAL := ["smack","bite","claw","breach"]
 const DOUBLE_CHANCE := {"stag":0.10,"queen":0.33,"maw":0.33}
-const SLASH_SCALE := 1.08
+const CLAW_REACH := 180.0
+const RAVAGE_REACH := 212.0
 
 static func attack_rate(species: String) -> float:
 	return ICE_RATE if species=="queen" else ATTACK_RATE
@@ -53,7 +54,7 @@ const TRACKED_LOCK_SECONDS := 0.50
 # Windup, active time, recovery and damage.
 const MOVES := {
 	"smack":[1.25,0.28,1.1,18],"bite":[1.05,0.25,1.0,19],"gurgle":[1.45,1.25,1.2,6],
-	"claw":[0.45,0.18,0.45,12],"ravage":[0.65,2*RAVAGE_STEP+0.11,0.7,9],"screech":[1.15,3.0,1.1,5],
+	"claw":[0.45,0.18,0.45,25],"ravage":[0.65,2*RAVAGE_STEP+0.11,0.7,9],"screech":[1.15,3.0,1.1,5],
 	"tail":[0.36,0.14,0.25,14],"furball":[1.15,10.0,1.7,12],
 	"breach":[0.86,1.48,0.95,18],"rift":[1.55,0.42,0.8,17],"meteor":[1.12,0.48,0.88,24],
 	"appetite":[2.65,0.62,1.65,110]
@@ -79,7 +80,7 @@ var trail: Array[Vector2] = []
 const SHOTS := {
 	"gurgle":{"count":5,"speed":204.0,"reach":360.0,"size":8.0,"damage":6},
 	"bubble":{"count":16,"speed":156.0,"reach":270.0,"size":8.0,"damage":8},
-	"snow":{"count":5,"speed":248.0,"reach":380.0,"size":9.0,"damage":6},
+	"snow":{"count":5,"speed":340.0,"reach":380.0,"size":9.0,"damage":10},
 	"sand":{"count":10,"speed":196.0,"reach":204.0,"size":6.0,"damage":5}
 }
 var volleys: Array[Dictionary] = []
@@ -129,9 +130,9 @@ func advance_volleys(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 					continue
 				wave.hit.append(target.name)
 				if target in heroes:
-					Events.damage(arena,target,info.damage*DAMAGE_SCALE,origin,Atlas.FAUNA[actor.species][0])
+					Events.damage(arena,target,info.damage*(1.0 if wave.kind=="snow" else DAMAGE_SCALE),origin,Atlas.FAUNA[actor.species][0])
 				else:
-					arena.garden.hit_allies(target.position,0.1,info.damage*DAMAGE_SCALE,actor)
+					arena.garden.hit_allies(target.position,0.1,info.damage*(1.0 if wave.kind=="snow" else DAMAGE_SCALE),actor)
 				wave.rays.remove_at(i)
 				break
 		if wave.distance>=limit or wave.rays.is_empty():
@@ -164,6 +165,68 @@ func restore(data: Dictionary,actor: CharacterBody2D) -> void:
 	if not secondary:
 		actor.collision_layer = 0 if hidden() else 4
 
+const ROLL_THRESHOLD := 50.0
+const ROLL_STUN := 3.0
+
+func wake_progress() -> float:
+	return 1.0-float(room.state.get("intro",0.0))/1.6 if room.state.get("awake",false) else 0.0
+
+# Shared by rendering and weapon contact. XY is the lunge, Z is vertical scale.
+func body_pose(actor: CharacterBody2D,clock: float,t: float) -> Vector3:
+	var scale_y := 2.0+0.06*sin(clock*(12 if actor.velocity.length()>1 else 3))
+	if move=="" and wake_progress()<1:
+		scale_y = scale_y*lerpf(0.12,1.0,smoothstep(0,1,wake_progress())) if actor.species=="maw" else 2.0
+	if move=="breach" and t>=0:
+		scale_y *= 0.76+0.35*sin(t*TAU*1.6)
+	if move=="appetite" and t>=0:
+		scale_y += 1.1*sin(PI*t/0.62)
+	var lunge := Vector2.ZERO
+	if move!="" and t<0:
+		lunge = direction*16*sin(clampf(1+t/windup(),0,1)*PI)
+	if room.state.flight>0:
+		lunge.y = 108*sin(PI*room.state.flight/Events.AIR_TIME)
+		scale_y *= 1.12
+	return Vector3(lunge.x,lunge.y,scale_y)
+
+func rolling() -> bool:
+	return move=="furball" and elapsed>=0
+
+func damage_roll(actor: CharacterBody2D,damage: float) -> bool:
+	if not rolling() or actor.life.current<=0:
+		return false
+	room.state.roll_damage = room.state.get("roll_damage",0.0)+damage
+	if room.state.roll_damage<ROLL_THRESHOLD:
+		return false
+	finish(actor)
+	extras.clear()
+	actor.velocity = Vector2.ZERO
+	actor.stunned = ROLL_STUN
+	room.state.roll_stun = true
+	return true
+
+func cast_name() -> String:
+	if room.state.get("roll_stun",false):
+		return "Stunned"
+	var label := ""
+	if room.state.flight>0:
+		label = "Leap"
+	if move!="":
+		label = "Lily torrent" if room.state.stream else move.capitalize()
+		if rolling():
+			label += "  %d/%d" % [floori(room.state.get("roll_damage",0.0)),ROLL_THRESHOLD]
+		if extras.size()==2:
+			label = "Triple "+label
+		elif not extras.is_empty() and extras[0].move==move:
+			label = "Twin "+label
+		if double_ready or follow_up:
+			label += " ×2"
+	elif not extras.is_empty():
+		label = ""
+	for cast in extras:
+		if cast.move!=move:
+			label += (" + " if label!="" else "")+cast.move.capitalize()
+	return label
+
 func hidden() -> bool:
 	return move=="appetite" and elapsed<0
 
@@ -185,12 +248,13 @@ func plan(actor: CharacterBody2D) -> String:
 	return pending
 
 func reach(actor: CharacterBody2D) -> float:
-	return 0.5*{"smack":146,"bite":176,"claw":150*SLASH_SCALE,"ravage":205*SLASH_SCALE,"tail":162}.get(plan(actor),310)
+	return {"smack":73,"bite":88,"claw":CLAW_REACH,"ravage":RAVAGE_REACH,"tail":81}.get(plan(actor),155)
 
 func windup() -> float:
 	if follow_up and move in ["smack","bite"]:
 		return 0.3*ATTACK_RATE
-	return QUICK_WINDUP if follow_up else MOVES[move][0]
+	var duration: float = QUICK_WINDUP if follow_up else MOVES[move][0]
+	return duration/1.2 if move in ["claw","ravage"] else duration
 
 func start(actor: CharacterBody2D,point: Vector2,repeat := false) -> void:
 	quiet_seconds = 0.0
@@ -279,6 +343,7 @@ func advance_extras(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 				actor.rest = ICE_RECOVERY
 
 func finish(actor: CharacterBody2D) -> void:
+	room.state.erase("roll_damage")
 	room.state.stream = false
 	if not secondary:
 		actor.rest = ICE_RECOVERY if actor.species=="queen" else MOVES[move][2]/tempo()
@@ -292,8 +357,8 @@ func radius() -> float:
 	match move:
 		"smack": return 62
 		"tail": return 166
-		"claw": return 156*SLASH_SCALE
-		"ravage": return (144+62*clampi(floori((elapsed+0.000001)/RAVAGE_STEP),0,2))*SLASH_SCALE
+		"claw": return CLAW_REACH
+		"ravage": return RAVAGE_REACH
 		"screech": return 400
 		"furball": return 52*BODY_SCALE
 		"gurgle": return 360
@@ -307,10 +372,17 @@ func half_angle() -> float:
 		return 0.38
 	return 0.61 if move=="screech" else 1.26
 
+const ARC_RADIUS := 165.0
+const ARC_WIDTH := 32.0
+const ARC_HALF := 1.0
+
 func contains(origin: Vector2,point: Vector2) -> bool:
 	var offset := point-origin
 	match move:
-		"claw","ravage","screech","gurgle":
+		"claw","ravage":
+			var local := point-aim+direction*ARC_RADIUS
+			return absf(local.length()-ARC_RADIUS)<=ARC_WIDTH and absf(direction.angle_to(local))<=ARC_HALF
+		"screech","gurgle":
 			return offset.length()<=radius() and absf(direction.angle_to(offset))<=half_angle()
 		"bite":
 			var along := offset.dot(direction)
@@ -335,7 +407,7 @@ func steer(actor: CharacterBody2D,player: Node2D,delta: float,arena: Node2D) -> 
 	# Physical cave walls cause a fall. Open entrances only turn the roll back.
 	if actor.position.distance_to(actor.home)>Atlas.rim(actor.species,normal.angle())-(16 if rolling else 88) and normal.dot(direction)>0:
 		direction = direction.bounce(normal)
-	actor.velocity = direction*attack_rate(actor.species)*(player.settings.walk_speed*2.56 if rolling else 172.0)
+	actor.velocity = direction*attack_rate(actor.species)*(player.settings.walk_speed*3.6864 if rolling else 172.0)
 	actor.move_and_slide()
 	if actor.get_slide_collision_count()>0:
 		var collision := actor.get_slide_collision(0)
@@ -423,7 +495,7 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 	if move=="gurgle":
 		launch("gurgle",actor.position)
 		return
-	var amount: float = timing[3]*DAMAGE_SCALE
+	var amount: float = timing[3]*(1.0 if move=="claw" else DAMAGE_SCALE)
 	var struck := false
 	for body in Events.players(arena,actor):
 		if contains(actor.position,body.position) and arena.clear_path(actor.position,body.position):

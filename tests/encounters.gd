@@ -36,7 +36,7 @@ func run() -> void:
 	for plant in garden.plants:
 		outer += int(wild.outside(plant.position))
 		closest = minf(closest,plant.position.distance_to(session.fire.position))
-	check(garden.plants.size()==42 and outer>=22 and closest>=rules.camp_radius,"sparse edge flora "+str(outer))
+	check(garden.plants.size()>=120 and outer>=22 and closest>=rules.camp_radius,"outer flora "+str(outer))
 	check(wild.dens.size()==16,"twelve regional and four outer dens")
 	for den in wild.dens:
 		if den.get("outskirts",false):

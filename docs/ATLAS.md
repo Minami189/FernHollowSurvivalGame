@@ -4,6 +4,20 @@
 
 The following rules replace older encounter and equipment notes.
 
+## Winter and sleeping guardians
+
+Snow falls outdoors in Honeyfen. Two 52-second blizzards arrive at different times each day. A storm slows movement by 30% and adds one cold stack every ten seconds outdoors. Stay within 150 units of a lit campfire or leave the snow region to clear cold. The Woolleaf Wrap protects stamina. It does not prevent cold stacks.
+
+Rimefang hits add to the same meter. Two stacks slow movement by 30%. This slowdown and the blizzard slowdown do not multiply. Three stacks deal 20 damage and freeze you for 1.2 seconds, then the meter empties. The cave shelters you from snowfall and storm exposure.
+
+- Swamp Puppy sleeps on the giant lily pad. Approach him or land a hit to wake him. The small lily pads grow into an overlapping barrier.
+- Follow the snow trail around the east side of the ice chasm to the danger sign on its north rim. Press F next to the ladder. Walk up the passage together. Rimefang sleeps near the back wall. The entrance freezes shut during the roar. Dodge inside or beyond the marked curved band. Claw targets up to 180 units away and Ravage up to 212. A normal slash deals 25 base damage and snowballs deal 10. Rimefang can attempt another attack after 0.17 seconds. Deal 50 total damage during a single active Furball to stop the roll and stun Rimefang for three seconds. The party shares the counter.
+- Approach Cinder Maw to start its eruption. Watch for the fiery rings as it surfaces.
+
+The boss bar shows the current attack, remaining HP and enraged state. The ice gate and lily pad barrier reopen on victory or when nobody in the fight remains standing. Players outside the fight do not count. Use F at the lower ladder to return.
+
+Food and healing patches take one second to use. Switching items cancels the action.
+
 ## Boss rewards and arena trials
 
 Walk up to a sparkling reward and press F to collect it. Only collected rewards can be drafted. Every destroyed den offers three distinct augments of one rarity. The roll is 80% common, 15% uncommon and 5% rare. Bosses offer legendary cards. Press L to review active augments and their stack counts. Press Y, then click a card or press 1, 2 or 3. Esc leaves the choice pending. Augments stack for that journey and follow the dawn checkpoint. A new journey starts fresh.
@@ -88,7 +102,7 @@ Each grove hosts one of the local plants. See [Stage 7](STAGE_7.md) for den and 
 
 ## Flooded Mirewood
 
-Pale green water is walkable at 90% speed. Dark pools stop walking and dashes. The flooded basin surrounds Swamp Puppy and two reward islands. Follow the northwest trail into the reeds. The western island has a plant grove. The eastern island has a gold tent. Press F to search it for an uncommon augment and two healing patches. Collect the drops separately. This unlocks the two wooden ferry landings for the whole party. Stand on a landing and press F to travel instantly.
+Pale green water is walkable at 90% speed. Dark pools stop walking and dashes. The flooded basin surrounds Swamp Puppy and two reward islands. Follow the northwest trail into the reeds. The southern island has a gold tent. From the tent, head northwest to the plant grove, then north to the guardian. Listen for splashes as your boots enter the shallows. Press F to search it for an uncommon augment and two healing patches. Collect the drops separately. This unlocks the two wooden ferry landings for the whole party. Stand on a landing and press F to travel instantly.
 
 Carry a Woolleaf Wrap to preserve stamina in Honeyfen. Craft one at a workbench with 4 vines, 2 braided cords and 1 shell. Without it, cold gradually reserves three stamina segments. Leave the snow or carry a wrap to recover them.
 
@@ -100,11 +114,11 @@ New journeys have no chest. Craft a chest at a workbench for access to shared st
 
 ## River progression
 
-Each stream ends on open land. All three fords are optional, with dry routes to every grove, vault and guardian. Look for Swamp Puppy deep in the northwest, Rimefang near the northern snowfields and Cinder Maw in the southeast. The shared world remembers visits to each biome for night waves. Press V to review discovered crossings.
+Each stream ends on open land. Both fords are optional. Dry paths lead around them. Inside Mirewood you must wade to the islands and guardian. Look for Swamp Puppy deep in the northwest, Rimefang near the northern snowfields and Cinder Maw in the southeast. The shared world remembers visits to each biome for night waves. Press V to review discovered crossings.
 
 - **Willow Ford** is the wide, green-marked crossing northwest of the old lab.
 - **Vault Steps** crosses the upper channel near the snow line. The western path leads past a grove to the guarded vault.
-- **Reed Narrows** passes through the lower marsh to a defended grove. Red signs warn of the riskier routes.
+Reed Narrows is now an open meadow. Look for wild plants along the edges of trails and in pairs around groves.
 
 Follow the snowflake sign and skirt the western end of the glacial canyon for Honeyfen. Follow the volcanic marker east for Cinder Vale.
 
