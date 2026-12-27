@@ -63,6 +63,7 @@ static func _static_init() -> void:
 		reload_recipe.refill = true
 		reload_recipe.deconstruct = false
 	add("fire_kit",{"wood":3,"stone":2,"flint":1},"Pack")
+	add("compass",{"stick":3,"flint":2,"vine":2,"glow":1},"Workbench")
 	add("wrap",{"vine":4,"cord":2,"shell":1},"Workbench")
 
 static func result_description(recipe: Recipe) -> String:

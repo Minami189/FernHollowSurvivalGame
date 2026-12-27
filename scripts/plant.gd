@@ -13,6 +13,8 @@ var wild := false
 var maximum: float
 var hp: float
 var fuel := 0.0
+const PRODUCTION_INTERVAL := 120.0
+var production_left := PRODUCTION_INTERVAL
 var cooldown := 0.0
 var warning := 0.0
 var motion := 0.0
@@ -173,6 +175,21 @@ func shockwave() -> void:
 		p.y -= sin(t*PI)*(10+i%4*6)
 		draw_rect(Rect2(p.round(),Vector2(7,5)),Color(0.71,0.43,0.23,1-t))
 
+func production_meter() -> void:
+	var center := Vector2(0,-maxf(48,Art.sprite(kind).get_height()*2+11))
+	var fraction := clampf(production_left/PRODUCTION_INTERVAL,0,1)
+	var ink := Color("392729")
+	draw_circle(center,13,ink)
+	draw_arc(center,10.5,0,TAU,40,Color("775540"),3)
+	if fraction>0:
+		draw_arc(center,10.5,-PI/2,TAU*fraction-PI/2,40,Color("ffcf75") if production_left<=10 else Color("b9df82"),3)
+	draw_set_transform(center,0,Vector2.ONE*0.5)
+	preload("res://scripts/icons.gd").paint(self,Atlas.FLORA[kind][1])
+	draw_set_transform(Vector2.ZERO)
+	if get_local_mouse_position().distance_to(center)<=15:
+		var seconds := ceili(production_left)
+		preload("res://scripts/hud_art.gd").label(self,center+Vector2.UP*22,"%d:%02d"%[floori(seconds/60.0),seconds%60],Color("ffefbd"),13)
+
 func _draw() -> void:
 	if kind=="fire_kit":
 		preload("res://scripts/fire.gd").paint(self,fuel,motion)
@@ -241,3 +258,5 @@ func _draw() -> void:
 		draw_line(Vector2(0,-18),aim-position,Color("ff9770" if wild else "e2ff93"),3)
 	if flash>0:
 		draw_arc(Vector2(0,-10),18,0,TAU,20,Color.WHITE,2)
+	if not wild and kind in Atlas.FLORA and hp>0 and collision_layer!=0:
+		production_meter()

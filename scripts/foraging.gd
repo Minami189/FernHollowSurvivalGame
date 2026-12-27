@@ -249,7 +249,26 @@ func _menu(target: String) -> void:
 func near_chest() -> bool:
 	return station_distance("chest_kit",chest_position) <= reach
 
+func world_seconds() -> float:
+	var life = session.state
+	var cycle: float = life.tuning.cycle_seconds
+	return (life.day-1)*cycle+life.elapsed+(cycle-life.duration() if life.night else 0.0)
+
+func pet_recovery(stack: Dictionary) -> int:
+	if not stack.has("pet_ready_at"):
+		return 0
+	if stack.pet_ready_at==0.0:
+		return ceili(session.state.tuning.cycle_seconds)
+	return maxi(0,ceili(stack.pet_ready_at-world_seconds()-0.000001))
+
+func recovery_text(seconds: int) -> String:
+	return "%d:%02d left" % [floori(seconds/60.0),seconds%60]
+
 func collect(stack: Dictionary) -> bool:
+	# Stamp a copy so a failed pickup leaves the ground item unstarted.
+	if stack.get("pet_ready_at",-1.0)==0.0:
+		stack = stack.duplicate(true)
+		stack.pet_ready_at = world_seconds()+session.state.tuning.cycle_seconds
 	if not bag.insert(stack):
 		tell("Pack full")
 		return false

@@ -52,6 +52,7 @@ var chunks := {}
 var ready_to_play := false
 var checkpoint := {}
 var revision := 0
+var pings: Array[Dictionary] = []
 var fire_origins := {}
 const WorldChunks = preload("res://scripts/world_chunks.gd")
 var peer_regions := {}
@@ -408,6 +409,8 @@ func left(id: int) -> void:
 		get_tree().paused = true
 
 func reset_local() -> void:
+	pings.clear()
+	$"../Overlay/Guide".queue_redraw()
 	fire_origins.clear()
 	chunks.clear()
 	latest_part = -1
@@ -797,6 +800,12 @@ func remote_pets() -> Array:
 func _process(delta: float) -> void:
 	if not ready_to_play:
 		return
+	if not pings.is_empty():
+		for i in range(pings.size()-1,-1,-1):
+			pings[i].left -= delta
+			if pings[i].left<=0:
+				pings.remove_at(i)
+		$"../Overlay/Guide".queue_redraw()
 	for views in companions.values():
 		for pet in views:
 			pet.position = pet.network_motion.advance(delta)
@@ -974,6 +983,8 @@ func sync_world() -> void:
 	var changes := {}
 	for plant in garden.plants:
 		plants[plant.position] = [plant.kind,plant.wild,plant.hp,ceili(plant.fuel)]
+		if not plant.wild and plant.kind in Atlas.FLORA:
+			plants[plant.position].append(ceili(plant.production_left))
 		if plants[plant.position]!=previous_plants.get(plant.position):
 			changes[plant.position] = plants[plant.position]
 	for p in previous_plants:
@@ -1018,6 +1029,9 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 				plant = garden.spawn(info[0],p,info[1])
 			plant.hp = info[2]
 			plant.fuel = info[3]
+			if info.size()>4:
+				plant.production_left = info[4]
+				plant.queue_redraw()
 	for key in rows[2]:
 		if rows[2][key].is_empty():
 			f.drops.erase(key)
@@ -1054,6 +1068,32 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 		garden.wilting = rows[19]
 	c.wild.queue_redraw()
 
+func ping(point: Vector2) -> void:
+	if not ready_to_play or menu.opened or c.survival.health<=0:
+		return
+	if host:
+		share_ping(1,point)
+	else:
+		request("ping","",point)
+
+func share_ping(id: int,point: Vector2) -> void:
+	if not roster.has(id) or not Atlas.playable(point):
+		return
+	var sender: Dictionary = roster[id]
+	for peer in roster:
+		if peer==1:
+			receive_ping(revision,point,sender.username,sender.color)
+		else:
+			receive_ping.rpc_id(peer,revision,point,sender.username,sender.color)
+
+@rpc("authority","call_remote","reliable")
+func receive_ping(epoch: int,point: Vector2,sender: String,slot: int) -> void:
+	if epoch!=revision:
+		return
+	if pings.size()>=32:
+		pings.pop_front()
+	pings.append({"point":point,"sender":sender,"tint":Color(COLORS[slot]),"left":Atlas.PING_SECONDS})
+
 func request(action: String,key := "",point := Vector2.ZERO,amount := 0.0,stack := {}) -> void:
 	command.rpc_id(1,revision,action,key,point,float(amount),stack)
 
@@ -1064,6 +1104,8 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 		return
 	var pos: Vector2 = roster[id].pos
 	match action:
+		"ping":
+			share_ping(id,p)
 		"loot":
 			if f.drops.has(key) and pos.distance_to(f.drops[key].pos)<=f.reach+30:
 				grant.rpc_id(id,f.drops[key].item)
@@ -1071,7 +1113,9 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 				f.queue_redraw()
 		"drop":
 			if not stack.is_empty() and journal.check.item(stack):
-				f.spawn_drop(stack,pos)
+				# Guest pets simulate on their owner's peer and can fall away from the hero.
+				var pet_drop: bool = stack.has("pet_ready_at") and stack.id.begins_with("ally_")
+				f.spawn_drop(stack,p if pet_drop and pos.distance_to(p)<=600 else pos)
 		"gather":
 			if not f.sites.has(key):
 				return

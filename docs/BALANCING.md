@@ -16,7 +16,7 @@ Bosses recover 5% of maximum HP per second when no living player remains in the 
 
 Hunger drains by 2 per 30 seconds at rest or 4 while moving. No automatic player regeneration. Five consecutive seconds of darkness deal 50 damage, repeating every five seconds until sheltered. The warning resets in light. Healing companions still work.
 
-The wildlife caps are 12 chickens and 7 boars. Missing chickens return at dawn and dusk, boars at dawn. New animals appear away from the player. Dens wake at 285 units. Residents turn around beyond 460 units from home or when the player leaves the 510-unit area. A continuous four-second chase ends pursuit. Wave attackers pause and resume the raid. Attached leeches remain until killed. Bosses retain arena behavior.
+The wildlife caps are 22 chickens and 12 boars. Chickens share roaming centers in flocks of two or three. Missing chickens return at dawn and dusk, boars at dawn. New animals appear away from the player. Dens wake at 285 units. Residents turn around beyond 460 units from home or when the player leaves the 510-unit area. A continuous four-second chase ends pursuit. Wave attackers pause and resume the raid. Attached leeches remain until killed. Bosses retain arena behavior.
 
 Swamp Puppy starts with 2,970 HP, Rimefang with 3,510 and Pyretusk with 5,670. Each extra player adds 75% of solo HP.
 

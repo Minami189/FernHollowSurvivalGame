@@ -68,6 +68,45 @@ func run() -> void:
 		assert(garden.wilting.is_empty() and field.drops.size()==int(success))
 		if success:
 			assert(field.pickup(field.drops.keys()[0]) and field.bag.total("balm")==1)
+	var life = arena.survival
+	var old_time = [life.day,life.night,life.elapsed]
+	life.night = true
+	life.elapsed = life.duration()-12.0
+	for id in Atlas.FLORA:
+		var pet = garden.add_pet(id,player.position+Vector2(30,0))
+		var point: Vector2 = pet.position
+		garden.hit_ally(pet,10000)
+		garden.hit_ally(pet,10000)
+		assert(pet not in garden.allies and field.drops.size()==1)
+		var key = field.drops.keys()[0]
+		assert(field.drops[key].pos==point and field.drops[key].item.pet_ready_at==0.0)
+		assert(field.pickup(key))
+		var index = field.bag.slots.find_custom(func(s): return s.has("pet_ready_at"))
+		assert(index>=0 and not garden.summon(id,field.bag.slots[index]))
+		var stack = field.bag.take(index,1)
+		assert(field.pet_recovery(stack)==600 and world.get_node("Journal").check.item(stack))
+		assert(field.chest.insert(stack))
+		life.day += 1
+		life.night = false
+		life.elapsed = 0.0
+		stack = field.chest.take(field.chest.slots.find_custom(func(s): return s.has("pet_ready_at")),1)
+		assert(field.pet_recovery(stack)==588)
+		field.spawn_drop(stack,point)
+		assert(field.pickup(field.drops.keys()[0]))
+		stack = field.bag.take(index,1)
+		assert(field.pet_recovery(stack)==588)
+		life.night = true
+		life.elapsed = life.duration()-13.0
+		assert(not garden.summon(id,stack))
+		life.elapsed += 1.0
+		assert(garden.summon(id,stack))
+		var revived = garden.allies.pop_back()
+		assert(revived.hp==revived.maximum)
+		revived.free()
+	life.day = old_time[0]
+	life.night = old_time[1]
+	life.elapsed = old_time[2]
+	print("PASS guaranteed pet drops, chest, re-pickup and full cycle recovery")
 	var fire = garden.spawn("fire_kit",player.position+Vector2(48,0),false)
 	fire.fuel = 0.01
 	garden._physics_process(0.02)
@@ -77,5 +116,34 @@ func run() -> void:
 	field.session._physics_process(6.0)
 	assert(arena.survival.exposure==0 and garden.illuminated(player.position))
 	assert(world.get_node("Waves").banner()=="")
+	field.drops.clear()
+	for id in Atlas.FLORA:
+		var crop = garden.spawn(id,Vector2(640,480),false)
+		garden.produce(crop,119.0)
+		assert(field.drops.is_empty())
+		garden.produce(crop,1.0)
+		var drop = field.drops.values().back()
+		assert(drop.item.id==Atlas.FLORA[id][1] and drop.item.count==1)
+		assert(drop.pos==crop.position+Vector2.DOWN*28)
+		field.drops.clear()
+		garden.remove(crop)
+	var wild = garden.spawn("balm",Vector2(680,480),true)
+	garden.produce(wild,120.0)
+	garden.produce(fire,120.0)
+	assert(field.drops.is_empty())
+	var rose = garden.spawn("balm",Vector2(640,480),false)
+	garden.produce(rose,90.0)
+	var journal = world.get_node("Journal")
+	assert(journal.check.valid(journal.snapshot()))
+	var records = garden.snapshot()
+	garden.restore(records)
+	var restored = garden.plants.back()
+	assert(restored.production_left==30.0)
+	garden.produce(restored,150.0)
+	assert(field.drops.size()==2)
+	records.back().pop_back()
+	garden.restore(records)
+	assert(garden.plants.back().production_left==120.0)
+	print("PASS planted ally production, exclusions, save timers and legacy rows")
 	print("PASS weapon rates, audio, field book, stacks, delayed drops, fires and cave")
 	quit()

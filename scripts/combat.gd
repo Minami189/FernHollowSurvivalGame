@@ -377,7 +377,7 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		if enemy.boss:
 			# Each unique boss supplies one hybrid recipe.
 			count = 3
-		if enemy.boss or enemy.species in Atlas.GAME or enemy.wander_rng.randf()<0.30:
+		if enemy.boss or enemy.species in Atlas.GAME or enemy.wander_rng.randf()<0.40:
 			field.spawn_drop(Pack.make(enemy.stats.loot,count),enemy.position)
 		enemy.collision_layer = 0
 		enemies.erase(enemy)

@@ -18,6 +18,8 @@ func press(code: Key) -> void:
 		root.push_input(event,true)
 
 func capture(name: String) -> void:
+	if DisplayServer.get_name()=="headless":
+		return
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://"+name+".png")
@@ -61,6 +63,23 @@ func run() -> void:
 	await capture("Atlas")
 	press(KEY_F6)
 	check(guide.page==2,"lab opens")
+	press(KEY_TAB)
+	check(guide.category(guide.entries[guide.index])=="Game","lab jumps groups")
+	for recipe in Book.RECIPES:
+		check(recipe.output in guide.entries,"lab includes "+recipe.output)
+	var original_slots: Array = f.bag.slots.duplicate(true)
+	guide.index = guide.entries.find("compass")
+	guide.perform(KEY_ENTER)
+	check(f.bag.total("compass")==1,"lab grants compass")
+	guide.perform(KEY_R)
+	check(f.bag.total("glow")>=1 and f.bag.total("stick")>=3,"lab grants compass materials")
+	f.bag.restore_slots(original_slots)
+	press(KEY_P)
+	check(guide.page==0 and guide.preview_pings.size()==1,"lab previews ping")
+	guide._process(10.1)
+	check(guide.preview_pings.is_empty(),"preview expires")
+	press(KEY_F6)
+	guide.index = 0
 	await capture("Lab")
 	for i in guide.entries.size():
 		guide.index = i

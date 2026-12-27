@@ -228,7 +228,15 @@ func run() -> void:
 			check(residents(c,pit).size()==3 and j.check.valid(j.snapshot()),"pit dawn and save")
 	j.restore(old)
 	w.populate_game()
-	check(c.enemies.size()==22,"wildlife population")
+	var birds = c.enemies.filter(func(a): return a.species=="chicken")
+	var groups := {}
+	for hen in birds:
+		groups[hen.home] = groups.get(hen.home,0)+1
+	check(birds.size()==22 and groups.values().all(func(n): return n in [2,3]),"22 chickens in flocks of two or three")
+	check(c.enemies.filter(func(a): return a.species=="boar").size()==12,"12 boars")
+	w.hide_actor(birds[0])
+	w.populate_game(true)
+	check(c.enemies.filter(func(a): return a.species=="chicken").size()==22,"chicken replenishment")
 	j.restore(old)
 	var garden := world.get_node("Garden")
 	var pursuer = w.spawn("briar",start+Vector2(115,0),"wild")

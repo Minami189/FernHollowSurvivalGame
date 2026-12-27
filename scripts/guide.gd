@@ -13,8 +13,8 @@ const MAP := Rect2(217,65,346,346)
 @onready var garden := $"../../Garden"
 @onready var arena := $"../../Combat"
 @onready var field := $"../../Foraging"
-const GEAR := ["pumpkin_armor","sword","seed_shot","patch","pike","tonic","ice_sabre","flare_gun"]
-var entries := Atlas.FLORA.keys()+Atlas.FAUNA.keys()+Atlas.KITS.keys()+["post"]+GEAR
+var entries := Atlas.FLORA.keys()+Atlas.FAUNA.keys()+Atlas.KITS.keys()+["post"]
+var preview_pings: Array[Dictionary] = []
 var index := 0
 var first := 0
 var page := 0
@@ -23,6 +23,37 @@ var inspected: Node2D
 const RECALL := Rect2(-180,51,360,36)
 var status := ""
 var rng := RandomNumberGenerator.new()
+
+func category(id: String) -> String:
+	if id in Atlas.FLORA: return "Plant"
+	if id in Atlas.BOSSES: return "Boss"
+	if id in Atlas.GAME: return "Game"
+	if id in Atlas.FAUNA: return "Foe"
+	if id in Atlas.KITS or id=="post": return "Kit"
+	if id.begins_with("ally_"): return "Ally"
+	var item = Pack.CATALOG[id]
+	if item.damage>0 or item.durability>0 or id in ["wrap","compass"]: return "Gear"
+	if item.nutrition>0 or id in Pack.HEAL: return "Food"
+	return "Parts"
+
+func _ready() -> void:
+	set_process(false)
+	var groups := {"Gear":[],"Food":[],"Ally":[],"Parts":[]}
+	for id in Pack.CATALOG:
+		if id not in entries and book.source(id)!=book.LEGACY:
+			groups[category(id)].append(id)
+	for group in groups.values():
+		group.sort_custom(func(a,b): return Pack.CATALOG[a].title<Pack.CATALOG[b].title)
+		entries.append_array(group)
+
+func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
+	preview_pings[0].left -= delta
+	if preview_pings[0].left<=0:
+		preview_pings.clear()
+		set_process(false)
+	queue_redraw()
 
 func origin() -> Vector2:
 	return (size*0.5-Vector2(390,241)).floor()
@@ -157,6 +188,16 @@ func _input(event: InputEvent) -> void:
 			show_page(0)
 		elif page==2:
 			match key:
+				KEY_TAB:
+					var current := category(entries[index])
+					while category(entries[index])==current:
+						index = (index+1)%entries.size()
+					first = index
+				KEY_P:
+					var point: Vector2 = garden.player.position+garden.player.aim*600
+					preview_pings.assign([{"point":point,"left":Atlas.PING_SECONDS,"tint":MINT,"sender":"Test ping"}])
+					set_process(true)
+					show_page(0)
 				KEY_UP,KEY_LEFT: index = posmod(index-1,entries.size())
 				KEY_DOWN,KEY_RIGHT: index = (index+1)%entries.size()
 				KEY_ENTER,KEY_I,KEY_R,KEY_A,KEY_L: perform(key)
@@ -174,8 +215,14 @@ func _input(event: InputEvent) -> void:
 				index = mini(entries.size()-1,first+floori((pos.y-59)/17))
 			elif Rect2(302,364,448,38).has_point(pos):
 				perform([KEY_ENTER,KEY_I,KEY_R,KEY_A,KEY_L][floori((pos.x-302)/90)])
-		if page==1 and get_node("../..").testing_enabled() and event.shift_pressed and MAP.has_point(pos):
+		if page==1 and event.shift_pressed and event.button_index==MOUSE_BUTTON_LEFT and MAP.has_point(pos):
 			var p: Vector2 = Atlas.BOUNDS.position+(pos-MAP.position)/MAP.size*Atlas.BOUNDS.size
+			if arena.coop!=null:
+				arena.coop.ping(p)
+				get_viewport().set_input_as_handled()
+				return
+			if not get_node("../..").testing_enabled():
+				return
 			var dest: Vector2 = garden.find_space(p,100,rng)
 			if dest.is_finite():
 				garden.player.position = dest
@@ -216,7 +263,7 @@ func perform(key: int) -> void:
 		status = "Held item   •   Level %d"%(lv+1)
 		return
 	if key==KEY_ENTER:
-		if id in GEAR:
+		if not foe and not flora and id not in Atlas.KITS and id!="post":
 			grant(id)
 			return
 		var p: Vector2 = garden.find_space(garden.player.position+garden.player.aim*145,72,rng)
@@ -238,8 +285,9 @@ func perform(key: int) -> void:
 			grant(Atlas.FAUNA[id][1])
 			return
 		var output: String = Atlas.hybrid(id) if flora else id
+		status = "No crafting recipe for this item"
 		for recipe in field.Crafting.RECIPES:
-			if recipe.output==output:
+			if recipe.output==output and not recipe.refill:
 				for cost in recipe.costs:
 					grant(cost,recipe.costs[cost])
 				break
@@ -249,10 +297,12 @@ func perform(key: int) -> void:
 				if Atlas.FLORA[seed][3]==id or Atlas.ALTERNATES.get(id)==seed:
 					id = seed
 					break
-		if id in Atlas.FLORA:
+		if id.begins_with("ally_"):
+			grant(id)
+		elif id in Atlas.FLORA:
 			grant(Atlas.hybrid(id))
 		else:
-			status = "Equip the kit to build"
+			status = "Select a plant, ally or compatible enemy"
 
 func text_at(x: int,y: int,value: String,color := DIM,px := 14) -> void:
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
@@ -408,6 +458,8 @@ func draw_map() -> void:
 	draw_circle(you,8,PAPER)
 	draw_circle(you,6,Color.WHITE)
 	draw_circle(you,2,PAPER)
+	for mark in net.pings if net!=null else preview_pings:
+		ping_arrow(project(mark.point),Vector2.DOWN,mark,0.74)
 	for i in 7:
 		var point := Vector2(42+100*i,434)
 		var ink: Color = [GOLD,MINT,GOLD,MINT,Color("d65255"),GOLD,Color.WHITE][i]
@@ -428,21 +480,55 @@ func draw_map() -> void:
 		var marker := project(Atlas.LAIRS[trials.route[0]])
 		draw_arc(marker,14,0,TAU,24,GOLD,3)
 	text_at(30,464,water.objective() if trials.route.is_empty() else trials.objective(),MINT)
-	if get_node("../..").testing_enabled():
+	if net!=null:
+		text_at(548,464,"Shift-click  •  Ping team",MINT,13)
+	elif get_node("../..").testing_enabled():
 		text_at(548,464,"Debug • Shift-click travel",DIM,13)
+
+func ping_arrow(tip: Vector2,dir: Vector2,mark: Dictionary,k: float) -> void:
+	var center := tip-dir*15*k
+	var side := dir.orthogonal()
+	draw_circle(center,13*k,Art.INK)
+	draw_arc(center,12*k,-PI/2,-PI/2+TAU*mark.left/Atlas.PING_SECONDS,36,mark.tint,2)
+	draw_colored_polygon(PackedVector2Array([center+dir*9*k,center+(-dir*6+side*7)*k,center-dir*3*k,center+(-dir*6-side*7)*k]),mark.tint)
+	Art.label(self,center-Vector2(0,22*k),mark.sender,mark.tint,12)
+
+func draw_team_pings() -> void:
+	var player: Node2D = garden.player
+	var canvas := player.get_canvas_transform()
+	var origin := canvas*player.position
+	var margin := Vector2(88,94)
+	var bounds := Rect2(margin,size-margin*2)
+	for mark in arena.coop.pings if arena.coop!=null else preview_pings:
+		var goal: Vector2 = mark.point
+		if Atlas.in_cave(player.position)!=Atlas.in_cave(goal):
+			goal = Atlas.RETURN_LADDER if Atlas.in_cave(player.position) else Atlas.surface(goal)
+		var point: Vector2 = canvas*goal
+		if bounds.has_point(point):
+			draw_arc(point,6,0,TAU,20,Art.INK,4)
+			draw_arc(point,6,0,TAU,20,mark.tint,2)
+			ping_arrow(point-Vector2(0,7),Vector2.DOWN,mark,1)
+		else:
+			# Intersect the player's sight line with the inset screen edge.
+			var start := origin.clamp(bounds.position+Vector2.ONE,bounds.end-Vector2.ONE)
+			var dir := start.direction_to(point)
+			var edge := INF
+			for axis in 2:
+				if dir[axis]!=0:
+					var limit := bounds.end[axis] if dir[axis]>0 else bounds.position[axis]
+					edge = minf(edge,(limit-start[axis])/dir[axis])
+			ping_arrow(start+dir*edge,dir,mark,1)
 
 func draw_guide() -> void:
 	text_at(24,38,"FIELD LAB",MINT,22)
-	text_at(306,36,"↑ ↓   Select     •     V   Map     •     F6 / Esc   Close")
+	text_at(164,36,"Tab   Next group     •     P   Test ping     •     V   Map     •     F6 / Esc   Close")
 	first = clampi(first,maxi(0,index-21),index)
 	for i in range(first,mini(entries.size(),first+22)):
 		var id: String = entries[i]
 		var y := 72+(i-first)*17
 		if i==index:
 			draw_rect(Rect2(20,y-13,262,17),Color("645035"))
-		var tag := "Plant" if id in Atlas.FLORA else ("Boss" if id in Atlas.BOSSES else ("Foe" if id in Atlas.FAUNA else "Kit"))
-		if id in GEAR or id in Atlas.GAME:
-			tag = "Gear" if id in GEAR else "Game"
+		var tag := category(id)
 		text_at(28,y,Atlas.FAUNA[id][0] if id in Atlas.FAUNA else Pack.CATALOG[id].title,Color.WHITE if i==index else DIM,13)
 		text_at(228,y,tag,GOLD,12)
 	var id: String = entries[index]
@@ -452,7 +538,7 @@ func draw_guide() -> void:
 	Icons.paint(self,item)
 	draw_set_transform(origin())
 	text_at(355,96,Atlas.FAUNA[id][0] if foe else Pack.CATALOG[id].title,MINT,23)
-	text_at(307,136,Atlas.habitat(id) if foe or id in Atlas.FLORA else ("Equipment" if id in GEAR else "Construction"),GOLD,16)
+	text_at(307,136,Atlas.habitat(id) if foe or id in Atlas.FLORA else category(id),GOLD,16)
 	if foe:
 		var f: Array = Atlas.FAUNA[id]
 		if id in Atlas.BOSSES:
@@ -501,14 +587,16 @@ func draw_guide() -> void:
 				for cost in recipe.costs:
 					text_at(307,y,"%d × %s"%[recipe.costs[cost],Pack.CATALOG[cost].title])
 					y += 23
+				break
 		var tips := {"pumpkin_armor":"X equips • 35% less combat damage",
 			"patch":"X restores 25 HP","tonic":"X restores 45 HP",
 			"seed_shot":"50 shots • R with Pulp reloads 25",
 			"flare_gun":"18 shots • R with Fire Gill reloads 9"}
-		text_at(307,310,tips.get(id,"Click to attack" if id in GEAR else "Equip and click to place. U fuels a post."))
+		text_at(307,318,tips.get(id,Pack.purpose(id)),DIM,13)
 	for i in 5:
 		draw_rect(Rect2(302+i*90,364,86,38),Color("645035"))
-		text_at(307+i*90,388,["Enter Spawn","I  Get item","R  Materials","A  Get ally","L  +1 level"][i],MINT,13)
+		var action := "Enter Spawn" if foe or id in Atlas.FLORA or category(id)=="Kit" else "Enter Get"
+		text_at(307+i*90,388,[action,"I  Get item","R  Materials","A  Get ally","L  +1 level"][i],MINT,13)
 	text_at(307,432,status,GOLD)
 	text_at(24,463,"Debug only   •   I grants the drop or kit.   R grants ingredients.   X clears active allies.",DIM,13)
 
@@ -561,6 +649,8 @@ func draw_ally() -> void:
 
 func _draw() -> void:
 	if page==0:
+		if not field.opened and (not preview_pings.is_empty() or (arena.coop!=null and not arena.coop.menu.opened and not arena.coop.pings.is_empty())):
+			draw_team_pings()
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("231813ce"))
 	if page in [7,8]:

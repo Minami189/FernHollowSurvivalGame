@@ -12,6 +12,85 @@ const Implants = preload("res://scripts/implants.gd")
 var toast := ""
 var toast_left := 0.0
 var last_selected := 0
+var choosing_plant := false
+var compass_point := Vector2.INF
+var compass_tick := 0.0
+
+func compass_equipped() -> bool:
+	return not field.opened and $"../Guide".page==0 and field.bag.slots[field.selected].get("id","")=="compass"
+
+func plant_row(i: int) -> Rect2:
+	return Rect2(size*0.5+Vector2(-200+204*(i%2),-110+40*floori(i/2.0)),Vector2(196,36))
+
+func track_plant() -> void:
+	compass_point = Vector2.INF
+	var id: String = field.bag.slots[field.selected].get("target_plant","")
+	var best := INF
+	for plant in $"../../Garden".plants:
+		if plant.wild and plant.hp>0 and plant.kind==id:
+			var d: float = field.player.position.distance_squared_to(plant.position)
+			if d<best:
+				best = d
+				compass_point = plant.position
+
+func compass_input(event: InputEvent) -> bool:
+	if not compass_equipped():
+		return false
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_X:
+			choosing_plant = not choosing_plant
+			return true
+		if choosing_plant and event.keycode==KEY_ESCAPE:
+			choosing_plant = false
+			return true
+	if choosing_plant and event is InputEventMouseButton and event.pressed:
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			for i in Pack.Atlas.FLORA.size():
+				if plant_row(i).has_point(event.position):
+					field.bag.slots[field.selected].target_plant = Pack.Atlas.FLORA.keys()[i]
+					track_plant()
+					break
+		choosing_plant = false
+		return true
+	return false
+
+func draw_compass() -> void:
+	var id: String = field.bag.slots[field.selected].get("target_plant","")
+	if choosing_plant:
+		Art.panel(self,Rect2(size*0.5-Vector2(214,163),Vector2(428,326)))
+		Art.label(self,size*0.5-Vector2(0,137),"Bloom Compass  •  Choose a wild plant",GOLD,16)
+		var i := 0
+		for kind in Pack.Atlas.FLORA:
+			var box := plant_row(i)
+			var hover := box.has_point(get_local_mouse_position())
+			draw_rect(box,Art.BRASS if hover else Art.INK)
+			draw_set_transform(box.position+Vector2(21,18))
+			Icons.paint(self,kind)
+			draw_set_transform(Vector2.ZERO)
+			Art.label(self,box.get_center()+Vector2(15,0),Pack.CATALOG[kind].title,MINT if kind==id else Art.CREAM,13)
+			i += 1
+		Art.label(self,plant_row(i).get_center(),"X   Close",GOLD,13)
+		return
+	var label := "X / Click   Choose a plant"
+	if id in Pack.Atlas.FLORA:
+		label = "X / Click   "+Pack.CATALOG[id].title
+		if Pack.Atlas.in_cave(field.player.position):
+			label += "  •  Return to surface"
+		elif not compass_point.is_finite():
+			label += "  •  None growing"
+		else:
+			var offset := compass_point-field.player.position
+			label += "  •  %d units" % roundi(offset.length())
+			var origin := field.player.get_global_transform_with_canvas().origin
+			var dir := offset.normalized()
+			var p := origin+dir*67
+			var side := dir.orthogonal()
+			var arrow := PackedVector2Array([p-dir*10-side*9,p+dir*9,p-dir*10+side*9,p-dir*5])
+			draw_circle(p,17,Art.INK)
+			draw_arc(p,16,0,TAU,32,GOLD,2)
+			if offset.length()>1:
+				draw_colored_polygon(arrow,MINT)
+	Art.label(self,Vector2(size.x/2,98),label,GOLD,14)
 
 func announce(stack: Dictionary) -> void:
 	if not stack.is_empty():
@@ -94,6 +173,14 @@ func _notification(what: int) -> void:
 		source = null
 
 func _process(_delta: float) -> void:
+	if compass_equipped():
+		compass_tick -= _delta
+		if compass_tick<=0 or field.selected!=last_selected:
+			track_plant()
+			compass_tick = 0.2
+	else:
+		choosing_plant = false
+		compass_tick = 0
 	if field.selected!=last_selected:
 		last_selected = field.selected
 		announce(field.bag.slots[last_selected])
@@ -146,6 +233,9 @@ func shortcut(key: String,icon: String,title: String) -> void:
 func _input(event: InputEvent) -> void:
 	if field.session.state.health<=0 or $"../Guide".page!=0:
 		return
+	if compass_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if field.opened and not field.crafting_open and filters.input(event,filter_origin()):
 		cancel_drag()
 		source = null
@@ -193,6 +283,17 @@ func _input(event: InputEvent) -> void:
 			click(bag,i,event.button_index==MOUSE_BUTTON_RIGHT,event.shift_pressed)
 		return
 	source = null
+	if not field.opened and event.button_index==MOUSE_BUTTON_LEFT and not get_tree().paused:
+		var arena = $"../../Combat"
+		if event.shift_pressed and arena.coop!=null:
+			arena.coop.ping(field.player.get_canvas_transform().affine_inverse()*event.position)
+		elif compass_equipped():
+			choosing_plant = true
+		else:
+			return
+		arena.held = false
+		arena.requested = false
+		get_viewport().set_input_as_handled()
 
 func click(bag: Pack, i: int, right: bool, quick: bool) -> void:
 	announce(bag.slots[i])
@@ -248,7 +349,10 @@ func slots(bag: Pack, count: int) -> void:
 		Icons.paint(self,stack.id)
 		draw_set_transform(Vector2.ZERO)
 		var cap: int = Pack.max_durability(stack)
-		if stack.has("ally_hp"):
+		var remaining := field.pet_recovery(stack)
+		if remaining>0:
+			Art.label(self,rect.position+Vector2(25,44),field.recovery_text(remaining).trim_suffix(" left"),GOLD,11)
+		elif stack.has("ally_hp"):
 			draw_rect(Rect2(rect.position+Vector2(7,41),Vector2(36,4)),Color("913d36"))
 			draw_rect(Rect2(rect.position+Vector2(7,41),Vector2(36.0*stack.ally_hp/stack.ally_max,4)),MINT)
 			if stack.count>1:
@@ -264,6 +368,10 @@ func slots(bag: Pack, count: int) -> void:
 
 func _draw() -> void:
 	draw_pack()
+	if compass_equipped():
+		draw_compass()
+		if choosing_plant:
+			return
 	if toast_left>0 and not field.crafting_open:
 		var fade := minf(1,toast_left*2)
 		draw_string_outline(ThemeDB.fallback_font,Vector2(0,size.y-79),toast,HORIZONTAL_ALIGNMENT_CENTER,size.x,15,4,Color(Art.INK,fade))
@@ -295,7 +403,10 @@ func tooltip() -> void:
 			title += "   Lv %d"%Pack.level(stack)
 		if item.ammo_capacity>0:
 			title += "    %d / %d ammo"%[stack.ammo,item.ammo_capacity]
-		if stack.has("ally_hp"):
+		var remaining := field.pet_recovery(stack)
+		if remaining>0:
+			title += "   Recovering • "+field.recovery_text(remaining)
+		elif stack.has("ally_hp"):
 			title += "    %d / %d HP"%[ceili(stack.ally_hp),stack.ally_max]
 		if item.durability>0:
 			title += "    %d / %d durability"%[stack.durability,Pack.max_durability(stack)]

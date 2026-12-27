@@ -216,6 +216,7 @@ static func ice_ray(actor: Node2D,ray: Vector2) -> float:
 			high = mid
 	return low
 
+const PING_SECONDS := 10.0
 const CAVE := Vector2(7400,-11000)
 const RETURN_LADDER := CAVE+Vector2(0,1090)
 

@@ -139,6 +139,31 @@ func run() -> void:
 	check(not field.opened,"out of range F ignored")
 	press(KEY_C)
 	check(ui.rows.has(ids.cord) and not ui.rows.has(ids.refill) and ui.rows.all(func(i: int) -> bool: return Book.RECIPES[i].station=="Pack") and field.crafting_open,"C limits recipes to portable materials")
+	field.opened = false
+	field.crafting_open = false
+	var supplies := Pack.new()
+	var recipe = Book.RECIPES[ids.compass]
+	for part in recipe.costs:
+		supplies.insert(Pack.make(part,recipe.costs[part]))
+	field.crafting.observe(supplies)
+	check(field.crafting.transact(recipe,supplies,null,["Workbench"],0,true)=="" and supplies.total("compass")==1,"craft compass")
+	field.selected = 0
+	pack.slots[0] = supplies.take(0,1)
+	var panel = world.get_node("Overlay/PackUI")
+	var garden = world.get_node("Garden")
+	garden.spawn("bell",player.position+Vector2.RIGHT*10,false)
+	var near_bell = garden.spawn("bell",player.position+Vector2.RIGHT*35,true)
+	var far_bell = garden.spawn("bell",player.position+Vector2.DOWN*72,true)
+	press(KEY_X)
+	check(panel.choosing_plant,"compass opens")
+	await process_frame
+	click(panel.plant_row(Pack.Atlas.FLORA.keys().find("bell")).get_center())
+	check(not panel.choosing_plant and panel.compass_point==near_bell.position,"compass selects nearest wild plant")
+	garden.remove(near_bell)
+	panel.track_plant()
+	check(panel.compass_point==far_bell.position,"compass retargets")
+	click(Vector2(310,210))
+	check(panel.choosing_plant,"compass opens on left click")
 	world.queue_free()
 	await create_timer(0.2).timeout
 	quit(1 if failed else 0)

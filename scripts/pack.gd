@@ -63,6 +63,8 @@ const WEAPONS := {
 }
 
 static func _static_init() -> void:
+	register("compass","Bloom Compass")
+	CATALOG.compass.stack_limit = 1
 	register("wrap","Woolleaf Wrap")
 	CATALOG.wrap.stack_limit = 1
 	register("lab_core","Deconstructor Core")
@@ -133,10 +135,10 @@ static func description(id: String,rate := 1.0) -> String:
 			parts.append("+%d HP"%HEAL[id])
 		return "   •   ".join(parts)
 	if id in Atlas.FLORA:
-		return Atlas.FLORA[id][2]
+		return Atlas.FLORA[id][2]+" • Drops 1 %s every 2 min when planted." % CATALOG[Atlas.FLORA[id][1]].title
 	if id.begins_with("ally_"):
 		return Atlas.SKILLS[id.trim_prefix("ally_")]
-	return {"wrap":"Carry to prevent snow from draining stamina.","fire_kit":"Place a fire for light and cooking. Press F with wood to stoke.","cord":"Binds tools and biological weapons.","bench_kit":"Place to craft tools, weapons and buildings.","chest_kit":"Place to access 30 shared storage slots.","lab_kit":"Process organisms and mix mobile allies.","post":"Light a safe area at night with wood.","pumpkin_armor":"Absorbs 35% of incoming attack damage.","vine":"Binds tools and can be braided into cord.","flint":"A sharp edge for crafting tools and swords.","wood":"Stoke the campfire or build structures.","stick":"A handle for tools and weapons.","stone":"Build the deconstructor or a light post.","lab_core":"Salvaged power source for a deconstructor."}.get(id,"Material for crafting or mixing organisms.")
+	return {"compass":"Equip and press X or left-click to track a wild plant.","wrap":"Carry to prevent snow from draining stamina.","fire_kit":"Place a fire for light and cooking. Press F with wood to stoke.","cord":"Binds tools and biological weapons.","bench_kit":"Place to craft tools, weapons and buildings.","chest_kit":"Place to access 30 shared storage slots.","lab_kit":"Process organisms and mix mobile allies.","post":"Light a safe area at night with wood.","pumpkin_armor":"Absorbs 35% of incoming attack damage.","vine":"Binds tools and can be braided into cord.","flint":"A sharp edge for crafting tools and swords.","wood":"Stoke the campfire or build structures.","stick":"A handle for tools and weapons.","stone":"Build the deconstructor or a light post.","lab_core":"Salvaged power source for a deconstructor."}.get(id,"Material for crafting or mixing organisms.")
 
 func restore_slots(items: Array) -> void:
 	slots.assign(items.duplicate(true))

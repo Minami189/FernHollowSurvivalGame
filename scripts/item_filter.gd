@@ -17,7 +17,7 @@ func accepts(id: String,words := "",ready := false) -> bool:
 	if tab==6:
 		return ready
 	var category := 5
-	if item.damage>0 or item.durability>0:
+	if id=="compass" or item.damage>0 or item.durability>0:
 		category = 1
 	elif item.nutrition>0 or id in Pack.HEAL:
 		category = 2

@@ -35,6 +35,9 @@ static func item(stack: Variant) -> bool:
 	for id in stack.get("mods",[]):
 		if not id is String or (id!="" and not I.allows(stack.get("implant",""),id)):
 			return false
+	if stack.has("pet_ready_at"):
+		if not stack.pet_ready_at is float or not is_finite(stack.pet_ready_at) or stack.pet_ready_at<0 or not str(stack.get("id","")).begins_with("ally_"):
+			return false
 	if stack is Dictionary and stack.has("ally_hp"):
 		if not like(stack,{"ally_hp":0.0,"ally_max":0.0,"ally_rest":0.0}) or not (stack.ally_hp>0 and stack.ally_hp<=stack.ally_max and stack.ally_rest>=0):
 			return false
@@ -118,8 +121,12 @@ func valid(data: Variant) -> bool:
 			return false
 	for row in field.garden:
 		var types := [TYPE_STRING,TYPE_VECTOR2,TYPE_BOOL,TYPE_FLOAT,TYPE_FLOAT,TYPE_FLOAT,TYPE_FLOAT,TYPE_VECTOR2,TYPE_FLOAT,TYPE_DICTIONARY]
-		if row is Array and row.size()==11:
+		if row is Array and row.size()>=11:
 			types.append(TYPE_BOOL)
+		if row is Array and row.size()==12:
+			types.append(TYPE_FLOAT)
+			if not row[11] is float or not is_finite(row[11]) or row[11]<=0 or row[11]>preload("res://scripts/plant.gd").PRODUCTION_INTERVAL:
+				return false
 		if not matches_row(row,types) or not like(row[9],initial.field.garden[0][9]) or row[0] not in preload("res://scripts/plant.gd").HP or not Atlas.BOUNDS.has_point(row[1]):
 			return false
 	if not field.get("read_items",{}) is Dictionary:

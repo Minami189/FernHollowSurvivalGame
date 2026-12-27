@@ -19,6 +19,7 @@ const SOURCES := {
 const CLOSE := Rect2(716,16,46,32)
 const SKIP := Rect2(209,330,362,44)
 const PAGE := 36
+const LEGACY := "Legacy material from earlier expeditions."
 var catalog := []
 var selected := ""
 var ids := []
@@ -31,7 +32,7 @@ func start(field: Node) -> void:
 	catalog.clear()
 	for known in [true,false]:
 		for id in Pack.CATALOG:
-			if not known and source(id)=="Legacy material from earlier expeditions.":
+			if not known and source(id)==LEGACY:
 				continue
 			if field.crafting.discovered.has(id)==known:
 				catalog.append(id)
@@ -84,7 +85,7 @@ func source(id: String) -> String:
 	for r in Book.RECIPES:
 		if r.output==id and not r.refill:
 			return "Made at the "+r.station.to_lower()+"." if r.station!="Pack" else "Craft by hand with C."
-	return "Legacy material from earlier expeditions."
+	return LEGACY
 
 func cell(i: int) -> Rect2:
 	return Rect2(30+(i%6)*53,115+floori(i/6.0)*46,48,41)

@@ -67,7 +67,7 @@ func restore_party(data: Dictionary) -> void:
 func snapshot() -> Array:
 	var result := []
 	for plant in plants:
-		result.append([plant.kind,plant.position,plant.wild,plant.hp,plant.fuel,plant.cooldown,plant.warning,plant.aim,plant.angle,plant.heat.duplicate(),plant.facing_left])
+		result.append([plant.kind,plant.position,plant.wild,plant.hp,plant.fuel,plant.cooldown,plant.warning,plant.aim,plant.angle,plant.heat.duplicate(),plant.facing_left,plant.production_left])
 	return result
 
 func restore(records: Array) -> void:
@@ -85,6 +85,8 @@ func restore(records: Array) -> void:
 		plant.angle = row[8] if row.size()>8 else 0.0
 		if row.size()>9:
 			plant.heat = row[9].duplicate()
+		if row.size()>11:
+			plant.production_left = row[11]
 
 func find_space(center: Vector2, radius: int, rng: RandomNumberGenerator, keep_lane := false) -> Vector2:
 	for attempt in 80:
@@ -122,6 +124,10 @@ func restore_ally(unit: Node2D,stack: Dictionary) -> void:
 
 func summon(id: String,stack := {}) -> bool:
 	if not Atlas.ROLES.has(id):
+		return false
+	var remaining: int = field.pet_recovery(stack)
+	if remaining>0:
+		field.tell("Recovering • "+field.recovery_text(remaining))
 		return false
 	if allies.size()>=ally_limit:
 		field.tell("Companion limit")
@@ -232,7 +238,7 @@ func damage(plant: Plant, amount: float) -> void:
 		if plant.wild:
 			$"../Wilderness".reseed(plant)
 		if plant.kind in Atlas.FLORA and not field.guest():
-			wilting.append({"point":plant.position,"kind":plant.kind,"left":3.0,"drop":randf()<0.40})
+			wilting.append({"point":plant.position,"kind":plant.kind,"left":3.0,"drop":randf()<0.50})
 		remove(plant)
 
 func visible_target(source: CollisionObject2D, target: CollisionObject2D) -> bool:
@@ -376,6 +382,14 @@ func tick_wilting(delta: float) -> void:
 			wilting.remove_at(i)
 	queue_redraw()
 
+func produce(plant: Plant,delta: float) -> void:
+	if plant.wild or plant.hp<=0 or plant.kind not in Atlas.FLORA or field.guest():
+		return
+	plant.production_left -= delta
+	while plant.production_left<=0.000001:
+		plant.production_left += Plant.PRODUCTION_INTERVAL
+		field.spawn_drop(Pack.make(Atlas.FLORA[plant.kind][1]),plant.position+Vector2.DOWN*28)
+
 func _physics_process(delta: float) -> void:
 	tick_wilting(delta)
 	tend_party(delta)
@@ -384,6 +398,7 @@ func _physics_process(delta: float) -> void:
 	for ally in allies:
 		defense_points.append(ally.position)
 	for source in plants:
+		produce(source,delta)
 		if breakable(source):
 			defense_points.append(source.position)
 		if source.kind=="loom" and not source.wild:
@@ -576,7 +591,10 @@ func hit_ally(ally: Node2D,amount: float) -> void:
 		ally.slam()
 	if ally.hp<=0:
 		allies.erase(ally)
-		field.tell(Atlas.FLORA[ally.kind][4]+" fell")
+		var stack := Pack.make(Atlas.hybrid(ally.kind))
+		stack.pet_ready_at = 0.0
+		field.spawn_drop(stack,ally.position)
+		field.tell(Atlas.FLORA[ally.kind][4]+" fell • Pick up to start recovery")
 		remove_child(ally)
 		ally.queue_free()
 

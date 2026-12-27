@@ -83,7 +83,8 @@ func wander(delta: float) -> void:
 			if origin=="founder":
 				home = position
 			for attempt in 8:
-				var point := home + Vector2.RIGHT.rotated(wander_rng.randf()*TAU)*wander_rng.randf_range(0.35,0.95)*stats.roam_radius
+				var radius: float = 54.0 if species=="chicken" else stats.roam_radius
+				var point := home + Vector2.RIGHT.rotated(wander_rng.randf()*TAU)*wander_rng.randf_range(0.35,0.95)*radius
 				if point.distance_to(position)>14 and not test_move(transform,point-position):
 					waypoint = point
 					return

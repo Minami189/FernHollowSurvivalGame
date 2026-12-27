@@ -2,6 +2,7 @@ extends RefCounted
 
 # Each material has a separate contour color, including stems and tool handles.
 const ART := {
+	"compass":["     yhy     ","   byhhhyy   ","  yhbbbbbhy  "," yhbddwddddy "," ybdddddrdby ","ybddddrrdddby","hwdddyhydddwh","ybddddycdddby"," ybddcddddby "," ybdcddwddby ","  yybbbbbby  ","   byhhhyy   ","     yyy     "],
 	"wrap":[" ww   ww "," whwwwhw ","  yyyyy  "," bbyhybb "," boohoob ","booohooob","bbbbbbbbb"],
 	"fire_kit":["    y    ","   yy  y "," y yhy y ","  yyhyy  ","  yhwhy  "," bbyhybb ","  obbbo  ","bbbo obbb"],
 	"post":["   bbb   ","  byhyb  ","  bhwhb  ","  byhyb  ","   bob   ","    b    ","    b    ","   bbb   "],
@@ -10,9 +11,17 @@ const ART := {
 	"melon":["  l l     ","  vll   vv"," lllvvvvll","llvlvvlll ","llvlvllv  "," lvvllv   ","  vvvv    "],
 	"pumpkin":["    vll   ","    v     "," yyoyyoyy ","yyooyyooyo","yyooyyooyo"," oooyyooo ","  bbbbbb  "],
 	"light_plant":["   hhh   ","  hwyyh  ","  hyyyh  ","   vvv   ","ll  v  ll"," vllvllv ","   vvv   "],
-	"pulp":["   ll   ","  lhlv  "," llhllv "," lllvvv ","  vvvv  "],
-	"shell":["    yyy ","  yyyoo "," yyooob "," oooob  "," bbbb   "],
-	"glow":["   h   ","  hyh  "," hhyhh ","  yyy  ","   y   "],
+	"glow":["      H","  H   H   H","     HWH","   HHWWWHH","  HHWWWWWYH","   HWWWWYY","HH HYWWYYH HH","    HYYYH","     HYH","  H   H   H","      H"],
+	"shell":["  h       h","  hyh  h hy","  yhhhhhhyb","  yoobbboyb","  hyoooooyb","  yhyyyyyob","   oyoyyob","    byyob","     bbb"],
+	"pulp":["     ppp","   pwwprrp","  prprrarrp"," pwrarrprrrp"," pprrrarrarp"," lppprrrrrrv"," vlppppppplv","  vlllllllv","   vvvvvvv"],
+	"nectar":["     bbb","     yyo","    cwwwc","     c d","    cwwcd","   cwwppcd","  cwpppprrd","  cwpprrrrd","  cprrrrrad","   draaaad","    ddddd"],
+	"silk":["   yhhhhhy","  oyyyyyyyo","   bsssssb","   swcwwws","   cwwwccs","   wwccwws","   ccwwwcs  w","   wwwccws s","   swwwwssw","  oyyyyyyyo","   obbbbbo"],
+	"sap":["   ll    ll","    vl  lv","     vvvv","      y","     yhyo","     yhyo","    yhyyob","   yhhyyoob","   yhyyooob","    oyoobb","     obbb"],
+	"barb":["          j","         je","       jjee","      jeez","    jjjeez","  jjjeeezz","     eznz","    jezn","   jez","  ez"," nz"],
+	"dew":["      t","      t","     tcc","    tcccC","   ttccCCd","  ttWccCCdd","  tWWccCCdd","  ctccCCddd","   cCCddtd","    ddddd"],
+	"chime":["     uuu","     u u","    uUUuu","   uUUUuum","   uUuuumm","   uUuuumm","  uUuuummmm","  UUUUUUuum"," ummmmmmmmmm","     hy","     yo"],
+	"ember":["        h","    y   yy","    yy  yho","   yhyoyhyo","  oywhyhyoo","  royyoyorr","   rbooorb","  nnnoonznn","  nzronnzrn","   nnrnorn","    nnnnn"],
+	"ray":["          H","   H     HWH","        HWH","       HWY","H     HWY  H","     HWY","    HWY","   HWY   H","  HWY"," HWY"," Y     H"],
 	"lab_core":["  sgggggs  "," ggwwwwwgg "," gclhhhvcg "," gvlwhhlvg "," gcvllvvcg ","  swgggws  ","   yoyoy   "],
 	"wing":["    wwww  ","  wwcccd  "," wcccdd   "," wccwwwww ","  ddcccccd","  dddcccd "," dd  ddd  "],
 	"carapace":["    ppp    ","  pprrrpp  "," prrra rrp "," prraaarrp "," arrraarra ","  arrrrra  ","   aaaaa   "],
@@ -34,6 +43,10 @@ const ART := {
 	"chest":[" ooyoooooyoo ","ooyhyoooyhyoo","bbbybbbbbybbb","oooyoooooyooo","bbbbbyyybbbbb","oooyoybyoyooo","bbbybyyybybbb","oooyooooooyoo","bbbbbbbbbbbbb"]
 }
 const MATERIALS := {
+	"YHW":["ae572c","ffa72a","ffe568","fffcd9"],
+	"nzej":["422430","664035","945034","ce8247","ffd192"],
+	"muU":["4a3361","76599e","b393e2","eedaff"],
+	"Ct":["295778","47a8dc","b7fafa"],
 	"oybh":["773e26", "bd6836","eea551","944924","ffdc87"],
 	"swg":["475464","a6b4ba","edf0db","788493"],
 	"cd":["314568","82c4dd","526e9a"],

@@ -318,20 +318,69 @@ func pack_at(center: Vector2,origin: String) -> bool:
 		actor.alerted = true
 	return true
 
+const CHICKENS := 22
+const BOARS := 12
+
+func flock_space(center: Vector2,needed: int) -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	var first := rng.randi_range(0,7)
+	for step in 8:
+		var offset := Vector2.RIGHT.rotated((first+step)*PI/4).round()*40
+		var p := center+offset
+		if distance_to_team(p)>600 and spawn_safe(p) and arena.clear_path(center,p):
+			points.append(p)
+			if points.size()==needed:
+				break
+	return points
+
 func populate_game(chickens_only := false) -> void:
-	var counts := {"chicken":0,"boar":0}
+	var birds := 0
+	var boars := 0
+	var flocks := {}
 	for actor in arena.enemies:
-		if actor.species in Atlas.GAME:
-			counts[actor.species] += 1
-	for id in Atlas.GAME:
-		if chickens_only and id=="boar":
+		if actor.species=="boar":
+			boars += 1
+		elif actor.species=="chicken":
+			birds += 1
+			flocks[actor.home] = flocks.get(actor.home,0)+1
+	# Rejoin lone survivors first, then fill pairs if only one bird is missing.
+	for size in [1,2]:
+		for center in flocks:
+			if birds>=CHICKENS or (size==2 and birds<CHICKENS-1):
+				break
+			if flocks[center]!=size or distance_to_team(center)<=660:
+				continue
+			var open := flock_space(center,1)
+			if not open.is_empty():
+				spawn("chicken",open[0],"game").home = center
+				flocks[center] += 1
+				birds += 1
+	for attempt in 96:
+		var left := CHICKENS-birds
+		if left<2:
+			break
+		var center := random_site(150,birds==0 and attempt<8)
+		if not center.is_finite() or distance_to_team(center)<=660 or not spawn_safe(center):
 			continue
-		for i in range(counts[id],12 if id=="chicken" else 7):
-			for attempt in 12:
-				var spot := random_site(150,i<2)
-				if spawn_safe(spot) and spot.distance_to(arena.player.position)>600:
-					spawn(id,spot,"game")
-					break
+		if flocks.keys().any(func(p): return center.distance_to(p)<200):
+			continue
+		var count := left if left<=3 else 2 if left==4 else rng.randi_range(2,3)
+		var spots := flock_space(center,count-1)
+		if spots.size()!=count-1:
+			continue
+		spawn("chicken",center,"game")
+		for p in spots:
+			spawn("chicken",p,"game").home = center
+		flocks[center] = count
+		birds += count
+	if chickens_only:
+		return
+	for i in range(boars,BOARS):
+		for attempt in 12:
+			var spot := random_site(150,i<2 and attempt<6)
+			if spawn_safe(spot) and distance_to_team(spot)>600:
+				spawn("boar",spot,"game")
+				break
 
 func check_pits() -> void:
 	var p: Vector2 = arena.player.position

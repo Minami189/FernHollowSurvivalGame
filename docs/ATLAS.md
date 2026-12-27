@@ -53,10 +53,12 @@ Vines, sticks, flint, stone and wood stack to 32. The field book reveals a relat
 
 An enemy that has already noticed you keeps chasing within 250 units, even beyond its territory. Damage renews the chase at any distance and alerts hostiles within 60 units of the target. The alert stops there.
 
-Ordinary hostiles have a 30% loot chance. Wildlife still supplies meat. A fallen plant shakes for three seconds, then turns to ash or shrinks into a collectible plant (40%). Use F near the drop. Each boss drops three parts for one companion recipe. Solo boss health is 2,970 for Swamp Puppy, 3,510 for Rimefang and 5,670 for Pyretusk. Each additional connected player adds 75% of the solo total. Joining or leaving preserves the boss’s remaining health percentage. Bosses immediately recover 5% of maximum HP per second while no living player is in their arena.
+Ordinary hostiles have a 40% loot chance. Wildlife still supplies meat. A fallen plant shakes for three seconds, then turns to ash or shrinks into a collectible plant (50%). Use F near the drop. Each boss drops three parts for one companion recipe. Solo boss health is 2,970 for Swamp Puppy, 3,510 for Rimefang and 5,670 for Pyretusk. Each additional connected player adds 75% of the solo total. Joining or leaving preserves the boss’s remaining health percentage. Bosses immediately recover 5% of maximum HP per second while no living player is in their arena.
 
 
-- Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
+- Craft a Bloom Compass at the Workbench with 3 Sticks, 2 Flint, 2 Vines and 1 Glow. Equip it and press X or left-click to select a plant. The arrow points directly to the nearest living wild specimen, even across obstacles. Repeat to change the target.
+- In multiplayer, Shift-left-click the ground or the open map to mark a location for everyone for 10 seconds. Follow the colored arrow to the marker.
+- The world supports 22 chickens in flocks of two or three and 12 boars. Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
 - The Quillback fires five traveling quills in one direction at 90 ms intervals, then rests five seconds. Combine three sets of spines and five Pulp for a Pip Archer.
 - Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. Three Leech Sacs and five Nectar make a Rose Sprite at the lab.
 - Frost Maws immediately mark a fixed spot and cast a slowing ice field there after 1.73 seconds for 25 damage. Three Frost Eyes and five Chime make a Thunder Finch.
@@ -178,7 +180,7 @@ Honeyhazel turns visible ordinary enemies within 180 units into grass for four s
 
 ## Debug playtest
 
-Close menus and press F6 in a debug run. The field lab pauses play. Select a row with a click, wheel or arrows. Enter places a live specimen near the player. I grants the selected plant, remains or kit. R provides the listed recipe materials. A gives a compatible ally item. X clears deployed allies for testing. Press F6 or Escape to resume. Debug actions affect the current run. V opens the map.
+Close menus and press F6 in a debug run. The field lab pauses play. Select a row with a click, wheel or arrows. Tab moves to the next category. Enter spawns a specimen or structure, or grants the selected inventory item. I grants an item or enemy drop directly. Find the Bloom Compass under Gear. Press P in the lab to preview a local ten-second ping in your aim direction. R provides the listed recipe materials. A gives a compatible ally item. X clears deployed allies for testing. Press F6 or Escape to resume. Debug actions affect the current run. V opens the map.
 
 Try Rosebalm and a Briar first. Process both drops, craft Rose Sprite, equip it and click to deploy. Try J beside a hostile creature. Next, grant a workbench kit, equip it, place it away from camp and open it with F. Check that crafting Braided Cord consumes exactly two vines. Visit each diamond and skull to compare difficulty.
 
