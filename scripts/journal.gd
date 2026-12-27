@@ -15,12 +15,15 @@ var message := ""
 var labels: Array[String] = []
 var buttons := {}
 var panel := Control.new()
+const Updater = preload("res://scripts/updater.gd")
+var updates := Updater.new()
 @onready var world := get_parent()
 @onready var session := $"../Session"
 @onready var field := $"../Foraging"
 @onready var hero := $"../Player"
 
 func _ready() -> void:
+	add_child(updates)
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel.draw.connect(paint)
@@ -149,6 +152,9 @@ func save_now() -> bool:
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and world.play_intro:
+		if updates.state==Updater.INSTALLING:
+			return
+		updates.finish()
 		if startup or save_now():
 			get_tree().quit()
 		else:
@@ -175,6 +181,22 @@ func close_menu() -> void:
 	message = ""
 
 func choose(action: String) -> void:
+	if updates.state!=Updater.CLOSED:
+		if updates.state==Updater.INSTALLING:
+			return
+		match action:
+			"back": updates.finish()
+			"releases": OS.shell_open(Updater.RELEASES+"/latest")
+			"download": updates.download()
+			"install":
+				if startup or save_now():
+					updates.install()
+				else:
+					updates.status = "Could not save. Installation paused."
+		return
+	if action=="updates":
+		updates.check_release()
+		return
 	if action=="settings":
 		panel.hide()
 		$"../Overlay/Guide".open_settings()
@@ -457,7 +479,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if join_box and join_box.visible:
 		return
-	if panel.visible and event is InputEventKey and event.pressed and event.keycode==KEY_F9:
+	if panel.visible and updates.state==Updater.CLOSED and event is InputEventKey and event.pressed and event.keycode==KEY_F9:
 		get_viewport().set_input_as_handled()
 		if room_page:
 			room_action("back")
@@ -501,8 +523,30 @@ func _process(_delta: float) -> void:
 	if panel.visible:
 		panel.queue_redraw()
 
+func paint_updates() -> void:
+	var origin := (panel.size/2-Vector2(235,125)).floor()
+	panel.draw_rect(Rect2(Vector2.ZERO,panel.size),Color("1d1412db"))
+	Art.panel(panel,Rect2(origin,Vector2(470,250)),22)
+	label_at(Rect2(origin,Vector2(470,64)),"Fern Hollow   •   Updates",Art.CREAM,21)
+	var versions := "Installed  "+updates.current if updates.packaged() else "Development copy"
+	if updates.latest!="":
+		versions += "     •     Latest  "+updates.latest
+	label_at(Rect2(origin+Vector2(0,66),Vector2(470,30)),versions,Art.SAGE,16)
+	label_at(Rect2(origin+Vector2(0,105),Vector2(470,42)),updates.status,Art.CREAM,15)
+	if updates.state==Updater.INSTALLING:
+		return
+	button("back",Rect2(origin+Vector2(25,173),Vector2(162,44)),"Esc   Cancel" if updates.state in [Updater.DOWNLOADING,Updater.CHECKING] else "Esc   Back")
+	var box := Rect2(origin+Vector2(200,173),Vector2(245,44))
+	match updates.state:
+		Updater.AVAILABLE: button("download",box,"Download update")
+		Updater.VERIFIED: button("install",box,"Install & restart" if startup else "Save, install & restart")
+		Updater.DONE: button("releases",box,"Open GitHub Releases")
+
 func paint() -> void:
 	buttons.clear()
+	if updates.state!=Updater.CLOSED:
+		paint_updates()
+		return
 	if room_page:
 		paint_rooms()
 		return
@@ -511,7 +555,8 @@ func paint() -> void:
 	panel.draw_rect(Rect2(Vector2.ZERO,panel.size),Color("1d1412db"))
 	Art.panel(panel,Rect2(origin,Vector2(470,height)),22)
 	if confirm=="":
-		button("rooms",Rect2(origin+Vector2(105,-44),Vector2(260,38)),"F9    Multiplayer worlds")
+		button("rooms",Rect2(origin+Vector2(25,-44),Vector2(258,38)),"F9    Multiplayer worlds")
+		button("updates",Rect2(origin+Vector2(291,-44),Vector2(154,38)),"Updates")
 	label_at(Rect2(origin,Vector2(470,64)),"Choose a journey" if startup else "Paused   •   Slot %d"%slot,Art.CREAM,21)
 	if not startup and confirm=="":
 		var gear := Rect2(origin+Vector2(404,13),Vector2(38,38))

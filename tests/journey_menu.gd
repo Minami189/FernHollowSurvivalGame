@@ -52,6 +52,27 @@ func run() -> void:
 	life.bag.insert(Pack.make("stick",3))
 	press(KEY_F5)
 	await process_frame
+	check(j.buttons.has("updates"),"pause menu offers updates")
+	var updater = j.updates
+	var asset := {"name":updater.ZIP,"size":500,"digest":"sha256:"+"a".repeat(64),"browser_download_url":updater.RELEASES+"/download/windows-10-2/"+updater.ZIP}
+	var release := {"tag_name":"windows-10-2","assets":[asset]}
+	updater.current = "9.10"
+	check(updater.read_release(release) and updater.newer(),"numeric release check")
+	updater.current = "10.2"
+	check(not updater.newer(),"ignore current release")
+	updater.current = "10.3"
+	check(not updater.newer(),"prevent downgrade")
+	asset.digest = "invalid"
+	check(not updater.read_release(release),"reject missing checksum")
+	asset.digest = "sha256:"+"a".repeat(64)
+	asset.browser_download_url = "https://example.org/archive.zip"
+	check(not updater.read_release(release),"reject alternate asset host")
+	updater.state = updater.DONE
+	await process_frame
+	check(j.buttons.has("releases") and not j.buttons.has("quit"),"updates panel replaces pause controls")
+	press(KEY_ESCAPE)
+	await process_frame
+	check(paused and updater.state==updater.CLOSED,"close updates without unpausing")
 	press(KEY_F9)
 	await process_frame
 	check(j.room_page and j.buttons.has("join"),"separate co-op slots open")

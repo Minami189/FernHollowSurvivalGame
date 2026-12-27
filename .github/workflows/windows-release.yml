@@ -49,6 +49,10 @@ jobs:
 
       - name: Test and package Windows x64
         run: |
+          $project = Get-Content -Raw project.godot
+          if (-not $project.Contains('config/version="0.0"')) { throw 'Missing build version placeholder' }
+          $version = "$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
+          $project.Replace('config/version="0.0"',('config/version="' + $version + '"')) | Set-Content project.godot -Encoding utf8NoBOM
           ./tools/package_windows.ps1 -Godot "$env:RUNNER_TEMP/engine/Godot_v4.8-stable_win64_console.exe" -OutputDirectory "$env:RUNNER_TEMP/dist"
 
       - name: Publish tested ZIP to GitHub Releases

@@ -30,9 +30,12 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'docs/WINDOWS_README.txt') -Destination (Join-Path $folder.FullName 'README.txt')
 
     $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $stage.FullName 'test-profile')).FullName
-    $process = Start-Process -FilePath $exe -WorkingDirectory $folder.FullName -WindowStyle Hidden -PassThru -Wait -ArgumentList '--headless --verbose --log-file "../launch.log" --quit-after 10'
+    $arguments = '--headless --verbose --log-file "../launch.log" --quit-after 10'
+    if ($env:GITHUB_ACTIONS -eq 'true') { $arguments += ' -- --check-updater' }
+    $process = Start-Process -FilePath $exe -WorkingDirectory $folder.FullName -WindowStyle Hidden -PassThru -Wait -ArgumentList $arguments
     $log = Get-Content -Raw -LiteralPath (Join-Path $stage.FullName 'launch.log')
     if ($process.ExitCode -ne 0 -or $log -match 'ERROR:' -or $log -notmatch 'res://scenes/main.tscn') { throw $log }
+    if ($env:GITHUB_ACTIONS -eq 'true' -and !$log.Contains("Windows updater ready $env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT")) { throw $log }
 
     Compress-Archive -LiteralPath $folder.FullName -DestinationPath $zip -CompressionLevel Optimal -Force
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
