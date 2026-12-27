@@ -349,6 +349,52 @@ func landscape() -> void:
 		draw_colored_polygon(PackedVector2Array([a,peak,b]),Color("4b4040"))
 		draw_colored_polygon(PackedVector2Array([a+Vector2(2,-1),peak+Vector2(0,2),p+Vector2(1,2)]),Color("fff9e1") if Atlas.region(stone)==1 else Color("d3ab7b"))
 
+const Avatar = preload("res://scripts/avatar.gd")
+
+func map_head(center: Vector2,accent := Color.WHITE) -> void:
+	# Reuse the hat, face and scarf rows of the in-world avatar.
+	var top := center.round()-Vector2(13,9)
+	for outline in [true,false]:
+		for y in 9:
+			for x in Avatar.COAT[y].length():
+				var pixel: String = Avatar.COAT[y][x]
+				if pixel==".":
+					continue
+				var box := Rect2(top+Vector2(x,y)*2,Vector2(2,2))
+				if outline:
+					draw_rect(box.grow(1),accent)
+				else:
+					draw_rect(box,accent if pixel=="p" and accent!=Color.WHITE else Avatar.PALETTE[pixel])
+
+func map_party(net: Node) -> void:
+	var you := project(garden.player.position)
+	var taken := [Rect2(you-Vector2(14,12),Vector2(28,24))]
+	if net!=null:
+		for id in net.roster:
+			if id==multiplayer.get_unique_id():
+				continue
+			var peer: Dictionary = net.roster[id]
+			var tint := Color(net.COLORS[peer.color])
+			var point := project(peer.pos)
+			var marker := point
+			var width := maxf(30,ThemeDB.fallback_font.get_string_size(peer.username,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+8)
+			# Keep nearby teammates readable while pointing back to their true positions.
+			for offset in [Vector2.ZERO,Vector2(0,-30),Vector2(0,42),Vector2(-55,0),Vector2(55,0),Vector2(0,-70),Vector2(0,82),Vector2(-55,42),Vector2(55,42)]:
+				var candidate: Vector2 = point+offset
+				var bounds := Rect2(candidate-Vector2(width/2,28),Vector2(width,40))
+				if bounds.position.y<MAP.position.y-10 or bounds.end.y>MAP.end.y+10:
+					continue
+				if not taken.any(func(other): return other.intersects(bounds)):
+					marker = candidate
+					taken.append(bounds)
+					break
+			if marker!=point:
+				draw_line(point,marker,Art.INK,3)
+				draw_line(point,marker,tint,1)
+			map_head(marker,tint)
+			Art.label(self,marker-Vector2(0,19),peer.username,tint,12)
+	map_head(you)
+
 func draw_map() -> void:
 	var exploration: RefCounted = $"../../Journal".exploration
 	exploration.visit(garden.player.position)
@@ -445,19 +491,7 @@ func draw_map() -> void:
 		draw_circle(fire,7,PAPER)
 		draw_colored_polygon(PackedVector2Array([fire+Vector2(-4,4),fire+Vector2(1,-6),fire+Vector2(4,4)]),GOLD)
 	var net = arena.coop
-	if net!=null:
-		for id in net.roster:
-			if id==multiplayer.get_unique_id():
-				continue
-			var peer: Dictionary = net.roster[id]
-			var marker := project(peer.pos)
-			draw_circle(marker,7,Art.INK)
-			draw_circle(marker,5,Color(net.COLORS[peer.color]))
-			Art.label(self,marker-Vector2(0,14),peer.username,Art.CREAM,12)
-	var you := project(garden.player.position)
-	draw_circle(you,8,PAPER)
-	draw_circle(you,6,Color.WHITE)
-	draw_circle(you,2,PAPER)
+	map_party(net)
 	for mark in net.pings if net!=null else preview_pings:
 		ping_arrow(project(mark.point),Vector2.DOWN,mark,0.74)
 	for i in 7:
@@ -470,11 +504,11 @@ func draw_map() -> void:
 			if i==2:
 				shape = PackedVector2Array([point+Vector2(0,-6),point+Vector2(5,0),point+Vector2(0,6),point+Vector2(-5,0)])
 			draw_colored_polygon(shape,ink)
+		elif i==6:
+			map_head(point)
 		else:
 			draw_circle(point,5,ink)
-			if i==6:
-				draw_circle(point,2,PAPER)
-		text_at(int(point.x)+11,439,["Risky ford","Safe ford","Grove","Den","Boss","Camp","You"][i],DIM,13)
+		text_at(int(point.x)+(17 if i==6 else 11),439,["Risky ford","Safe ford","Grove","Den","Boss","Camp","You"][i],DIM,13)
 	var trials = arena.trials
 	if not trials.route.is_empty():
 		var marker := project(Atlas.LAIRS[trials.route[0]])
