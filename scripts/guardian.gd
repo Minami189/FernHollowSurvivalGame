@@ -21,9 +21,9 @@ const Atlas = preload("res://scripts/atlas.gd")
 const WEIGHTS := {
 	"stag":{"smack":28,"bite":48,"gurgle":24},
 	"queen":{"claw":55,"ravage":15,"screech":12,"tail":12,"furball":6},
-	"maw":{"charge":53,"eruption":18,"inferno_call":18,"caldera_stomp":11}
+	"maw":{"tusk":53,"charge":15,"eruption":12,"inferno_call":12,"caldera_stomp":8}
 }
-const NORMAL := ["smack","bite","claw","charge"]
+const NORMAL := ["smack","bite","claw","tusk"]
 const DOUBLE_CHANCE := {"stag":0.10,"queen":0.0,"maw":0.0}
 const TAIL_RADIUS := 207.5
 const CLAW_REACH := 180.0
@@ -36,11 +36,11 @@ static func attack_rate(species: String) -> float:
 const COOLDOWNS := {
 	"gurgle":15.0,
 	"furball":40.0,"ravage":20.0,"screech":25.0,"tail":10.0,
-	"caldera_stomp":30.0,"eruption":15.0,"inferno_call":15.0
+	"charge":9.0,"caldera_stomp":30.0,"eruption":15.0,"inferno_call":15.0
 }
 var cooldowns := {}
 const QUICK_WINDUP := 0.15
-const TRACKED_MOVES := ["gurgle","screech"]
+const TRACKED_MOVES := ["gurgle","screech","charge"]
 const TRACKED_LOCK_SECONDS := 0.50
 # Windup, active time, recovery and damage.
 const MOVES := {
@@ -48,8 +48,8 @@ const MOVES := {
 	"claw":[0.75,0.18,0.45,25],"ravage":[1.5,(9*RAVAGE_STEP+0.9)*ICE_RATE*ICE_TEMPO,0.7,25],"screech":[1.15,3.0,1.1,5],
 	"snow_fan":[0.75,0.12,0.17,0],
 	"tail":[0.36,0.14,0.25,14],"furball":[1.15,10.0,1.7,12],
-	"charge":[0.85,1.05,1.1,18],"eruption":[1.5,5.0,1.2,0],
-	"inferno_call":[1.0,5.0,1.2,8],"caldera_stomp":[1.65,4.8,1.6,0]
+	"tusk":[0.50,0.22,0.9,14],"charge":[0.65,3.0,1.1,18],"eruption":[1.5,5.0,1.2,0],
+	"inferno_call":[1.0,5.0,1.2,8],"caldera_stomp":[1.65,3.72,1.6,0]
 }
 const STATE := ["cooldowns","enraged","burst","secondary","pending","double_ready","follow_up","move","elapsed","direction","aim","next_hit","pulses","facing","trail","volleys"]
 var enraged := false
@@ -201,6 +201,8 @@ func damage_roll(actor: CharacterBody2D,damage: float) -> bool:
 	return true
 
 func cast_name() -> String:
+	if room.state.get("summoning",0.0)>0:
+		return "Fiery Ancestors"
 	if room.state.get("roll_stun",false):
 		return "Stunned"
 	var label := ""
@@ -247,7 +249,7 @@ func plan(actor: CharacterBody2D) -> String:
 
 func reach(actor: CharacterBody2D) -> float:
 	if actor.species=="maw":
-		return 380 if plan(actor)=="charge" else 520
+		return {"charge":1200,"tusk":215}.get(plan(actor),520)
 	return {"smack":73,"bite":88,"claw":CLAW_REACH,"ravage":RAVAGE_REACH,"snow_fan":SHOTS.snow.reach,"tail":TAIL_RADIUS}.get(plan(actor),155)
 
 func windup() -> float:
@@ -273,9 +275,11 @@ func start(actor: CharacterBody2D,point: Vector2,repeat := false) -> void:
 		direction = Vector2.RIGHT
 	facing = -1.0 if direction.x<0 else 1.0
 	if move=="inferno_call":
-		room.state.burn_at = 0.0
+		room.state.flames = {}
+		room.state.burns = {}
 	if move=="charge":
 		room.state.blocked = false
+		aim = charge_endpoint(actor)
 	elapsed = -windup()
 	next_hit = 0
 	pulses = 0
@@ -335,6 +339,8 @@ func advance_extras(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 				actor.rest = ICE_RECOVERY
 
 func finish(actor: CharacterBody2D) -> void:
+	room.state.erase("flames")
+	room.state.erase("burns")
 	room.state.erase("roll_damage")
 	room.state.stream = false
 	if not secondary:
@@ -367,6 +373,9 @@ const ARC_RADIUS := 165.0
 const ARC_WIDTH := 32.0
 const ARC_HALF := 1.0
 
+const TUSK_BAR := Rect2(0,-158,75,316)
+const TUSK_STEM := Rect2(75,-45,173,90)
+
 func contains(origin: Vector2,point: Vector2) -> bool:
 	var offset := point-origin
 	match move:
@@ -379,6 +388,9 @@ func contains(origin: Vector2,point: Vector2) -> bool:
 			var along := offset.dot(direction)
 			return along>=0 and along<=196 and absf(offset.dot(direction.orthogonal()))<=32
 		"tail","furball": return offset.length()<=radius()
+		"tusk":
+			var p := offset.rotated(-direction.angle())
+			return TUSK_BAR.has_point(p) or TUSK_STEM.has_point(p)
 		"charge": return offset.length()<=radius()
 	return point.distance_to(aim)<=radius()
 
@@ -403,10 +415,16 @@ func tempo() -> float:
 func cast_rate(species: String) -> float:
 	return attack_rate(species)*tempo()*(ICE_TEMPO if species=="queen" else 1.0)
 
+func charge_endpoint(actor: CharacterBody2D) -> Vector2:
+	var ray := PhysicsRayQueryParameters2D.create(actor.position,actor.position+direction*1200,1)
+	var wall := actor.get_world_2d().direct_space_state.intersect_ray(ray)
+	return wall.get("position",ray.to)
+
 func aim_locked(species: String) -> bool:
 	if move not in TRACKED_MOVES:
 		return true
-	return -elapsed<=TRACKED_LOCK_SECONDS*cast_rate(species)+0.000001
+	var lock := 0.10 if move=="charge" else TRACKED_LOCK_SECONDS
+	return -elapsed<=lock*cast_rate(species)+0.000001
 
 func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 	var hero: CharacterBody2D = arena.player
@@ -424,7 +442,7 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 					extra.direction = extra.direction.rotated(turn)
 					extra.aim = hero.position+(extra.aim-aim).rotated(turn)
 			direction = heading
-		aim = hero.position
+		aim = charge_endpoint(actor) if move=="charge" else hero.position
 	if move=="gurgle" and elapsed>=0:
 		var angle := rotate_toward(direction.angle(),actor.position.angle_to_point(hero.position),delta*0.793)
 		direction = Vector2.RIGHT.rotated(angle)
@@ -446,7 +464,7 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 		else:
 			finish(actor)
 		return
-	if actor.species=="maw":
+	if actor.species=="maw" and move!="tusk":
 		mammoth(actor,arena,elapsed-maxf(previous,0))
 		return
 	if move=="snow_fan":
@@ -497,6 +515,7 @@ func advance(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 		pulses += 1
 
 const CHARGE_SPEED := 405.0
+const CHARGE_TURN := 1.48*0.75
 
 func mammoth(actor: CharacterBody2D,arena: Node2D,dt: float) -> void:
 	var heroes := Events.players(arena,actor)
@@ -509,10 +528,23 @@ func mammoth(actor: CharacterBody2D,arena: Node2D,dt: float) -> void:
 				room.state.trampled = []
 			var from := actor.position
 			if not room.state.get("blocked",false) and dt>0:
+				# Launch on the locked line, then steer at 75% of the roll turn rate.
+				if pulses>0 and from.distance_to(arena.player.position)>radius():
+					var angle := from.angle_to_point(arena.player.position)
+					direction = Vector2.RIGHT.rotated(rotate_toward(direction.angle(),angle,CHARGE_TURN*dt))
+					if absf(direction.x)>0.1:
+						facing = signf(direction.x)
 				actor.velocity = direction*CHARGE_SPEED
-				var end := Atlas.arena_limit(actor,from+actor.velocity*dt,48)
-				if end.is_equal_approx(from) or actor.move_and_collide(end-from):
-					room.state.blocked = true
+				# The windup can end a fraction of a tick before the frame boundary.
+				# A step that rounds to zero at world coordinates isn't a wall hit.
+				var step := actor.velocity*dt
+				var end := from+step
+				if end!=from:
+					var offset: Vector2 = end-actor.home
+					if offset.length()>Atlas.rim("maw",offset.angle())-28 and offset.dot(direction)>0:
+						room.state.blocked = true
+					elif actor.move_and_collide(step):
+						room.state.blocked = true
 			if elapsed>=next_hit and (trail.is_empty() or trail.back().distance_to(actor.position)>22):
 				trail.append(actor.position)
 				room.fire_mark("fall",actor.position,0.56,34)
@@ -528,48 +560,64 @@ func mammoth(actor: CharacterBody2D,arena: Node2D,dt: float) -> void:
 					else:
 						arena.garden.hit_allies(body.position,0.1,MOVES.charge[3]*DAMAGE_SCALE,actor)
 			pulses += 1
+			if room.state.blocked:
+				actor.velocity = Vector2.ZERO
+				finish(actor)
 		"eruption":
 			if elapsed>=next_hit:
 				launch("fireball",actor.position,rng.randf_range(0,TAU))
-				for i in (3 if enraged else 2):
+				var quakes := 5 if enraged else 4
+				for i in quakes+(4 if enraged else 3):
 					var angle := rng.randf_range(0,TAU)
 					var point: Vector2 = actor.home+Vector2.RIGHT.rotated(angle)*sqrt(rng.randf())*(Atlas.rim("maw",angle)-65)
-					room.fire_mark("quake",point,0.85,64)
+					if i<quakes:
+						room.fire_mark("quake",point,0.85,64)
+					else:
+						room.fire_mark("fall",point,0.65,34)
 				next_hit += 0.5
 				pulses += 1
 		"inferno_call":
 			if pulses==0:
-				aim = actor.position
-				room.state.prey = arena.player.name
 				fx.world_sound("trumpet",actor.position)
-			var target: CharacterBody2D = arena.player
-			for body in heroes:
-				if body.name==room.state.prey:
-					target = body
-			var heading := actor.position.direction_to(target.position)
+			var flames: Dictionary = room.state.get("flames",{})
+			var burns: Dictionary = room.state.get("burns",{})
+			room.state.flames = flames
+			room.state.burns = burns
+			var live := {}
+			for hero in heroes:
+				live[hero.name] = true
+				var flame: Dictionary = flames.get(hero.name,{"pos":actor.position,"path":[]})
+				flame.pos = Vector2(flame.pos).move_toward(hero.position,0.99*hero.settings.walk_speed*dt)
+				if elapsed>=next_hit:
+					flame.path.push_front(flame.pos)
+					if flame.path.size()>9:
+						flame.path.pop_back()
+				flames[hero.name] = flame
+			for key in flames.keys():
+				if not live.has(key):
+					flames.erase(key)
+			aim = flames[heroes[0].name].pos
+			var heading := actor.position.direction_to(heroes[0].position)
 			if not heading.is_zero_approx():
 				direction = heading
-			facing = -1 if direction.x<0 else 1
-			aim = aim.move_toward(target.position,0.95*target.settings.walk_speed*dt)
+				facing = -1 if direction.x<0 else 1
 			if elapsed>=next_hit:
-				trail.push_front(aim)
-				if trail.size()>9:
-					trail.pop_back()
 				if pulses%4==0:
 					fx.world_sound("fire",aim)
 				next_hit += 0.1
 				pulses += 1
-			if elapsed>=room.state.get("burn_at",0.0):
-				var hit := false
-				for body in heroes+arena.garden.allies.duplicate():
-					if body.position.distance_to(aim)<=radius():
-						if body in heroes:
-							Events.damage(arena,body,MOVES.inferno_call[3]*DAMAGE_SCALE,aim,Atlas.FAUNA.maw[0])
-						else:
-							arena.garden.hit_allies(body.position,0.1,MOVES.inferno_call[3]*DAMAGE_SCALE,actor)
-						hit = true
-				if hit:
-					room.state.burn_at = elapsed+0.55
+			for body in heroes+arena.garden.allies.duplicate():
+				if elapsed<burns.get(body.name,0.0):
+					continue
+				for flame in flames.values():
+					if body.position.distance_to(flame.pos)>radius():
+						continue
+					burns[body.name] = elapsed+0.55
+					if body in heroes:
+						Events.damage(arena,body,MOVES.inferno_call[3]*DAMAGE_SCALE,flame.pos,Atlas.FAUNA.maw[0])
+					else:
+						arena.garden.hit_allies(body.position,0.1,MOVES.inferno_call[3]*DAMAGE_SCALE,actor)
+					break
 		"caldera_stomp":
 			if pulses==0:
 				fx.world_sound("thunder",actor.position)

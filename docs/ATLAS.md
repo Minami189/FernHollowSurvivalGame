@@ -229,11 +229,11 @@ All guardians walk at least 144.5 units per second (85% of base player speed). T
 
 - Random vents bubble for three seconds and release one leech and 16 bubbles. A vent starts every 14 seconds, or every 10 while enraged. The giant lily lets Swamp Puppy sustain its tracking cone for five seconds. Active Gurgle turns at 0.793 radians per second.
 - In the ice cave, Rimefang walks until someone is over 300 units away, then prioritizes the farthest living player inside. Its leap takes 0.44 seconds. It can attack 0.2 seconds after landing in either phase. A 2.6-second interval between leap starts prevents bouncing continuously between players. Rolling into cave walls and screeching cause falling ice around each player, as do 30% of landings. Move out of the marks within 1.05 seconds. Each volley has a 50% chance to drop one normal Frost Maw. These summons leave when the fight resets or Rimefang falls.
-- Caldera Stomp sends five expanding lava rings across the arena. Follow the gap between the bright edges. The gap rotates the opposite way on the next ultimate.
+- Caldera Stomp sends five expanding lava rings across the arena at 0.55-second intervals. Follow the gap between the bright edges. The gap rotates the opposite way on the next ultimate.
 
 - Swamp Puppy marks a slow smack, bites down a long lane, then sprays bubbles in a widening cone. Step sideways during the warning.
 - Rimefang has a fast claw, a 1.5-second wolf roar followed by ten smaller curved Ravage strikes around the boss, a 3-second Screech cone that reaches the cave wall and a Tail strike that starts anywhere within its 207.5-unit damage radius with roughly five times the usual knockback distance. Its ten-second Furball roll outruns a walking player but turns slowly. Dodge across its path. Contact briefly stuns.
-- Pyretusk locks a charge lane for 0.85 seconds. Step aside to avoid a 0.75-second stun, then watch for falling fire along its tracks. Eruption takes 1.5 seconds to cast and releases fireballs and marked quakes for five seconds. When the mammoth lifts its trunk for Inferno Call, keep moving for five seconds. The flame follows at 95% of base walking speed.
+- Pyretusk's Tusk strike winds up for 0.50 seconds and covers a broad bar at his feet and a narrow lane straight ahead. Before charging, Pyretusk tracks you for 0.55 seconds, then locks the charge lane to the far wall for the final 0.10 seconds. During the run he turns at 75% of Rimefang’s rolling turn rate. Step aside to avoid a 0.75-second stun, then watch for falling fire along its tracks. Eruption takes 1.5 seconds to cast and releases fireballs and marked quakes for five seconds. When the mammoth lifts its trunk for Inferno Call, keep moving for five seconds. Each living player inside the arena gets a separate flame that pursues them at 99% of base walking speed.
 
 F6 lists the moves for each boss. The internal identifiers and loot recipes remain compatible. Each boss independently selects a weighted move and approaches until it can use that move. A ×2 label warns of a double attack. Swamp Puppy has a 10% chance to repeat a normal attack. Rimefang follows a claw with a ready Ravage, Screech or Tail, using a five-snowball fan if all three are cooling down. Five lines mark the shots for 0.75 seconds before release. Specials and follow-ups cannot start another double. Guardian move data and hit geometry live in scripts/guardian.gd.
 
@@ -242,7 +242,7 @@ F6 lists the moves for each boss. The internal identifiers and loot recipes rema
 | --- | --- | --- |
 | Swamp Puppy | Smack 28%, Bite 48% | Gurgle 24% |
 | Rimefang | Claw 55% | Ravage 15%, Screech 12%, Tail 12%, Furball 6% |
-| Pyretusk | Charge 53% | Eruption 18%, Inferno Call 18%, Caldera Stomp 11% |
+| Pyretusk | Tusk 53% | Charge 15%, Eruption 12%, Inferno Call 12%, Caldera Stomp 8% |
 
 Weights apply to ready moves. Cooldowns start at the beginning of a cast and count gameplay seconds independently of attack speed. Phase two shares the same timers, including paired attacks.
 
@@ -250,7 +250,7 @@ Weights apply to ready moves. Cooldowns start at the beginning of a cast and cou
 | --- | --- |
 | Swamp Puppy | Gurgle 15 s |
 | Rimefang | Furball 40 s, Ravage 20 s, Screech 25 s, Tail 10 s |
-| Pyretusk | Caldera Stomp 30 s, Eruption 15 s, Inferno Call 15 s |
+| Pyretusk | Charge 9 s, Caldera Stomp 30 s, Eruption 15 s, Inferno Call 15 s |
 
 All bosses use 1.5× body scale. Rimefang has a separate recovery after completing attacks. The short landing delay applies only to leaps.
 
@@ -271,7 +271,7 @@ The first hit that leaves a living guardian at or below 50% health triggers a gr
 
 - Swamp Puppy strikes three targets per Smack or bites along three lanes. Side strikes vary in position or angle. A ×2 warning repeats the triple pattern once.
 - Rimefang pairs specials when another compatible ability is ready. Only the primary attack can initiate a roll. Each Claw and Ravage swipe shows its arc for 0.75 seconds before striking. The tail, roll, screech and snow projectiles are also larger in both phases.
-- Pyretusk marks three earthquakes per salvo during Eruption, up from two.
+- Pyretusk summons two Fiery Ancestors at 50% HP and two more at 25% HP. Surviving ancestors stay active. Each invulnerable ghost is bound to a 100 HP volcano. Follow its tether and destroy the volcano to banish it. Ghosts leave 15-second trails that deal 4 damage every half second, even where trails overlap. Destroying a volcano clears its trail immediately. Ghosts deal 15 damage per pass and pause 0.9 seconds at the rim. Pyretusk increases each Eruption salvo from four earthquakes and three falling fires to five earthquakes and four falling fires.
 
 Orange outlines mark additional attacks. Overlapping attacks have separate damage checks.
 

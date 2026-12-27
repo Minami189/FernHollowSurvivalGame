@@ -105,6 +105,24 @@ static func lava(v: Node2D,p: Vector2,h: Dictionary,left: float) -> void:
 static func paint(v: Node2D,actor: CharacterBody2D,clock: float) -> void:
 	var state: Dictionary = actor.boss.room.state
 	var offset: Vector2 = actor.home-actor.position
+	for ghost in state.get("ancestors",[]):
+		if ghost.hp<=0:
+			continue
+		for mark in ghost.get("fire",PackedVector3Array()):
+			var at := Vector2(mark.x,mark.y)-actor.position
+			var fade := clampf((mark.z-state.trail_clock)*1.5,0.1,1)
+			var phase: float = clock*10+mark.x*0.17
+			v.draw_circle(at,Events.FIRE_RADIUS,Color(0.6,0.13,0.05,0.65*fade))
+			v.draw_circle(at,14,Color(1,0.32,0.04,0.65*fade))
+			for side in [-1,1]:
+				var tip := at+Vector2(side*6,5)
+				var h := roundf(14+6*sin(phase+side*2))
+				v.draw_rect(Rect2(tip-Vector2(5,h),Vector2(10,h)),Color(1,0.42,0.08,fade))
+				v.draw_rect(Rect2(tip-Vector2(3,h*0.55),Vector2(6,h*0.55)),Color(1,0.89,0.34,fade))
+	for i in state.get("ancestors",[]).size():
+		var ghost: Dictionary = state.ancestors[i]
+		if ghost.hp>0:
+			ancestor(v,actor,ghost,i,clock,state.summoning if i>=state.ancestors.size()-2 else 0.0)
 	if actor.species=="stag":
 		for h in state.hazards:
 			if h.kind=="vent":
@@ -163,3 +181,27 @@ static func flame(v: Node2D,p: Vector2,clock: float) -> void:
 		v.draw_rect(Rect2(q-Vector2(width-2,3),Vector2(width*2-4,7)),Color("ff7624"))
 		if i<3:
 			v.draw_rect(Rect2(q-Vector2(5-i,2),Vector2(10-2*i,7)),GOLD)
+
+static func ancestor(v: Node2D,actor: CharacterBody2D,g: Dictionary,index: int,clock: float,casting: float) -> void:
+	var base: Vector2 = g.base-actor.position
+	var p: Vector2 = g.pos-actor.position
+	var tint: Color = [Color("ffc049"),Color("ff6043"),Color("ff95bd"),Color("fff5aa")][index]
+	Art.draw(v,"volcano",base+Vector2(0,16),Vector2.ONE*3)
+	for j in 7:
+		var u := fposmod(clock*0.85+j*0.37,1)
+		var spark := base+Vector2(sin(j*23+u)*16,-41-25*u)
+		v.draw_rect(Rect2(spark.round(),Vector2(3,4)),Color(tint,1-u))
+	v.draw_rect(Rect2(base-Vector2(34,-18),Vector2(68,9)),Color("351f31"))
+	v.draw_rect(Rect2(base-Vector2(32,-20),Vector2(64*g.hp/Events.VOLCANO_HP,5)),tint)
+	if p!=base:
+		v.draw_dashed_line(base,p,Color(tint,0.4),2,8)
+	if casting>0 or g.wait>0:
+		v.draw_dashed_line(p,p+g.dir*300,tint,3,10)
+	if casting>0:
+		return
+	v.draw_circle(p,38,Color(tint,0.24))
+	v.draw_set_transform(p,0,Vector2(-1 if g.dir.x>0 else 1,1))
+	Art.draw(v,"maw",Vector2(0,8),Vector2.ONE*2,Color(2,0.74,0.38,0.68))
+	for i in 3:
+		flame(v,Vector2(i*14-10,-57),clock+i)
+	v.draw_set_transform(Vector2.ZERO)

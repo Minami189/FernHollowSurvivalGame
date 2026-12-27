@@ -80,7 +80,7 @@ Companions choose points within 118 units of the player, 68 for armored allies, 
 
 ## Ranged warnings
 
-Hostile instant ranged hits lock their target 0.30 seconds before release. This includes wild plant beams and hexes. Frost Maw locks its heading 0.30 seconds before firing. For bosses, only Swamp Puppy's Gurgle and Rimefang's Screech track during windup, locking 0.50 seconds before release; all other boss attack telegraphs stay locked where they started. Each parallel cast uses its own attack speed. Coalroot locks its opening direction and can steer slowly again during the stream. Quillback commits for the last 0.36 of its 0.88 seconds. Seeds and petals commit when their flight starts, after 26% of the cast duration. Gurgle alternates five and four moving bubbles per pulse. Each fan can damage the same unit once.
+Hostile instant ranged hits lock their target 0.30 seconds before release. This includes wild plant beams and hexes. Frost Maw locks its heading 0.30 seconds before firing. Swamp Puppy's Gurgle and Rimefang's Screech lock 0.50 seconds before release. Pyretusk's Charge tracks for 0.55 seconds and locks for the last 0.10 seconds. Other boss telegraphs stay locked where they started. Each parallel cast uses its own attack speed. Coalroot locks its opening direction and can steer slowly again during the stream. Quillback commits for the last 0.36 of its 0.88 seconds. Seeds and petals commit when their flight starts, after 26% of the cast duration. Gurgle alternates five and four moving bubbles per pulse. Each fan can damage the same unit once.
 
 ## Augment update
 

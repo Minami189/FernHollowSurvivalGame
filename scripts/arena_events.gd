@@ -78,7 +78,7 @@ func eruption(actor: CharacterBody2D) -> void:
 	var angle: float = actor.boss.rng.randf_range(0,TAU)
 	var turn := 0.46 if state.cycle%2==0 else -0.46
 	for i in 5:
-		var delay := 1.35+i*0.82
+		var delay := 1.35+i*0.55
 		state.hazards.append({"kind":"lava","points":PackedVector2Array([actor.home]),"left":delay,
 			"duration":1.35,"radius":58.0+i*110,"angle":angle+i*turn})
 
@@ -137,6 +137,10 @@ func tick_hazards(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
 
 func clear(actor: CharacterBody2D,arena: Node2D) -> void:
 	state.hazards.clear()
+	state.erase("ancestors")
+	state.erase("trail_clock")
+	state.erase("trail_hits")
+	state.erase("summoning")
 	state.erase("needs_skill")
 	state.flight = 0.0
 	state.seeking = false
@@ -157,6 +161,15 @@ func tick(actor: CharacterBody2D,arena: Node2D,delta: float) -> bool:
 			clear(actor,arena)
 		return false
 	tick_hazards(actor,arena,delta)
+	if actor.species=="maw" and boss.enraged and actor.life.current<=actor.life.maximum*0.5:
+		# Destroyed volcano records count toward waves already summoned.
+		var expected := 4 if actor.life.current<=actor.life.maximum*0.25 else 2
+		if state.get("ancestors",[]).size()<expected and boss.move=="" and state.get("summoning",0.0)<=0:
+			summon(actor,arena)
+		if state.has("ancestors"):
+			advance_ghosts(actor,arena,delta)
+			if state.summoning>0:
+				return true
 	if actor.species=="queen" and state.flight>0:
 		state.flight = maxf(0,state.flight-delta)
 		var progress: float = 1.0-state.flight/AIR_TIME
@@ -222,3 +235,81 @@ func jump(actor: CharacterBody2D,point: Vector2) -> void:
 	state.leap_delay = 2.6
 	state.flight = AIR_TIME
 	actor.velocity = Vector2.ZERO
+
+const VOLCANO_HP := 100.0
+const GHOST_SPEED := 330.0
+const FIRE_LIFE := 15.0
+const FIRE_RADIUS := 20.0
+
+# Each packed sample stores world coordinates and its expiry on the encounter clock.
+func tick_fire(heroes: Array,arena: Node2D,delta: float) -> void:
+	var now: float = state.get("trail_clock",0.0)+delta
+	state.trail_clock = now
+	if not state.has("trail_hits"):
+		state.trail_hits = {}
+	for ghost in state.ancestors:
+		if ghost.hp<=0:
+			continue
+		var path: PackedVector3Array = ghost.get("fire",PackedVector3Array())
+		while not path.is_empty() and path[0].z<=now:
+			path.remove_at(0)
+		ghost.fire = path
+		for body in heroes:
+			if state.trail_hits.get(body.name,0.0)>now:
+				continue
+			for mark in path:
+				var source := Vector2(mark.x,mark.y)
+				if source.distance_squared_to(body.position)<=FIRE_RADIUS*FIRE_RADIUS:
+					state.trail_hits[body.name] = now+0.5
+					damage(arena,body,4,source,Atlas.FAUNA.maw[0])
+					break
+
+
+func summon(actor: CharacterBody2D,arena: Node2D) -> void:
+	if not state.has("ancestors"):
+		state.ancestors = []
+	var axis := Vector2(266,105) if state.ancestors.is_empty() else Vector2(-105,266)
+	state.summoning = 1.5
+	for side in [-1,1]:
+		var p: Vector2 = actor.home+axis*side
+		state.ancestors.append({"base":p,"hp":VOLCANO_HP,"pos":p,"dir":p.direction_to(actor.home),"wait":0.0,"hit":[]})
+	arena.get_node("../Effects").world_sound("trumpet",actor.position)
+
+func advance_ghosts(actor: CharacterBody2D,arena: Node2D,delta: float) -> void:
+	state.summoning = maxf(0,state.summoning-delta)
+	var heroes := players(arena,actor)
+	tick_fire(heroes,arena,delta)
+	if heroes.is_empty():
+		return
+	for i in state.ancestors.size():
+		var ghost: Dictionary = state.ancestors[i]
+		if ghost.hp<=0:
+			continue
+		if (state.summoning>0 and i>=state.ancestors.size()-2) or ghost.wait>0:
+			ghost.wait = maxf(0,ghost.wait-delta)
+			var target: Vector2 = heroes[i%heroes.size()].position
+			var heading: Vector2 = ghost.pos.direction_to(target)
+			var inward: Vector2 = ghost.pos.direction_to(actor.home)
+			ghost.dir = inward if heading.dot(inward)<0.3 else heading
+			continue
+		var start: Vector2 = ghost.pos
+		var end: Vector2 = start+ghost.dir*GHOST_SPEED*delta
+		var offset: Vector2 = end-actor.home
+		if offset.length()>=Atlas.rim("maw",offset.angle())-52:
+			ghost.wait = 0.9
+			ghost.hit.clear()
+			ghost.dir = start.direction_to(actor.home)
+			continue
+		var path: PackedVector3Array = ghost.fire
+		var point := start if path.is_empty() else Vector2(path[-1].x,path[-1].y)
+		if path.is_empty():
+			path.append(Vector3(start.x,start.y,state.trail_clock+FIRE_LIFE))
+		while point.distance_to(end)>=26:
+			point = point.move_toward(end,26)
+			path.append(Vector3(point.x,point.y,state.trail_clock+FIRE_LIFE))
+		ghost.fire = path
+		ghost.pos = end
+		for body in heroes:
+			if body.name not in ghost.hit and Geometry2D.get_closest_point_to_segment(body.position,start,end).distance_to(body.position)<=38:
+				ghost.hit.append(body.name)
+				damage(arena,body,15,start,Atlas.FAUNA.maw[0])

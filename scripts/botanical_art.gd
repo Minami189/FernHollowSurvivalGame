@@ -20,6 +20,29 @@ const LEAVES := """
 ...gvvlvvlvg
 .....ggvgg"""
 const SHAPES := {
+"volcano": """
+                 nnzznnn
+              nzzzeeezzzznn
+            nzeeobbbbbbooeznn
+           nezbbowyyyywwobbzzn
+          nzbowyyWWWWyyywwobbzn
+         nzeoowyyyywwwwwwwooobzn
+         nezzeeeoowwoooeeezzzznn
+        nzeezzznnowobzzznnnnnXnnn
+       nzeeznnnnzowobnXnnzznXXnXn
+       nzeznnXnznowwobnnXnznXXnnnn
+      nzeeznXnznbowywobnXXnnnXXnnnn
+     nzeeznnXnznboowwobnnXnnnXXXnXnn
+    nzzznnnnzznboobnowobnXXnznXXnXXnn
+   nzeznnnnzznboobnnowobnnXnznXXXnXnnn
+  nzeeznnXnznboobnnXnbwobnXXnnnXXnnnnn
+  nzzznXXnznboobnXXXnbwobnnXXnnXXXnnXnnn
+ nzznnnXnznboobnnXnnnboowobnnnnnXnnnXXXnn
+nznnnXXnnnbooobnnnnXnnnbowwobnXXXnnnXXXnn
+nnnXnnnnbboobnnnXXnnnXnnbowwobbnnnnnnXnnn
+ nnnnnnbooonnnnnnnnnXnnnnbbowwobnnnnnnnn
+   nnnnnnnnnn   nnnnnnnnnnnboobnnnnnn
+        nn           nnnnnnnnnnnn""",
 "icicle": """
      ccccc
    ccTTTcckk

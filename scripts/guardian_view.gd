@@ -179,14 +179,23 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 		v.draw_rect(Rect2(0,-width,length,2*width),edge,false,2)
 		v.draw_line(Vector2.ZERO,Vector2(length*progress,0),edge,2)
 		v.draw_set_transform(Vector2.ZERO)
+	elif move=="tusk":
+		v.draw_set_transform(Vector2.ZERO,spin)
+		for box in [Guardian.TUSK_BAR,Guardian.TUSK_STEM]:
+			v.draw_rect(box,fill)
+			v.draw_rect(box,edge,false,2)
+		for side in [-1,1]:
+			var tip := Vector2(Guardian.TUSK_STEM.end.x*progress,side*36)
+			v.draw_polyline(PackedVector2Array([Vector2(37,side*152*progress),Vector2(37,side*23),tip]),Color("fff1bd") if active else FIRE,8 if active else 3)
+		v.draw_set_transform(Vector2.ZERO)
 	elif move=="charge":
 		if not active:
-			var length := Guardian.CHARGE_SPEED*float(Guardian.MOVES.charge[1])
+			var length := target.length()
 			v.draw_set_transform(Vector2.ZERO,spin)
 			v.draw_rect(Rect2(0,-radius,length,2*radius),fill)
 			for side in [-1,1]:
 				v.draw_line(Vector2(0,side*radius),Vector2(length,side*radius),edge,2)
-			for j in 6:
+			for j in floori(length/56):
 				var p := Vector2(56*j+55*progress,0)
 				v.draw_polyline(PackedVector2Array([p+Vector2(-13,-12),p,p+Vector2(-13,12)]),edge,4)
 			v.draw_set_transform(Vector2.ZERO)
@@ -195,12 +204,14 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 			v.draw_dashed_line(Vector2.ZERO,target,edge,3,8)
 			v.draw_arc(target,radius,0,TAU,32,edge,3)
 		else:
-			for i in b.trail.size():
-				v.draw_circle(b.trail[i]-actor.position,21-i*2,Color("ff562042"))
-			v.draw_circle(target,radius,Color("ff61239c"))
-			v.draw_arc(target,radius,0,TAU,32,EDGE,2)
-			for i in 5:
-				preload("res://scripts/arena_view.gd").flame(v,target+Vector2.RIGHT.rotated(i*2.4)*i*6,clock+i)
+			for flame in b.room.state.get("flames",{}).values():
+				target = flame.pos-actor.position
+				for i in flame.path.size():
+					v.draw_circle(flame.path[i]-actor.position,21-i*2,Color("ff562042"))
+				v.draw_circle(target,radius,Color("ff61239c"))
+				v.draw_arc(target,radius,0,TAU,32,EDGE,2)
+				for i in 5:
+					preload("res://scripts/arena_view.gd").flame(v,target+Vector2.RIGHT.rotated(i*2.4)*i*6,clock+i)
 	elif move in ["caldera_stomp","eruption"]:
 		if not active:
 			v.draw_arc(Vector2.ZERO,66,-PI/2,-PI/2+TAU*progress,42,EDGE,4)
@@ -287,10 +298,12 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	v.draw_set_transform(Vector2.ZERO)
 	if active and move=="inferno_call":
 		var trunk := Vector2(67*b.facing,-72)
-		for j in 12:
-			var u := fposmod(t*2+j/12.0,1)
-			var ember := trunk.lerp(target,u)+b.direction.orthogonal()*sin(j*32+t*13)*9
-			v.draw_rect(Rect2(ember.round(),Vector2(5,5)),FIRE if j%2 else EDGE)
+		for flame in b.room.state.get("flames",{}).values():
+			target = flame.pos-actor.position
+			for j in 12:
+				var u := fposmod(t*2+j/12.0,1)
+				var ember := trunk.lerp(target,u)+b.direction.orthogonal()*sin(j*32+t*13)*9
+				v.draw_rect(Rect2(ember.round(),Vector2(5,5)),FIRE if j%2 else EDGE)
 	if active and move in ["gurgle","bite"]:
 		mouth(v,move,spin,t,b)
 	if not b.room.state.get("awake",false) and move=="":

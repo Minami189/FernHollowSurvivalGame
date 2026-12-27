@@ -399,6 +399,27 @@ func in_melee(target: Vector2,pad: float,close_fallback := true) -> bool:
 		return along>=0.0 and along<=reach+pad and perp<=PIKE_HALF_WIDTH+pad
 	return offset.length()<=reach+pad and ((close_fallback and offset.length()<pad) or absf(dir.angle_to(offset))<=spread)
 
+func volcanoes() -> Array:
+	var mammoth = get_node_or_null("maw")
+	if not mammoth or mammoth.life.current<=0:
+		return []
+	return mammoth.boss.room.state.get("ancestors",[])
+
+func hit_volcano(point: Vector2,power: float,source: Vector2) -> void:
+	var mammoth = get_node_or_null("maw")
+	if not mammoth or not Atlas.inside(mammoth,source) or power<=0:
+		return
+	if coop!=null and not coop.host:
+		coop.request("volcano","",point,power)
+		return
+	for ghost in volcanoes():
+		if ghost.base==point and ghost.hp>0:
+			ghost.hp = maxf(0,ghost.hp-power)
+			if ghost.hp==0:
+				ghost.erase("fire")
+			$"../Effects".world_sound("stone" if ghost.hp>0 else "thunder",point)
+			return
+
 func attack() -> void:
 	if player.immobilized or field.use_left>0 or player.stun_time>0 or player.grass_time>0 or garden.active or recovery > 0 or field.opened or survival.health <= 0:
 		return
@@ -448,6 +469,9 @@ func attack() -> void:
 		var cleave := item.id in Pack.SWORDS and targets.size()>1
 		for creature in targets:
 			weapon_hit(creature,item.damage*(0.6 if cleave else 1.0),slot)
+		for ghost in volcanoes():
+			if ghost.hp>0 and in_melee(ghost.base,34) and clear_path(player.position,ghost.base):
+				hit_volcano(ghost.base,trials.damage(item.damage),player.position)
 		for i in wild.dens.size():
 			if wild.dens[i].species!="leech" and in_melee(wild.dens[i].pos,30.0) and clear_path(player.position,wild.dens[i].pos):
 				wild.Den.damage(wild,i,trials.damage(item.damage))
@@ -530,6 +554,15 @@ func _physics_process(delta: float) -> void:
 		query.hit_from_inside = true
 		var hit := weapon_ray(query)
 		var struck := false
+		for ghost in volcanoes():
+			var contact := Geometry2D.get_closest_point_to_segment(ghost.base,shot.point,hit.get("position",end))
+			if ghost.hp>0 and contact.distance_to(ghost.base)<=34:
+				hit_volcano(ghost.base,trials.damage(shot.item.damage),player.position)
+				struck = true
+				break
+		if struck:
+			spores.remove_at(i)
+			continue
 		for j in wild.dens.size():
 			var den: Dictionary = wild.dens[j]
 			var closest := Geometry2D.get_closest_point_to_segment(den.pos,shot.point,hit.get("position",end))

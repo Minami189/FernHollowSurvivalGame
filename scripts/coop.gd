@@ -1134,6 +1134,9 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 					c.strike(actor,clampf(amount,0,1000),true,pos,true)
 					c.player = hero
 					break
+		"volcano":
+			if pos.distance_to(p)<1000:
+				c.hit_volcano(p,clampf(amount,0,1000),pos)
 		"den":
 			for i in c.wild.dens.size():
 				if c.wild.dens[i].pos==p and pos.distance_to(p)<1000:

@@ -111,6 +111,66 @@ func run() -> void:
 	h.sync(arena)
 	check(h.focus==maw and maw.boss.room.state.intro>0,"Pyretusk entrance")
 	check(h.caldera.collision_layer==1 and hero.test_move(hero.transform,Vector2.LEFT*650),"fire pits seal the west gate")
+	# Drive the full windup at the normal physics rate, including the tiny release frame.
+	h.fighting(maw,arena,2.0)
+	h.sync(arena)
+	hero.position = maw.home+Vector2.LEFT*220
+	hero.stun_time = 0
+	hero.shield_time = 0
+	hero.dash_left = 0
+	health.health = 100
+	maw.boss.pending = "charge"
+	var start: Vector2 = maw.position
+	for frame in 40:
+		maw.advance(1.0/60,arena)
+	check(maw.position.distance_to(start)<1,"charge waits for the full windup")
+	for frame in 36:
+		maw.advance(1.0/60,arena)
+	var trail: Array = maw.boss.trail
+	check(start.x-maw.position.x>230,"charge crosses the player's position at 60 Hz")
+	check(trail.size()>=5 and trail.front().distance_to(trail.back())>180,"falling fire spans the charge lane")
+	check(hero.stun_time>0,"charge stuns on contact")
+	hero.position = start+Vector2.LEFT*480
+	for frame in 65:
+		maw.advance(1.0/60,arena)
+	check(start.x-maw.position.x>450 and Atlas.inside(maw,maw.position),"charge reaches the opposite rim")
+	maw.boss.move = ""
+	arena.strike(maw,maw.life.maximum*0.5)
+	var room = maw.boss.room
+	room.tick(maw,arena,0.01)
+	var pair = arena.volcanoes()
+	check(pair.size()==2,"half health summons two ancestors")
+	room.tick(maw,arena,1.5)
+	room.tick(maw,arena,0.1)
+	check(pair[0].pos!=pair[0].base and pair[1].pos!=pair[1].base,"ancestors charge")
+	hero.position = pair[0].base
+	health.health = 100
+	hero.shield_time = 0
+	room.tick_fire([hero],arena,0.01)
+	room.tick_fire([hero],arena,0.25)
+	check(health.health==96,"trail first tick and cooldown")
+	room.tick_fire([hero],arena,0.26)
+	check(health.health==92,"trail repeats")
+	arena.hit_volcano(pair[0].base,100,hero.position)
+	check(not pair[0].has("fire") and not pair[1].fire.is_empty(),"only linked trail clears")
+	room.tick_fire([],arena,14.47)
+	check(not pair[1].fire.is_empty(),"fire persists until fifteen seconds")
+	room.tick_fire([],arena,0.02)
+	check(pair[1].fire.is_empty(),"fire expires at fifteen seconds")
+	check(pair[0].hp==0 and pair[1].hp==100,"only linked ghost disappears")
+	arena.hit_volcano(pair[1].base,20,hero.position)
+	maw.life.current = maw.life.maximum*0.26
+	room.tick(maw,arena,0.01)
+	check(pair.size()==2,"second pair waits until quarter health")
+	maw.life.current = maw.life.maximum*0.25
+	room.tick(maw,arena,0.01)
+	check(pair.size()==4 and pair[1].hp==80 and pair[2].base!=pair[0].base and pair[3].hp==100,"quarter health adds two and preserves survivors")
+	arena.hit_volcano(pair[1].base,100,hero.position)
+	arena.hit_volcano(pair[2].base,100,hero.position)
+	arena.hit_volcano(pair[3].base,100,hero.position)
+	room.tick(maw,arena,1.6)
+	room.tick(maw,arena,0.2)
+	check(pair.size()==4 and pair.all(func(g): return g.hp==0),"no resummons")
 	hero.position = Vector2.ZERO
 	h.fighting(maw,arena,0.1)
 	h.sync(arena)

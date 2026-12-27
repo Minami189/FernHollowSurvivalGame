@@ -109,7 +109,17 @@ func run() -> void:
 			if move=="screech":
 				check(b.contains(actor.home+Vector2.RIGHT*530,actor.home+Vector2.LEFT*530),"wall to wall screech")
 				check(b.contains(actor.position,actor.position+Vector2(-230,86)) and not b.contains(actor.position,actor.position+Vector2(-75,86)),"cone widens")
-			if move in ["gurgle","screech"]:
+			if move=="charge":
+				actor.advance(0.54,arena)
+				check(not b.aim_locked(id),"charge still tracking with 110 ms left")
+				hero.position = actor.position+Vector2.UP*68
+				actor.advance(0.01,arena)
+				var endpoint := b.aim
+				check(b.aim_locked(id) and b.direction==Vector2.UP and endpoint.y<actor.position.y-300,"charge tracks to rim until 100 ms left")
+				hero.position = actor.position+Vector2.LEFT*68
+				actor.advance(0.09,arena)
+				check(b.aim==endpoint and b.direction==Vector2.UP,"late dodge leaves charge lane locked")
+			elif move in ["gurgle","screech"]:
 				hero.position = actor.position+Vector2(75,14)
 				actor.advance(-b.elapsed/rate-0.50,arena)
 				var mark: Vector2 = hero.position
@@ -134,7 +144,7 @@ func run() -> void:
 			actor.advance(0.006,arena)
 			check(b.elapsed>=0 and b.elapsed<0.002,"release timing "+move)
 			if move=="eruption":
-				check(b.windup()==1.5 and b.volleys.size()==1 and b.room.state.hazards.size()==2,"eruption opening salvo")
+				check(b.windup()==1.5 and b.volleys.size()==1 and b.room.state.hazards.size()==7,"eruption opening salvo")
 				var quake: Dictionary = b.room.state.hazards[0]
 				check(Atlas.inside(actor,quake.points[0]) and quake.kind=="quake","quake in arena")
 				hero.position = quake.points[0]
@@ -142,12 +152,12 @@ func run() -> void:
 				check(health.health==82,"quake damage")
 				hero.position = actor.home+Vector2.LEFT*68
 			if move=="caldera_stomp":
-				check(b.room.state.hazards.size()==5,"five rings")
+				check(b.room.state.hazards.size()==5 and is_equal_approx(b.room.state.hazards.back().left,3.55),"five rings reach rim in 3.55 seconds")
 				var ring: Dictionary = b.room.state.hazards[0]
 				var gap: Vector2 = Vector2.RIGHT.rotated(ring.angle)*ring.radius
 				check(not Guardian.Events.overlaps(ring,actor.home+gap) and Guardian.Events.overlaps(ring,actor.home-gap),"stomp safe opening")
 			if move=="inferno_call":
-				check(absf(b.aim.distance_to(actor.position)-b.elapsed*170*0.95)<0.001,"tracking speed")
+				check(absf(b.aim.distance_to(actor.position)-b.elapsed*170*0.99)<0.001,"tracking speed")
 				hero.position = actor.home+Vector2.DOWN*60
 			if move=="smack":
 				check(b.volleys.size()==1 and b.volleys[0].origin==b.aim and b.volleys[0].rays.size()==16,"bubble ring at impact")
@@ -160,7 +170,11 @@ func run() -> void:
 				var heading := b.direction
 				actor.advance(0.0128,arena)
 				if move=="charge":
+					check(actor.velocity.y<0 and absf(heading.angle_to(b.direction))<=Guardian.CHARGE_TURN*0.0128+0.0001,"charge travels along locked heading")
 					check(hero.stun_time>0.7 and b.room.state.hazards[0].kind=="fall","charge stun and falling embers")
+					hero.position = actor.home+Vector2.RIGHT*150
+					b.advance(actor,arena,0.05)
+					check(absf(heading.angle_to(b.direction)-0.05*1.48*0.75)<0.0001,"charge steers at 75 percent turn rate")
 				if move=="furball":
 					check(absf(heading.angle_to(b.direction))<0.03 and hero.stun_time>0,"limited turn and stun")
 					hero.advance(0.016,Vector2.ONE,Vector2.LEFT,true)
@@ -170,6 +184,9 @@ func run() -> void:
 				b.advance_volleys(actor,arena,0.31)
 			if move not in ["ravage","inferno_call","caldera_stomp"]:
 				check(health.health<health.life.maximum,"hits "+move)
+			if move=="tusk":
+				check(b.windup()==0.5,"half second tusk")
+				check(b.contains(actor.home,actor.home+Vector2(-20,150)) and b.contains(actor.home,actor.home+Vector2(-240,0)) and not b.contains(actor.home,actor.home+Vector2(-180,112)),"reverse T hit area")
 			if move=="tail":
 				check(b.contains(actor.position,actor.position+Vector2.RIGHT*207) and not b.contains(actor.position,actor.position+Vector2.RIGHT*208),"tail radius 207.5")
 				check(is_equal_approx(timing[0]/rate,0.6),"tail windup in real seconds")
@@ -199,7 +216,7 @@ func run() -> void:
 				seconds += 1.0/60
 				if move=="eruption" and not b.volleys.is_empty() and b.volleys.back().distance==0:
 					volleys += 1
-			check(absf(seconds-timing[1]/rate)<0.017,"active duration "+move)
+			check((move=="charge" and b.room.state.blocked) or absf(seconds-timing[1]/rate)<0.017,"active duration "+move)
 			if move=="eruption":
 				check(volleys==10 and timing[1]==5.0,"ten salvos across five seconds")
 			if move=="inferno_call":
@@ -208,7 +225,7 @@ func run() -> void:
 				check(not b.volleys.is_empty() and health.health==61,"one bubble hit at center and ring lasts into recovery")
 			if move=="screech":
 				check(health.health==40,"six screech hits and one icicle impact")
-			check(b.move=="" and actor.rest>0 and absf(b.elapsed-timing[1])<0.021,"duration and recovery "+move)
+			check(b.move=="" and actor.rest>0 and (move=="charge" or absf(b.elapsed-timing[1])<0.021),"duration and recovery "+move)
 			if id=="queen":
 				check(actor.rest==0.17,"170 ms recovery "+move)
 				actor.advance(0.16,arena)
@@ -457,7 +474,7 @@ func check_phase(actor: CharacterBody2D,arena: Node2D) -> void:
 
 func check_cooldowns(actor: CharacterBody2D,arena: Node2D) -> void:
 	var b: Guardian = actor.boss
-	var times := {"gurgle":15,"furball":40,"ravage":20,"screech":25,"tail":10,"caldera_stomp":30,"eruption":15,"inferno_call":15}
+	var times := {"gurgle":15,"furball":40,"ravage":20,"screech":25,"tail":10,"charge":9,"caldera_stomp":30,"eruption":15,"inferno_call":15}
 	actor.position = actor.home
 	arena.player.position = actor.home+Vector2.LEFT*100
 	b.enraged = false
