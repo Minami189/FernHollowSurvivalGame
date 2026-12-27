@@ -157,7 +157,17 @@ func run() -> void:
 	press(KEY_X)
 	check(panel.choosing_plant,"compass opens")
 	await process_frame
-	click(panel.plant_row(Pack.Atlas.FLORA.keys().find("bell")).get_center())
+	var bell_button: Vector2 = panel.plant_row(Pack.Atlas.FLORA.keys().find("bell")).get_center()
+	click(bell_button)
+	check(panel.choosing_plant and not pack.slots[0].has("target_plant"),"compass blocks undiscovered plants")
+	pack.slots[0].target_plant = "bell"
+	panel.track_plant()
+	check(panel.known_target()=="" and not panel.compass_point.is_finite(),"compass ignores unknown saved target")
+	pack.slots[0].erase("target_plant")
+	var found := Pack.new()
+	found.insert(Pack.make("bell"))
+	field.crafting.observe(found)
+	click(bell_button)
 	check(not panel.choosing_plant and panel.compass_point==near_bell.position,"compass selects nearest wild plant")
 	garden.remove(near_bell)
 	panel.track_plant()

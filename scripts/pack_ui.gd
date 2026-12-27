@@ -22,9 +22,15 @@ func compass_equipped() -> bool:
 func plant_row(i: int) -> Rect2:
 	return Rect2(size*0.5+Vector2(-200+204*(i%2),-110+40*floori(i/2.0)),Vector2(196,36))
 
+func known_target() -> String:
+	var id: String = field.bag.slots[field.selected].get("target_plant","")
+	return id if id in Pack.Atlas.FLORA and field.crafting.discovered.has(id) else ""
+
 func track_plant() -> void:
 	compass_point = Vector2.INF
-	var id: String = field.bag.slots[field.selected].get("target_plant","")
+	var id := known_target()
+	if id=="":
+		return
 	var best := INF
 	for plant in $"../../Garden".plants:
 		if plant.wild and plant.hp>0 and plant.kind==id:
@@ -47,7 +53,10 @@ func compass_input(event: InputEvent) -> bool:
 		if event.button_index==MOUSE_BUTTON_LEFT:
 			for i in Pack.Atlas.FLORA.size():
 				if plant_row(i).has_point(event.position):
-					field.bag.slots[field.selected].target_plant = Pack.Atlas.FLORA.keys()[i]
+					var kind: String = Pack.Atlas.FLORA.keys()[i]
+					if not field.crafting.discovered.has(kind):
+						return true
+					field.bag.slots[field.selected].target_plant = kind
 					track_plant()
 					break
 		choosing_plant = false
@@ -55,19 +64,21 @@ func compass_input(event: InputEvent) -> bool:
 	return false
 
 func draw_compass() -> void:
-	var id: String = field.bag.slots[field.selected].get("target_plant","")
+	var id := known_target()
 	if choosing_plant:
 		Art.panel(self,Rect2(size*0.5-Vector2(214,163),Vector2(428,326)))
-		Art.label(self,size*0.5-Vector2(0,137),"Bloom Compass  •  Choose a wild plant",GOLD,16)
+		Art.label(self,size*0.5-Vector2(0,137),"Bloom Compass  •  Discovered plants",GOLD,16)
 		var i := 0
 		for kind in Pack.Atlas.FLORA:
 			var box := plant_row(i)
-			var hover := box.has_point(get_local_mouse_position())
+			var known := field.crafting.discovered.has(kind)
+			var hover := known and box.has_point(get_local_mouse_position())
 			draw_rect(box,Art.BRASS if hover else Art.INK)
 			draw_set_transform(box.position+Vector2(21,18))
-			Icons.paint(self,kind)
+			Icons.paint(self,kind,false,Color.WHITE if known else Color.BLACK)
 			draw_set_transform(Vector2.ZERO)
-			Art.label(self,box.get_center()+Vector2(15,0),Pack.CATALOG[kind].title,MINT if kind==id else Art.CREAM,13)
+			var caption: String = Pack.CATALOG[kind].title if known else "Undiscovered"
+			Art.label(self,box.get_center()+Vector2(15,0),caption,(MINT if kind==id else Art.CREAM) if known else Art.BRASS,13)
 			i += 1
 		Art.label(self,plant_row(i).get_center(),"X   Close",GOLD,13)
 		return
