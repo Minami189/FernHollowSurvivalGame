@@ -296,8 +296,8 @@ func _input(event: InputEvent) -> void:
 	source = null
 	if not field.opened and event.button_index==MOUSE_BUTTON_LEFT and not get_tree().paused:
 		var arena = $"../../Combat"
-		if event.shift_pressed and arena.coop!=null:
-			arena.coop.ping(field.player.get_canvas_transform().affine_inverse()*event.position)
+		if event.shift_pressed:
+			$"../Guide".ping(field.player.get_canvas_transform().affine_inverse()*event.position)
 		elif compass_equipped():
 			choosing_plant = true
 		else:

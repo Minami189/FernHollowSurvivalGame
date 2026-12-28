@@ -57,7 +57,7 @@ Ordinary hostiles have a 40% loot chance. Wildlife still supplies meat. A fallen
 
 
 - Craft a Bloom Compass at the Workbench with 3 Sticks, 2 Flint, 2 Vines and 1 Glow. Equip it and press X or left-click to select a plant already discovered in your Field Book. Undiscovered plants stay locked, even on a compass with a saved target. The arrow points directly to the nearest living wild specimen, even across obstacles. Repeat to change the target.
-- In multiplayer, Shift-left-click the ground or the open map to mark a location for everyone for 10 seconds. Follow the colored arrow to the marker.
+- Shift-left-click the ground or the open map to mark a location for 10 seconds of play. In multiplayer everyone sees the ping. Follow the colored arrow to the marker.
 - The world supports 22 chickens in flocks of two or three and 12 boars. Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
 - The Quillback fires five traveling quills in one direction at 90 ms intervals, then rests five seconds. Combine three sets of spines and five Pulp for a Pip Archer.
 - Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. Three Leech Sacs and five Nectar make a Rose Sprite at the lab.
@@ -99,7 +99,7 @@ Placed chests access one shared camp inventory. Placed stations provide the same
 
 ## Regions
 
-Press V for the map. Fog hides terrain and markers until you travel nearby. Exploration is saved per journey. Branching trails loop around the northern, western and eastern lakes. Passes between permanent outcrops give access to the three guardian clearings. Each boss returns to its home if drawn beyond its clearing. Wild enemies detect the player from up to 65% farther away as distance from the campfire increases from 850 to 2,300 units. The 14,400 × 14,400 map branches at the old lab. Follow the flask signs northeast from the starting fire. Irregular lakes, inlets and flooded bends break up the longer approaches. A gold circle marks the camp, white marks the player, red skulls mark living bosses and diamonds mark groves. In debug builds Shift-click the map to travel near the selected location.
+Press V for the map. Fog hides terrain and markers until you travel nearby. Exploration is saved per journey. Branching trails loop around the northern, western and eastern lakes. Passes between permanent outcrops give access to the three guardian clearings. Each boss returns to its home if drawn beyond its clearing. Wild enemies detect the player from up to 65% farther away as distance from the campfire increases from 850 to 2,300 units. The 14,400 × 14,400 map branches at the old lab. Follow the flask signs northeast from the starting fire. Irregular lakes, inlets and flooded bends break up the longer approaches. A gold circle marks the camp, white marks the player, red skulls mark living bosses and diamonds mark groves. In single-player debug builds Ctrl+Shift-click the map to travel near the selected location.
 
 | Region | Signature plants | Boss |
 |---|---|---|

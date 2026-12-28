@@ -17,6 +17,15 @@ func press(code: Key) -> void:
 		event.pressed = down
 		root.push_input(event,true)
 
+func shift_click(point: Vector2) -> void:
+	for down in [true,false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = point
+		event.shift_pressed = true
+		event.pressed = down
+		root.push_input(event,true)
+
 func capture(name: String) -> void:
 	if DisplayServer.get_name()=="headless":
 		return
@@ -61,6 +70,22 @@ func run() -> void:
 	press(KEY_V)
 	check(guide.page==1 and paused,"atlas pauses")
 	await capture("Atlas")
+	var target := Vector2(3300,1500)
+	var ping_start: Vector2 = p.position
+	shift_click(guide.origin()+guide.project(target))
+	guide._process(12.0)
+	check(guide.page==1 and p.position==ping_start and guide.local_pings.size()==1 and guide.local_pings[0].point.distance_to(target)<0.1,"solo map ping stays while paused without teleport")
+	press(KEY_V)
+	guide._process(5.0)
+	var ground_click := Vector2(360,220)
+	var expected_ping: Vector2 = p.get_canvas_transform().affine_inverse()*ground_click
+	shift_click(ground_click)
+	check(guide.local_pings.size()==2 and guide.local_pings.back().point.is_equal_approx(expected_ping) and not c.held,"solo ground ping without attacking")
+	guide._process(5.1)
+	check(guide.local_pings.size()==1 and guide.local_pings[0].point.is_equal_approx(expected_ping),"solo pings expire independently")
+	guide._process(5.0)
+	check(guide.local_pings.is_empty(),"solo pings expire after ten seconds")
+	press(KEY_V)
 	press(KEY_F6)
 	check(guide.page==2,"lab opens")
 	press(KEY_TAB)
@@ -75,9 +100,9 @@ func run() -> void:
 	check(f.bag.total("glow")>=1 and f.bag.total("stick")>=3,"lab grants compass materials")
 	f.bag.restore_slots(original_slots)
 	press(KEY_P)
-	check(guide.page==0 and guide.preview_pings.size()==1,"lab previews ping")
+	check(guide.page==0 and guide.local_pings.size()==1,"lab previews ping")
 	guide._process(10.1)
-	check(guide.preview_pings.is_empty(),"preview expires")
+	check(guide.local_pings.is_empty(),"preview expires")
 	press(KEY_F6)
 	guide.index = 0
 	await capture("Lab")

@@ -78,6 +78,7 @@ func snapshot() -> Dictionary:
 		"field":field.snapshot(),"combat":$"../Combat".snapshot()}.duplicate(true)
 
 func restore(record: Dictionary) -> void:
+	$"../Overlay/Guide".clear_local_pings()
 	var data := record.duplicate(true)
 	exploration.restore(data.get("map_cover",PackedByteArray()),data.hero.position)
 	$"../Combat".trials.restore(data.get("trials",{}),data.field.bosses)

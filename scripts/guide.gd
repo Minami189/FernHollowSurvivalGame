@@ -14,7 +14,7 @@ const MAP := Rect2(217,65,346,346)
 @onready var arena := $"../../Combat"
 @onready var field := $"../../Foraging"
 var entries := Atlas.FLORA.keys()+Atlas.FAUNA.keys()+Atlas.KITS.keys()+["post"]
-var preview_pings: Array[Dictionary] = []
+var local_pings: Array[Dictionary] = []
 var index := 0
 var first := 0
 var page := 0
@@ -46,12 +46,32 @@ func _ready() -> void:
 		group.sort_custom(func(a,b): return Pack.CATALOG[a].title<Pack.CATALOG[b].title)
 		entries.append_array(group)
 
+func ping(point: Vector2) -> void:
+	if arena.coop!=null:
+		arena.coop.ping(point)
+	elif Atlas.playable(point):
+		add_local_ping(point,"You")
+
+func add_local_ping(point: Vector2,sender: String) -> void:
+	if local_pings.size()>=32:
+		local_pings.pop_front()
+	local_pings.append({"point":point,"left":Atlas.PING_SECONDS,"tint":MINT,"sender":sender})
+	set_process(true)
+	queue_redraw()
+
+func clear_local_pings() -> void:
+	local_pings.clear()
+	set_process(false)
+	queue_redraw()
+
 func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
-	preview_pings[0].left -= delta
-	if preview_pings[0].left<=0:
-		preview_pings.clear()
+	for i in range(local_pings.size()-1,-1,-1):
+		local_pings[i].left -= delta
+		if local_pings[i].left<=0:
+			local_pings.remove_at(i)
+	if local_pings.is_empty():
 		set_process(false)
 	queue_redraw()
 
@@ -195,8 +215,7 @@ func _input(event: InputEvent) -> void:
 					first = index
 				KEY_P:
 					var point: Vector2 = garden.player.position+garden.player.aim*600
-					preview_pings.assign([{"point":point,"left":Atlas.PING_SECONDS,"tint":MINT,"sender":"Test ping"}])
-					set_process(true)
+					add_local_ping(point,"Test ping")
 					show_page(0)
 				KEY_UP,KEY_LEFT: index = posmod(index-1,entries.size())
 				KEY_DOWN,KEY_RIGHT: index = (index+1)%entries.size()
@@ -217,11 +236,9 @@ func _input(event: InputEvent) -> void:
 				perform([KEY_ENTER,KEY_I,KEY_R,KEY_A,KEY_L][floori((pos.x-302)/90)])
 		if page==1 and event.shift_pressed and event.button_index==MOUSE_BUTTON_LEFT and MAP.has_point(pos):
 			var p: Vector2 = Atlas.BOUNDS.position+(pos-MAP.position)/MAP.size*Atlas.BOUNDS.size
-			if arena.coop!=null:
-				arena.coop.ping(p)
+			if arena.coop!=null or not event.ctrl_pressed or not get_node("../..").testing_enabled():
+				ping(p)
 				get_viewport().set_input_as_handled()
-				return
-			if not get_node("../..").testing_enabled():
 				return
 			var dest: Vector2 = garden.find_space(p,100,rng)
 			if dest.is_finite():
@@ -496,7 +513,7 @@ func draw_map() -> void:
 		draw_colored_polygon(PackedVector2Array([fire+Vector2(-4,4),fire+Vector2(1,-6),fire+Vector2(4,4)]),GOLD)
 	var net = arena.coop
 	map_party(net)
-	for mark in net.pings if net!=null else preview_pings:
+	for mark in net.pings if net!=null else local_pings:
 		ping_arrow(project(mark.point),Vector2.DOWN,mark,0.74)
 	for i in 7:
 		var point := Vector2(42+100*i,434)
@@ -521,7 +538,9 @@ func draw_map() -> void:
 	if net!=null:
 		text_at(548,464,"Shift-click  •  Ping team",MINT,13)
 	elif get_node("../..").testing_enabled():
-		text_at(548,464,"Debug • Shift-click travel",DIM,13)
+		text_at(510,464,"Shift-click ping  •  Ctrl+Shift-click travel",DIM,12)
+	else:
+		text_at(548,464,"Shift-click  •  Ping",MINT,13)
 
 func ping_arrow(tip: Vector2,dir: Vector2,mark: Dictionary,k: float) -> void:
 	var center := tip-dir*15*k
@@ -537,7 +556,7 @@ func draw_team_pings() -> void:
 	var origin := canvas*player.position
 	var margin := Vector2(88,94)
 	var bounds := Rect2(margin,size-margin*2)
-	for mark in arena.coop.pings if arena.coop!=null else preview_pings:
+	for mark in arena.coop.pings if arena.coop!=null else local_pings:
 		var goal: Vector2 = mark.point
 		if Atlas.in_cave(player.position)!=Atlas.in_cave(goal):
 			goal = Atlas.RETURN_LADDER if Atlas.in_cave(player.position) else Atlas.surface(goal)
@@ -695,7 +714,7 @@ func draw_ally() -> void:
 
 func _draw() -> void:
 	if page==0:
-		if not field.opened and (not preview_pings.is_empty() or (arena.coop!=null and not arena.coop.menu.opened and not arena.coop.pings.is_empty())):
+		if not field.opened and (not local_pings.is_empty() or (arena.coop!=null and not arena.coop.menu.opened and not arena.coop.pings.is_empty())):
 			draw_team_pings()
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("231813ce"))
