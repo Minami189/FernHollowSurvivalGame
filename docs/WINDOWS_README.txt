@@ -3,8 +3,9 @@ FERN HOLLOW    /    Windows 64-bit playtest
 Extract the entire folder, then open Fern Hollow.exe.
 Keep Fern Hollow.pck beside the executable. Godot is not required.
 
-Updates: Choose Updates beside Multiplayer worlds on the journey menu
-or press Esc during solo play. Download the latest release, then confirm
+The game checks GitHub for updates at startup. Choose Download in the
+notification or Later to dismiss it for this session. You can also check
+from Updates on the journey menu or pause menu. After downloading, confirm
 the restart. Close any other copies first. The game needs a writable
 folder and Windows PowerShell. Saves are stored separately in AppData.
 If automatic installation is unavailable, download the ZIP from

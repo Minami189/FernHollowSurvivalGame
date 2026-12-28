@@ -17,6 +17,14 @@ func press(code: Key) -> void:
 		event.pressed = down
 		root.push_input(event,true)
 
+func click(point: Vector2) -> void:
+	for down in [true,false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = point
+		event.pressed = down
+		root.push_input(event,true)
+
 func capture(name: String) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -58,6 +66,24 @@ func run() -> void:
 	var release := {"tag_name":"windows-10-2","assets":[asset]}
 	updater.current = "9.10"
 	check(updater.read_release(release) and updater.newer(),"numeric release check")
+	updater.background = true
+	updater.state = updater.CHECKING
+	await process_frame
+	check(not j.notice.visible and j.buttons.has("menu"),"background check leaves menus usable")
+	updater.finish("Offline")
+	check(updater.state==updater.CLOSED,"silent offline startup")
+	updater.background = true
+	updater.state = updater.AVAILABLE
+	await process_frame
+	await process_frame
+	check(j.notice.visible and j.buttons.has("menu"),"update notification overlays pause menu")
+	click(j.notice.position+j.LATER.get_center())
+	check(not j.notice.visible and paused and updater.state==updater.CLOSED,"later dismisses without leaving menu")
+	updater.background = true
+	updater.state = updater.AVAILABLE
+	j.choose("updates")
+	check(updater.modal() and updater.state==updater.AVAILABLE and not updater.request_node,"manual check reuses pending update")
+	j.choose("back")
 	updater.current = "10.2"
 	check(not updater.newer(),"ignore current release")
 	updater.current = "10.3"

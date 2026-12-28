@@ -8,6 +8,7 @@ const HELPER := "res://scripts/install_update.ps1"
 const EXE := "Fern Hollow.exe"
 enum {CLOSED, CHECKING, AVAILABLE, DOWNLOADING, VERIFIED, INSTALLING, DONE}
 var state := CLOSED
+var background := false
 var current: String = ProjectSettings.get_setting("application/config/version","0.0")
 var latest := ""
 var status := ""
@@ -29,7 +30,13 @@ func _ready() -> void:
 func packaged() -> bool:
 	return OS.get_name()=="Windows" and not OS.has_feature("editor") and OS.get_executable_path().get_file()==EXE and current!="0.0"
 
-func check_release() -> void:
+func modal() -> bool:
+	return state!=CLOSED and not background
+
+func check_release(silent := false) -> void:
+	background = silent
+	if state in [CHECKING,AVAILABLE]:
+		return
 	state = CHECKING
 	status = "Checking GitHub Releases…"
 	latest = ""
@@ -155,5 +162,6 @@ func finish(note := "") -> void:
 			DirAccess.remove_absolute(stage.path_join(name))
 		DirAccess.remove_absolute(stage)
 		stage = ""
-	state = CLOSED if note=="" else DONE
+	state = CLOSED if background or note=="" else DONE
+	background = false
 	status = note

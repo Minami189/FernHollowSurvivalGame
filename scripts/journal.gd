@@ -17,6 +17,10 @@ var buttons := {}
 var panel := Control.new()
 const Updater = preload("res://scripts/updater.gd")
 var updates := Updater.new()
+var notice := Control.new()
+const LATER := Rect2(12,65,68,33)
+const DOWNLOAD := Rect2(87,65,119,33)
+var notice_time := 12.0
 @onready var world := get_parent()
 @onready var session := $"../Session"
 @onready var field := $"../Foraging"
@@ -28,6 +32,11 @@ func _ready() -> void:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel.draw.connect(paint)
 	panel.hide()
+	add_child(notice)
+	notice.size = Vector2(218,110)
+	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notice.draw.connect(paint_notice)
+	notice.hide()
 
 func begin() -> void:
 	dawn = snapshot()
@@ -42,6 +51,8 @@ func begin() -> void:
 	rooms.validate = check.valid
 	if not world.play_intro:
 		return
+	if updates.packaged() and DisplayServer.get_name()!="headless":
+		updates.check_release(true)
 	get_tree().auto_accept_quit = false
 	if OS.get_cmdline_user_args().has("--rooms"):
 		startup = true
@@ -181,7 +192,7 @@ func close_menu() -> void:
 	message = ""
 
 func choose(action: String) -> void:
-	if updates.state!=Updater.CLOSED:
+	if updates.modal():
 		if updates.state==Updater.INSTALLING:
 			return
 		match action:
@@ -195,6 +206,7 @@ func choose(action: String) -> void:
 					updates.status = "Could not save. Installation paused."
 		return
 	if action=="updates":
+		notice.hide()
 		updates.check_release()
 		return
 	if action=="settings":
@@ -479,7 +491,22 @@ func _input(event: InputEvent) -> void:
 		return
 	if join_box and join_box.visible:
 		return
-	if panel.visible and updates.state==Updater.CLOSED and event is InputEventKey and event.pressed and event.keycode==KEY_F9:
+	if notice.visible and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		var point: Vector2 = event.position-notice.position
+		if event.pressed and Rect2(Vector2.ZERO,notice.size).has_point(point):
+			get_viewport().set_input_as_handled()
+			if LATER.has_point(point):
+				notice.hide()
+				updates.finish()
+			elif DOWNLOAD.has_point(point):
+				if not panel.visible:
+					$"../Combat".held = false
+					$"../Combat".requested = false
+					open_menu()
+				choose("updates")
+				choose("download")
+			return
+	if panel.visible and not updates.modal() and event is InputEventKey and event.pressed and event.keycode==KEY_F9:
 		get_viewport().set_input_as_handled()
 		if room_page:
 			room_action("back")
@@ -519,9 +546,36 @@ func button(action: String,box: Rect2,value: String) -> void:
 	Art.panel(panel,box,10,Color("755039") if active else Art.INK)
 	label_at(box,value,Art.SAGE if not room_page and action==str(slot) else Art.CREAM,15)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if panel.visible:
 		panel.queue_redraw()
+	notice.visible = show_notice()
+	if notice.visible:
+		if not panel.visible:
+			notice_time -= delta
+		notice.position = Vector2(panel.size.x-notice.size.x-13,16 if panel.visible else 130)
+		notice.queue_redraw()
+
+func show_notice() -> bool:
+	if not updates.background or updates.state!=Updater.AVAILABLE or confirm!="" or (join_box and join_box.visible):
+		return false
+	if panel.visible:
+		return true
+	return notice_time>0 and not get_tree().paused and not field.opened and session.state.health>0 and $"../Overlay/Guide".page==0
+
+func paint_notice() -> void:
+	Art.panel(notice,Rect2(Vector2.ZERO,notice.size),14)
+	# Pixel arrow and tray.
+	for i in 4:
+		notice.draw_rect(Rect2(14+i*2,23+i*2,14-i*4,2),Art.SAGE)
+	notice.draw_rect(Rect2(19,14,4,10),Art.SAGE)
+	notice.draw_rect(Rect2(13,33,16,2),Art.BRASS)
+	Art.label(notice,Vector2(120,23),"Update available",Art.SAGE,16)
+	Art.label(notice,Vector2(109,47),"Build %s  •  %.1f MB"%[updates.latest,updates.bytes/1048576.0],Art.CREAM,13)
+	for box: Rect2 in [LATER,DOWNLOAD]:
+		var hover := box.has_point(notice.get_local_mouse_position())
+		Art.panel(notice,box,8,Color("805635") if hover else (Color("445531") if box==DOWNLOAD else Art.INK))
+		Art.label(notice,box.get_center(),"Later" if box==LATER else "Download",Art.CREAM,14)
 
 func paint_updates() -> void:
 	var origin := (panel.size/2-Vector2(235,125)).floor()
@@ -544,7 +598,7 @@ func paint_updates() -> void:
 
 func paint() -> void:
 	buttons.clear()
-	if updates.state!=Updater.CLOSED:
+	if updates.modal():
 		paint_updates()
 		return
 	if room_page:
