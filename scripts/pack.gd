@@ -68,6 +68,8 @@ static func _static_init() -> void:
 	register("wrap","Woolleaf Wrap")
 	CATALOG.wrap.stack_limit = 1
 	register("lab_core","Deconstructor Core")
+	for id in Atlas.HYBRIDS:
+		register(Atlas.hybrid(id),Atlas.HYBRIDS[id].title)
 	for id in Atlas.FLORA:
 		var info: Array = Atlas.FLORA[id]
 		register(id,info[0])

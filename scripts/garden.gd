@@ -139,7 +139,7 @@ func summon(id: String,stack := {}) -> bool:
 	var ally := add_pet(id,point)
 	restore_ally(ally,stack)
 	field.summoned_once = true
-	field.tell(Atlas.FLORA[id][4]+" joined • "+Atlas.ROLES[id])
+	field.tell(Pack.CATALOG[Atlas.hybrid(id)].title+" joined • "+Atlas.ROLES[id])
 	return true
 
 func add_pet(id: String,point: Vector2,key := "") -> Node2D:
@@ -586,6 +586,8 @@ func hit_ally(ally: Node2D,amount: float) -> void:
 	if ally not in allies:
 		return
 	preload("res://scripts/hit_flash.gd").show(ally)
+	if ally.kind=="witch" and amount>0:
+		ally.remaining = minf(ally.remaining,2.0)
 	ally.hp -= amount*damage_factor(ally.position)*(0.6 if ally.role=="Armored" else 1.0)
 	if ally.kind=="pumpkin" and order!=2:
 		ally.slam()
@@ -594,7 +596,7 @@ func hit_ally(ally: Node2D,amount: float) -> void:
 		var stack := Pack.make(Atlas.hybrid(ally.kind))
 		stack.pet_ready_at = 0.0
 		field.spawn_drop(stack,ally.position)
-		field.tell(Atlas.FLORA[ally.kind][4]+" fell • Pick up to start recovery")
+		field.tell(Pack.CATALOG[Atlas.hybrid(ally.kind)].title+" fell • Pick up to start recovery")
 		remove_child(ally)
 		ally.queue_free()
 

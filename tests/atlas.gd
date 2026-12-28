@@ -124,6 +124,21 @@ func run() -> void:
 		for recipe in Book.RECIPES:
 			if recipe.output==Atlas.hybrid(seed) and recipe.costs.has(part) and book.transact(recipe,bag,null,["Deconstructor"],0,true)=="":
 				paired[id] = true
+	for id in Atlas.HYBRIDS:
+		var pair: Dictionary = Atlas.HYBRIDS[id]
+		var bag := Pack.new()
+		bag.insert(Pack.make(Atlas.FLORA[pair.plant][1],5))
+		bag.insert(Pack.make(Atlas.FAUNA[pair.foe][1],3))
+		book.observe(bag)
+		for recipe in Book.RECIPES:
+			if recipe.output==Atlas.hybrid(id):
+				check(book.transact(recipe,bag,null,["Deconstructor"],0,true)=="" and bag.total(recipe.output)==1,"mix "+id)
+				paired[pair.foe] = true
+		guide.index = guide.entries.find(Atlas.hybrid(id))
+		check(guide.index>=0,"cheat lists "+id)
+		guide.perform(KEY_A)
+		check(f.bag.total(Atlas.hybrid(id))==1,"cheat grants "+id)
+		f.bag.spend(Atlas.hybrid(id),1)
 	check(paired.size()==Atlas.FAUNA.size()-Atlas.GAME.size(),"all hostiles have plant partners")
 	f.bag.insert(Pack.make("ally_balm"))
 	f.selected = 7

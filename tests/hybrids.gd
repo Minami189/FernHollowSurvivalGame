@@ -157,8 +157,32 @@ func run() -> void:
 			g._physics_process(0.1)
 		check(lamp.heat.radius==144 and (life.health<100 if hostile else test_foe.life.current<48),"growing and capped aura "+str(hostile))
 		g.remove(lamp)
-	for id in Atlas.FLORA:
+	for id in Atlas.ROLES:
 		check(preload("res://scripts/botanical_art.gd").sprite(Atlas.hybrid(id)).get_width()>10,"sprite "+id)
+	g.restore_party(empty)
+	var witch = g.add_pet("witch",point)
+	var ghost = g.add_pet("ghost",point)
+	var close = c._spawn("BeamNear",point+Vector2(45,0))
+	var far = c._spawn("BeamFar",point+Vector2(95,0))
+	witch.focus = witch.tag(far)
+	witch._physics_process(0.016)
+	check(witch.remaining==10 and witch.cooldown==25,"witch starts channel")
+	far.position.y += 4
+	witch.channel(1)
+	check(witch.mark==far.position and close.life.current==43 and far.life.current==43,"piercing beam tracks and deals 5 DPS")
+	g.hit_ally(witch,1)
+	witch.channel(1)
+	g.hit_ally(witch,1)
+	witch.channel(1)
+	check(witch.remaining==0 and far.life.current==33,"hits end beam after two seconds without extending it")
+	life.health = 100
+	life.damage(20,"test")
+	life.damage(20,"test")
+	check(ghost.cooldown==5 and close.life.current==28 and far.life.current==28,"bell counters 25 percent once")
+	var new_party: Dictionary = g.party_snapshot()
+	g.restore_party(new_party)
+	check(g.party_snapshot()==new_party,"new companion save round trip")
+	check(c.implants.ACTIVE.barb==50,"Burr Crown base cooldown")
 	if DisplayServer.get_name()!="headless":
 		g.restore_party(empty)
 		for actor in c.enemies.duplicate():

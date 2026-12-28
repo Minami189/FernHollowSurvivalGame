@@ -61,7 +61,7 @@ Ordinary hostiles have a 40% loot chance. Wildlife still supplies meat. A fallen
 - The world supports 22 chickens in flocks of two or three and 12 boars. Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
 - The Quillback fires five traveling quills in one direction at 90 ms intervals, then rests five seconds. Combine three sets of spines and five Pulp for a Pip Archer.
 - Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. Three Leech Sacs and five Nectar make a Rose Sprite at the lab.
-- Frost Maws immediately mark a fixed spot and cast a slowing ice field there after 1.73 seconds for 25 damage. Three Frost Eyes and five Chime make a Thunder Finch.
+- Frost Maws immediately mark a fixed spot and cast a slowing ice field there after 1.73 seconds for 25 damage. Three Frost Eyes and five Chime make a Bell Ghost.
 - Burning Axolotls flank in threes around fire pits and explode on death. Three Fire Gills and five Ray make a Sun Wisp. Its mark heals 18 without damaging enemies.
 - Entering a new biome adds that region’s special species to the rotation for night waves. Pit packs keep their own casualties until dawn.
 
@@ -164,6 +164,8 @@ Each mobile form uses its own sprite in the world, inventory and hotbar. F6 show
 | Spine Hound | Rolls at enemies every 10 seconds for 9 damage. Stuns ordinary foes for 1.6 seconds. |
 | Glasswing | Heals the player and the party within 148 units, including at night. Healer auras grant 2 HP/s and do not stack. |
 | Thunder Finch | A 5 damage bolt can hit three distinct targets with jumps of up to 110 units. |
+| Bell Ghost | Mix 5 Chime with 3 Frost Eyes. When the owner loses HP, a bell rings and deals 25% of the HP lost to each visible foe within 148 units of the ghost. Recharges in 5 seconds. |
+| Witch's Hat | Mix 5 Sap with 3 Carapaces. A piercing beam follows its target for 10 seconds at 5 DPS. A hit on the hat ends the beam after 2 seconds. Recharges in 25 seconds from cast. |
 | Ash Cub | A 7 damage bite latches on for three seconds, burning for 3 damage every half second while in contact. |
 | Sun Wisp | Provides permanent light. Every five seconds it can mark a foe with a moving light. After two seconds or on target death, the mark bursts for 14 damage within 110 units. Nearby party members and the player each heal for half the total damage dealt. |
 

@@ -34,6 +34,7 @@ static var GROVES: Array = preload("res://scripts/world_layout.gd").data["GROVES
 const SPECIAL := [["hazel","burr"],["reed","bell"],["coal","flare"]]
 const BOSSES := ["stag","queen","maw"]
 const ROLES := {
+	"witch":"Channeler","ghost":"Counter",
 	"pumpkin":"Armored","burr":"Armored","coal":"Armored",
 	"melon":"Ranged","reed":"Healer","bell":"Chain lightning",
 	"light_plant":"Lantern","balm":"Medic","flare":"Solar",
@@ -53,6 +54,8 @@ const PLANTED := {
 	"flare":"Provides permanent light. When hit, it releases a growing circle of heat that damages enemies for 5 seconds."
 }
 const SKILLS := {
+	"witch":"Tracks with a piercing beam for 10s at 5 DPS. Ends 2s after a hit. 25s cooldown.",
+	"ghost":"Rings when you take damage. Nearby foes take 25% of the HP lost. 5s cooldown.",
 	"light_plant":"Lights the way without attacking or healing",
 	"pumpkin":"Taunts nearby foes and slams when hit",
 	"melon":"Fires seeds from a distance",
@@ -81,7 +84,11 @@ const FLORA := {
 }
 # Title, remains, component, HP, speed, damage, reach, blast radius, colour.
 const GAME := ["chicken","boar"]
-const ALTERNATES := {"quiller":"melon","frost_maw":"bell","axolotl":"flare"}
+const ALTERNATES := {"quiller":"melon","axolotl":"flare"}
+const HYBRIDS := {
+	"witch":{"title":"Witch's Hat","plant":"hazel","foe":"mottle","color":"c68aea"},
+	"ghost":{"title":"Bell Ghost","plant":"bell","foe":"frost_maw","color":"7aeaff"}
+}
 const REGIONAL := ["leech","frost_maw","axolotl"]
 const FAUNA := {
 	"chicken":["Chicken","chicken_meat","",16,153,0,0,0,"ffda91"],

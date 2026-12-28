@@ -253,7 +253,7 @@ func _draw() -> void:
 		if Rect2(mid-144,25,288,26).has_point(get_local_mouse_position()) or (get_tree().paused and not $"../../Journal".panel.visible):
 			for i in garden.allies.size():
 				var ally = garden.allies[i]
-				var nameplate := "%s    •    %s    %d / %d" % [garden.Atlas.FLORA[ally.kind][4],ally.role,ceili(ally.hp),ally.maximum]
+				var nameplate := "%s    •    %s    %d / %d" % [garden.Pack.CATALOG[garden.Atlas.hybrid(ally.kind)].title,ally.role,ceili(ally.hp),ally.maximum]
 				stamp(mid-170,66+i*20,nameplate,Art.CREAM,340)
 	if garden.moving_fire:
 		stamp(mid-255,73,"Move campfire    •    Click to place    /    Esc to cancel",MINT,510)

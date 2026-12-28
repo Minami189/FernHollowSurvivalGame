@@ -490,7 +490,8 @@ func local_state() -> Dictionary:
 	var pets := []
 	for pet in garden.allies:
 		pets.append([pet.kind,pet.position,pet.facing,pet.remaining,pet.mark,pet.flash,pet.tracer,pet.goal,pet.bolts,pet.hp,pet.maximum])
-	return {"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots}
+	var effects := Vector3(hero.shield_time,hero.grass_time,c.implants.roll_left)
+	return {"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func update_player(epoch: int,data: Dictionary) -> void:
@@ -519,6 +520,10 @@ func update_player(epoch: int,data: Dictionary) -> void:
 			return
 		if not pet[8] is PackedVector2Array or pet[8].size()>4 or pet[9]<0 or pet[10]<=0:
 			return
+	var effects: Variant = data.get("effects",Vector3.ZERO)
+	if not effects is Vector3 or not effects.is_finite():
+		return
+	roster[id].effects = effects.clamp(Vector3.ZERO,Vector3(5,2,7))
 	for k in ["tick","pos","hp","aim","held","help","gear","swing","pets","shots"]:
 		roster[id][k] = data[k]
 	bodies[id].position = data.pos
@@ -777,7 +782,7 @@ func relay_companion_effect(epoch: int,cue: String,point: Vector2,tint: Color) -
 	var sender := multiplayer.get_remote_sender_id()
 	if epoch!=revision or not roster.has(sender) or not point.is_finite() or not Vector4(tint.r,tint.g,tint.b,tint.a).is_finite() or point.distance_to(roster[sender].pos)>650:
 		return
-	if cue not in ["thump","thunder","fire","burr_snap","bud_charge","grass_spell","heal_balm","heal_reed"]:
+	if cue not in ["thump","thunder","fire","burr_snap","bud_charge","grass_spell","heal_balm","heal_reed","bell_ghost"]:
 		return
 	show_companion_effect(epoch,cue,point,tint)
 	send_companion_effect(sender,cue,point,tint)
@@ -826,6 +831,8 @@ func _draw() -> void:
 		var p: Vector2 = a.pos
 		if id!=multiplayer.get_unique_id() and bodies.has(id):
 			p = bodies[id].get_node("Avatar").global_position
+			if a.hp>0:
+				preload("res://scripts/implants.gd").paint_roll(self,p,a.get("effects",Vector3.ZERO).z)
 			Art.label(self,p+Vector2(0,-58),a.username,tint,13)
 		if a.hp<=0:
 			var nearby: bool = id!=multiplayer.get_unique_id() and hero.position.distance_to(p)<74
@@ -1094,6 +1101,11 @@ func receive_ping(epoch: int,point: Vector2,sender: String,slot: int) -> void:
 		pings.pop_front()
 	pings.append({"point":point,"sender":sender,"tint":Color(COLORS[slot]),"left":Atlas.PING_SECONDS})
 
+func request_hex() -> void:
+	# Submit the current equipment before the cast on the same reliable channel.
+	submit.rpc_id(1,revision,Profiles.capture(self),false)
+	request("hex")
+
 func request(action: String,key := "",point := Vector2.ZERO,amount := 0.0,stack := {}) -> void:
 	command.rpc_id(1,revision,action,key,point,float(amount),stack)
 
@@ -1104,6 +1116,14 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 		return
 	var pos: Vector2 = roster[id].pos
 	match action:
+		"hex":
+			var account: Dictionary = profiles.accounts[roster[id].username.to_lower()].state
+			if account.is_empty():
+				return
+			var weapon: Dictionary = account.life.items[account.field.selected]
+			if weapon.get("implant")=="sap" and weapon.get("implant_rest",0)<=0:
+				c.implants.transform_enemies(c,pos,c.implants.scale(weapon,"Potency"))
+				weapon.implant_rest = c.implants.ACTIVE.sap*c.implants.scale(weapon,"Cooldown")
 		"ping":
 			share_ping(id,p)
 		"loot":

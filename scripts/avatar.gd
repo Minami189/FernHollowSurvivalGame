@@ -57,8 +57,7 @@ func _process(delta: float) -> void:
 	stride += delta * speed / 6.0
 	queue_redraw()
 
-func grass_shield(front: bool) -> void:
-	var left := player.shield_time
+func grass_shield(front: bool,left: float) -> void:
 	var age := Player.SHIELD_SECONDS-left
 	var growth := smoothstep(0.0,0.16,age)*smoothstep(0.0,0.23,left)
 	var base := Vector2(0,5)
@@ -126,12 +125,13 @@ func _draw() -> void:
 	if field.network()!=null and peer_state.get("hp",field.session.state.health)<=0:
 		grave()
 		return
-	if player.shield_time>0:
-		grass_shield(false)
-	if player.grass_time>0:
+	var effects: Vector3 = peer_state.get("effects",Vector3(player.shield_time,player.grass_time,0))
+	if effects.x>0:
+		grass_shield(false,effects.x)
+	if effects.y>0:
 		preload("res://scripts/botanical_art.gd").draw(self,"grass",Vector2(0,6))
-		if player.shield_time>0:
-			grass_shield(true)
+		if effects.x>0:
+			grass_shield(true,effects.x)
 		return
 	if player.slow_time>0:
 		draw_arc(Vector2.ZERO,15,0,TAU,12,Color("baff73"),2)
@@ -214,8 +214,8 @@ func _draw() -> void:
 		var ready := 1.0 - player.cooldown_left * 7.0 / (player.settings.cooldown*player.dash_bars)
 		draw_rect(Rect2(i * 3 - player.dash_bars*1.5,9,2,1), PALETTE.g if ready+0.00001 >= float(i+1)/player.dash_bars else PALETTE.b)
 	draw_set_transform(Vector2.ZERO)
-	if player.shield_time>0:
-		grass_shield(true)
+	if effects.x>0:
+		grass_shield(true,effects.x)
 	var tip := player.aim * 43
 	for side in [-1, 1]:
 		var end: Vector2 = tip - player.aim * 8 + player.aim.orthogonal() * side * 6

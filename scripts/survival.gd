@@ -3,6 +3,7 @@ extends RefCounted
 const Settings = preload("res://scripts/survival_settings.gd")
 signal healed
 signal hurt
+signal lost_hp(amount: float)
 signal darkness_hit
 var guard: Callable
 var tuning: Settings
@@ -37,9 +38,11 @@ func heal(amount: float) -> void:
 func damage(amount: float,reason: String) -> bool:
 	if health<=0 or amount<=0 or (guard.is_valid() and guard.call()):
 		return false
+	var before := health
 	if not life.hit(Vitality.Team.WILD,amount):
 		return false
 	hurt.emit()
+	lost_hp.emit(before-health)
 	if health<=0:
 		cause = reason
 	return true

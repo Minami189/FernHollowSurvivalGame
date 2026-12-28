@@ -44,14 +44,29 @@ static func label_shift(actor: CharacterBody2D) -> float:
 		return 14.0 if Atlas.wading(actor.position) else 25.0
 	return 50.0
 
-static func wading_puppy(v: Node2D,scale_y: float,clock: float,tint: Color) -> void:
+static var hit_masks := {}
+
+static func highlight(v: Node2D,id: String,body: Rect2,source: Rect2,opacity: float) -> void:
+	if opacity<=0:
+		return
+	if not hit_masks.has(id):
+		var pixels := Art.sprite(id).get_image()
+		for y in pixels.get_height():
+			for x in pixels.get_width():
+				pixels.set_pixel(x,y,Color(Color.WHITE,pixels.get_pixel(x,y).a))
+		hit_masks[id] = ImageTexture.create_from_image(pixels)
+	v.draw_texture_rect_region(hit_masks[id],body,source,Color(Color.WHITE,opacity))
+
+static func wading_puppy(v: Node2D,scale_y: float,clock: float,opacity: float) -> void:
 	var texture := Art.sprite("stag")
 	var size := texture.get_size()
 	var width := size.x*2
 	var above := size.y-7
 	var surface := roundf(2*sin(clock*3))
 	var body := Rect2(-width/2,surface-roundf(above*scale_y),width,roundf(above*scale_y))
-	v.draw_texture_rect_region(texture,body,Rect2(0,0,size.x,above),tint)
+	var source := Rect2(0,0,size.x,above)
+	v.draw_texture_rect_region(texture,body,source)
+	highlight(v,"stag",body,source,opacity)
 	# Refract the submerged rows and fade them into the pool.
 	for i in 7:
 		var shift := roundf(2*sin(clock*4+i*1.8))
@@ -253,11 +268,11 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	v.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*Guardian.BODY_SCALE)
 	var shadow := 43.0 if b.rolling() else 32.0
 	v.draw_circle(Vector2.ZERO,shadow,Color("20203938"))
-	var tint := Color(32,32,32) if actor.flash>0 else Color.WHITE
+	var opacity := 0.32*smoothstep(0.33,0.5,actor.flash)
 	if move=="furball" and active:
 		v.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*radius/42.0)
 		v.draw_circle(Vector2.ZERO,36,Color("373853"))
-		v.draw_circle(Vector2.ZERO,33,Color.WHITE if actor.flash>0 else Color("afc7e0"))
+		v.draw_circle(Vector2.ZERO,33,Color("afc7e0").lerp(Color.WHITE,opacity))
 		for i in 7:
 			var angle := t*8.0/Guardian.ICE_TEMPO+i*TAU/7
 			var tip := Vector2.RIGHT.rotated(angle)*27
@@ -283,9 +298,13 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 				v.draw_arc(Vector2.ZERO,48+f*(42+100*rising),0,TAU,40,Color(tone,1-f),3)
 		v.draw_set_transform(-lunge,0,Vector2(-b.facing,1)*Guardian.BODY_SCALE)
 		if wet:
-			wading_puppy(v,scale_y,clock,tint)
+			wading_puppy(v,scale_y,clock,opacity)
 		else:
-			Art.draw(v,sprite,Vector2(0,7),Vector2(2,scale_y),tint)
+			Art.draw(v,sprite,Vector2(0,7),Vector2(2,scale_y))
+			if opacity>0:
+				var extent := Art.sprite(sprite).get_size()
+				var scaled := (extent*Vector2(2,scale_y)).round()
+				highlight(v,sprite,Rect2(Vector2(-scaled.x/2,7-scaled.y).round(),scaled),Rect2(Vector2.ZERO,extent),opacity)
 		if b.enraged and not sleeping and not opening:
 			var size := Art.sprite(actor.species).get_size()
 			var foot := roundf(2*sin(clock*3)) if wet else 7.0

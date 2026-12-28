@@ -20,7 +20,22 @@ static func fanfare() -> AudioStreamWAV:
 	music.data = pcm
 	return music
 
+static func spirit_bell() -> AudioStreamWAV:
+	var sound := AudioStreamWAV.new()
+	sound.format = AudioStreamWAV.FORMAT_16_BITS
+	sound.mix_rate = 22050
+	var pcm := PackedByteArray()
+	pcm.resize(sound.mix_rate*2)
+	for i in sound.mix_rate:
+		var t := float(i)/sound.mix_rate
+		var a := TAU*830*t
+		var value := sin(a)+0.42*sin(2.73*a)*exp(-5*t)+0.24*sin(4.18*a)*exp(-12*t)
+		pcm.encode_s16(2*i,roundi(8200*value*minf(1,t*280)*exp(-6*t)))
+	sound.data = pcm
+	return sound
+
 static var SOUNDS := {
+	"bell_ghost":spirit_bell(),
 	"trumpet":preload("res://assets/sounds/trumpet.wav"),
 	"wolf_rage":preload("res://assets/sounds/wolf_rage.wav"),
 	"frost":preload("res://assets/sounds/frost.wav"),

@@ -18,11 +18,11 @@ static func light_halo() -> GradientTexture2D:
 static func paint(pet: CharacterBody2D) -> void:
 	var t: float = pet.clock
 	var id: String = pet.kind
-	var flying := id in ["melon","bell","flare","reed","balm"]
+	var flying := id in ["melon","bell","flare","reed","balm","witch","ghost"]
 	var bob := roundf(sin(t*(6 if flying else 16 if pet.velocity.length()>1 else 3))*(2 if flying else 1))
 	var foot := Vector2(0,bob+(-5 if flying else 5))
 	var center := foot-Vector2(0,13)
-	var hue := Color(pet.Atlas.FLORA[id][5])
+	var hue := Color(pet.Atlas.HYBRIDS[id].color if id in pet.Atlas.HYBRIDS else pet.Atlas.FLORA[id][5])
 	pet.draw_rect(Rect2(-12,1,24,5),Color("40292766"))
 	if id=="pumpkin" and pet.garden.order!=2:
 		for enemy in pet.garden.arena.enemies:
@@ -44,10 +44,18 @@ static func paint(pet: CharacterBody2D) -> void:
 		pet.draw_circle(target,7,Color("ffff9d"))
 		pet.draw_arc(target,11,-PI/2,-PI/2+TAU*pet.remaining/2,18,Color.WHITE,2)
 		pet.draw_arc(pet.mark-pet.position,110,0,TAU,48,Color("ffdb7577"),2)
+	if id=="witch" and pet.remaining>0:
+		var end: Vector2 = pet.mark-pet.position-Vector2(0,10)
+		pet.draw_line(center,end,Color("b351ee77"),10)
+		pet.draw_line(center,end,Color("fabc4b"),5)
+		pet.draw_line(center,end,Color("fff8c1"),2)
+		for i in 8:
+			var spark := center.lerp(end,fposmod(t*1.6+i/8.0,1))
+			pet.draw_rect(Rect2(spark.round()+Vector2(-1,roundf(sin(t*17+i*3)*5)),Vector2(3,3)),Color("fffab2"))
 	if pet.flash>0:
 		var pos: Vector2 = pet.mark-pet.position if id=="flare" else Vector2.ZERO
 		var progress: float = 1.0-pet.flash/(0.42 if id=="flare" else 0.36)
-		var radius: float = (110 if id=="flare" else 84)*progress
+		var radius: float = (pet.BELL_RADIUS if id=="ghost" else (110 if id=="flare" else 84))*progress
 		pet.draw_circle(pos,radius,Color(hue,0.22*(1-progress)))
 		pet.draw_arc(pos,radius,0,TAU,32,Color(hue.lightened(0.4),1-progress),3)
 	if pet.tracer>0:

@@ -297,6 +297,10 @@ func perform(key: int) -> void:
 				if Atlas.FLORA[seed][3]==id or Atlas.ALTERNATES.get(id)==seed:
 					id = seed
 					break
+			for variant in Atlas.HYBRIDS:
+				if Atlas.HYBRIDS[variant].foe==id:
+					grant(Atlas.hybrid(variant))
+					return
 		if id.begins_with("ally_"):
 			grant(id)
 		elif id in Atlas.FLORA:
@@ -597,6 +601,10 @@ func draw_guide() -> void:
 		if notes.has(id):
 			text_at(307,236,notes[id],MINT)
 		var y := 260
+		for pair in Atlas.HYBRIDS.values():
+			if pair.foe==id:
+				text_at(307,y,"3 "+Pack.CATALOG[f[1]].title+" + 5 "+Pack.CATALOG[Atlas.FLORA[pair.plant][1]].title+" → "+pair.title,MINT)
+				y += 23
 		for p in Atlas.FLORA.values():
 			if p[3]==id or Atlas.FLORA.get(Atlas.ALTERNATES.get(id,""))==p:
 				text_at(307,y,"3 "+Pack.CATALOG[f[1]].title+" + 5 "+Pack.CATALOG[p[1]].title+" → "+p[4],MINT)
@@ -609,7 +617,11 @@ func draw_guide() -> void:
 		text_at(307,234,"Partner • "+f[0]+"  /  "+Pack.CATALOG[f[1]].title)
 		text_at(307,267,"5 "+Pack.CATALOG[p[1]].title+" + 3 "+Pack.CATALOG[f[1]].title+" → "+p[4],MINT)
 		text_at(307,298,Atlas.SKILLS[id],MINT)
-		text_at(307,326,"Craft at the lab, equip and click to summon.")
+		var tip := "Craft at the lab, equip and click to summon."
+		for pair in Atlas.HYBRIDS.values():
+			if pair.plant==id:
+				tip = "Also mix 5 "+Pack.CATALOG[p[1]].title+" + 3 "+Pack.CATALOG[Atlas.FAUNA[pair.foe][1]].title+" → "+pair.title
+		text_at(307,326,tip)
 		draw_set_transform(origin()+Vector2(722,263))
 		Icons.paint(self,Atlas.hybrid(id))
 		draw_set_transform(origin())
@@ -626,7 +638,7 @@ func draw_guide() -> void:
 			"patch":"X restores 25 HP","tonic":"X restores 45 HP",
 			"seed_shot":"50 shots • R with Pulp reloads 25",
 			"flare_gun":"18 shots • R with Fire Gill reloads 9"}
-		text_at(307,318,tips.get(id,Pack.purpose(id)),DIM,13)
+		Art.paragraph(self,Vector2(530,305),tips.get(id,Pack.purpose(id)),430,13)
 	for i in 5:
 		draw_rect(Rect2(302+i*90,364,86,38),Color("645035"))
 		var action := "Enter Spawn" if foe or id in Atlas.FLORA or category(id)=="Kit" else "Enter Get"

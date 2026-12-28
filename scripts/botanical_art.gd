@@ -20,6 +20,35 @@ const LEAVES := """
 ...gvvlvvlvg
 .....ggvgg"""
 const SHAPES := {
+"ally_witch": """
+            uu
+           umh
+          uumm
+         ummmm
+        ummmma
+       ummuumma
+  y   amvvvvvvma    yy
+ ywy uummmmmmmmmua ywwy
+ ywyaamllammaillmaayywy
+  ywaaaivaaaavvaaawywy
+   oyyaaaaaaaaayywyo
+     owwwy  ywwwo
+       oo    oo""",
+"ally_ghost": """
+       cttc
+      ckddkc
+    cctccckcc
+   ctkddddddkc
+  ctkdkkkkkddk
+  ckdkcXXctkdk
+  ckddtprXkddk
+  kddkkffkdddk
+  kdddkdddddkk
+ ckddkkdddkkkc
+ctkkkckdkkdkt
+ cc  ckct kk
+     ct  yyc
+    c    ow""",
 "volcano": """
                  nnzznnn
               nzzzeeezzzznn

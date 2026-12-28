@@ -12,12 +12,12 @@ const PLANTS := {
 	"chime":"Stormbell   •   10% lightning on hit",
 	"ray":"Sunspire   •   15% healing sun mark (2s)",
 	"sap":"Honeyhazel   •   G turns foes to grass / 25s",
-	"barb":"Burr Crown   •   G rolls for 7s / 30s",
+	"barb":"Burr Crown   •   G rolls for 7s / 50s",
 	"dew":"Glass Reed   •   G heals 50% HP / 50s",
 	"ember":"Coalroot   •   G fire wave / 25s"
 }
 const MODS := {"husk":["Chance",3],"spines":["Potency",7],"leech_sac":["Chance",5],"frost_eye":["Potency",15],"fire_gill":["Cooldown",12],"wing":["Cooldown",7],"carapace":["Potency",10]}
-const ACTIVE := {"sap":25,"barb":30,"dew":50,"ember":25}
+const ACTIVE := {"sap":25,"barb":50,"dew":50,"ember":25}
 var roll_left := 0.0
 var roll_damage := 0.0
 var contact := {}
@@ -138,6 +138,13 @@ func hit(c: Node,w: Dictionary,point: Vector2,damage: float,target: Node2D = nul
 			if chance<odds(w,0.15):
 				mark(target,point,power)
 
+func transform_enemies(c: Node,p: Vector2,power: float) -> void:
+	for foe in c.enemies:
+		if not foe.boss and p.distance_to(foe.position)<185 and c.clear_path(p,foe.position):
+			foe.grass_time = 4*power
+			foe.windup = 0
+			c.garden.companion_effect("grass_spell",foe.position,Color("95eb73"))
+
 func activate(c: Node) -> void:
 	var w := held(c)
 	var id: String = w.get("implant","")
@@ -154,11 +161,10 @@ func activate(c: Node) -> void:
 				return
 			c.survival.heal(c.survival.life.maximum*0.5*power)
 		"sap":
-			for foe in c.enemies:
-				if not foe.boss and p.distance_to(foe.position)<185 and c.clear_path(p,foe.position):
-					foe.grass_time = 4*power
-					foe.windup = 0
-					c.garden.plant_effect.emit("grass_spell",foe.position,Color("95eb73"))
+			if c.field.guest():
+				c.coop.request_hex()
+			else:
+				transform_enemies(c,p,power)
 		"barb":
 			roll_left = 7
 			roll_damage = 18*power
@@ -218,9 +224,11 @@ func paint(c: Node2D) -> void:
 			c.draw_arc(sun.point,110,0,TAU,48,Color("ffdb7577"),2)
 		else:
 			c.draw_arc(sun.point,-110*sun.left/0.42,0,TAU,48,Color("fff597"),3)
-	if roll_left>0:
-		var p: Vector2 = c.player.position
+	paint_roll(c,c.player.position,roll_left)
+
+static func paint_roll(c: Node2D,p: Vector2,left: float) -> void:
+	if left>0:
 		c.draw_circle(p,29,Color("955134aa"))
 		for i in 15:
-			var d := Vector2.RIGHT.rotated(roll_left*6+i*TAU/15)
+			var d := Vector2.RIGHT.rotated(left*6+i*TAU/15)
 			c.draw_line(p+d*22,p+d*33,Color("ffd28c"),4)

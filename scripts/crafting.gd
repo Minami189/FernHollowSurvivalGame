@@ -40,6 +40,9 @@ static func _static_init() -> void:
 		var part: String = Atlas.FAUNA[plant[3]][1]
 		add(Atlas.hybrid(id),{plant[1]:5,part:3},"Deconstructor")
 
+	for id in Atlas.HYBRIDS:
+		var pair: Dictionary = Atlas.HYBRIDS[id]
+		add(Atlas.hybrid(id),{Atlas.FLORA[pair.plant][1]:5,Atlas.FAUNA[pair.foe][1]:3},"Deconstructor")
 	for id in Atlas.ALTERNATES:
 		var seed: String = Atlas.ALTERNATES[id]
 		var part: String = Atlas.FAUNA[id][1]

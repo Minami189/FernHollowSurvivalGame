@@ -88,6 +88,6 @@ Base stamina refills at 40% of the original rate. Wind multiplies refill by 1.25
 
 ## Weapon implants and rewards
 
-Chance modifiers add percentage points to the base probability. Briar adds 3 points and Leech adds 5. Sunspire marks and lights a target for up to two seconds, then heals 18 HP within 148 units without damaging enemies. Potency multiplies the effect strength. Cooldown reductions add before scaling the base duration. The weapon panel lists the supported materials. Honeyhazel, Burr Crown, Glass Reed and Coalroot recharge in 25, 30, 50 and 25 seconds respectively while carried.
+Chance modifiers add percentage points to the base probability. Briar adds 3 points and Leech adds 5. Sunspire marks and lights a target for up to two seconds, then heals 18 HP within 148 units without damaging enemies. Potency multiplies the effect strength. Cooldown reductions add before scaling the base duration. The weapon panel lists the supported materials. Honeyhazel, Burr Crown, Glass Reed and Coalroot recharge in 25, 50, 50 and 25 seconds respectively while carried.
 
 Tempo (uncommon) adds 10% attack speed and Frenzy (rare) adds 20%. Bonuses stack additively. Harvest heals 1 HP per hostile kill per stack.
