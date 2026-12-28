@@ -110,7 +110,7 @@ static func aura(v: Node2D,id: String,clock: float,burst: float) -> void:
 
 static func paint(v: Node2D,actor: CharacterBody2D,clock: float) -> void:
 	preload("res://scripts/arena_view.gd").paint(v,actor,clock)
-	if actor.species=="stag" and actor.boss.double_ready:
+	if actor.species=="stag" and actor.boss.double_ready and actor.stunned<=0:
 		var glow := 0.6+0.35*sin(clock*15)
 		for ring in 2:
 			v.draw_arc(Vector2(0,-30),66+ring*7,0,TAU,48,Color("ffdc64",glow),3)
@@ -119,6 +119,27 @@ static func paint(v: Node2D,actor: CharacterBody2D,clock: float) -> void:
 	for cast in actor.boss.extras:
 		paint_cast(v,actor,cast,clock)
 	paint_cast(v,actor,actor.boss,clock)
+
+# Keep the orbit above the actual pose, including a leap or a submerged body.
+static func stun_stars(v: Node2D,center: Vector2,clock: float,left: float) -> void:
+	var fade := smoothstep(0,0.12,left)
+	var ink := Color("542b32",fade)
+	var gold := Color("ffbf3d",fade)
+	var shine := Color("fff6ad",fade)
+	var orbit := Vector2(33,8)
+	for i in 3:
+		var angle := clock*6.2+i*TAU/3
+		for j in range(1,6):
+			var trail := (center+Vector2.RIGHT.rotated(angle-j*0.21)*orbit).round()
+			v.draw_rect(Rect2(trail-Vector2.ONE,Vector2(3,2)),Color(gold,fade*(1-j*0.14)))
+		var p := (center+Vector2.RIGHT.rotated(angle)*orbit).round()
+		var scale := 2 if sin(angle)>-0.55 else 1
+		for border in [true,false]:
+			for y in 7:
+				var width: int = [1,1,3,7,3,1,1][y]
+				var row := Rect2(p+Vector2(-width*scale/2.0,(y-3.5)*scale),Vector2(width*scale,scale))
+				v.draw_rect(row.grow(1) if border else row,ink if border else gold)
+		v.draw_rect(Rect2(p-Vector2.ONE*scale,Vector2.ONE*2*scale),shine)
 
 static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float) -> void:
 	var move := b.move
@@ -269,8 +290,10 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	var shadow := 43.0 if b.rolling() else 32.0
 	v.draw_circle(Vector2.ZERO,shadow,Color("20203938"))
 	var opacity := 0.32*smoothstep(0.33,0.5,actor.flash)
+	var stun_center := Vector2(0,-radius-17)
+	var sway := 0.055*sin(clock*13)*smoothstep(0,0.16,actor.stunned)
 	if move=="furball" and active:
-		v.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*radius/42.0)
+		v.draw_set_transform(Vector2.ZERO,sway,Vector2.ONE*radius/42.0)
 		v.draw_circle(Vector2.ZERO,36,Color("373853"))
 		v.draw_circle(Vector2.ZERO,33,Color("afc7e0").lerp(Color.WHITE,opacity))
 		for i in 7:
@@ -296,7 +319,11 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 				var f := fposmod(clock*0.48+k/3.0,1)
 				v.draw_set_transform(Vector2.ZERO,0,Vector2(1,0.46))
 				v.draw_arc(Vector2.ZERO,48+f*(42+100*rising),0,TAU,40,Color(tone,1-f),3)
-		v.draw_set_transform(-lunge,0,Vector2(-b.facing,1)*Guardian.BODY_SCALE)
+		if actor.stunned>0:
+			var height := (Art.sprite(sprite).get_height()-(7 if wet else 0))*scale_y
+			var top_edge := (0.0 if wet else 7.0)-height
+			stun_center = -lunge+Vector2(0,top_edge*Guardian.BODY_SCALE-17).rotated(sway)
+		v.draw_set_transform(-lunge,sway,Vector2(-b.facing,1)*Guardian.BODY_SCALE)
 		if wet:
 			wading_puppy(v,scale_y,clock,opacity)
 		else:
@@ -325,6 +352,9 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 				v.draw_rect(Rect2(ember.round(),Vector2(5,5)),FIRE if j%2 else EDGE)
 	if active and move in ["gurgle","bite"]:
 		mouth(v,move,spin,t,b)
+	if actor.stunned>0:
+		v.draw_set_transform(Vector2.ZERO)
+		stun_stars(v,stun_center,clock,actor.stunned)
 	if not b.room.state.get("awake",false) and move=="":
 		if actor.species!="maw":
 			for i in 3:

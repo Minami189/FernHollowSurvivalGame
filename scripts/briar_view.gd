@@ -66,7 +66,7 @@ func _draw() -> void:
 	if c.grass_time>0:
 		Art.draw(self,"grass",Vector2(0,6))
 		return
-	if c.stunned>0:
+	if c.stunned>0 and not c.boss:
 		for i in 3:
 			var offset := Vector2.RIGHT.rotated(clock*5+i*TAU/3)*Vector2(13,4)
 			draw_rect(Rect2(offset+Vector2(-2,-29),Vector2(5,4)),Color("ffef84"))
