@@ -201,10 +201,10 @@ func damage_roll(actor: CharacterBody2D,damage: float) -> bool:
 	return true
 
 func cast_name() -> String:
+	if room.state.get("bell_stun",false) or room.state.get("roll_stun",false):
+		return "Stunned"
 	if room.state.get("summoning",0.0)>0:
 		return "Fiery Ancestors"
-	if room.state.get("roll_stun",false):
-		return "Stunned"
 	var label := ""
 	if room.state.flight>0:
 		label = "Leap"

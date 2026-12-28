@@ -55,7 +55,7 @@ const PLANTED := {
 }
 const SKILLS := {
 	"witch":"Tracks with a piercing beam for 10s at 5 DPS. Ends 2s after a hit. 25s cooldown.",
-	"ghost":"Rushes in and echoes 100% of HP lost by you or nearby plant allies, then returns. 370 range, 3s cooldown.",
+	"ghost":"Echoes 100% of HP lost by you or nearby plant allies. Stuns foes, including bosses, for 1s. 370 range, 3s cooldown.",
 	"light_plant":"Lights the way without attacking or healing",
 	"pumpkin":"Taunts nearby foes and slams when hit",
 	"melon":"Fires seeds from a distance",

@@ -190,6 +190,8 @@ func run() -> void:
 	life.damage(20,"test")
 	check(ghost.remaining>0 and ghost.pulse==20,"bell begins rush with actual HP lost")
 	var start: Vector2 = ghost.position
+	close.windup = 0.4
+	far.charge = Vector2(55,0)
 	ghost._physics_process(1.0/60)
 	check(ghost.position.distance_to(start)>0 and ghost.flash<=0,"bell moves before ringing")
 	for i in 24:
@@ -198,6 +200,12 @@ func run() -> void:
 	check(ghost.cooldown==3 and ghost.position.distance_to(start)<ghost.mark.distance_to(start),"bell immediately heads home")
 	life.damage(20,"test")
 	check(close.life.current==13 and far.life.current==13 and ghost.remaining==0,"bell counters full loss once")
+	check(close.stunned==1 and far.stunned==1 and close.windup==0 and far.charge==Vector2.ZERO,"bell interrupts and stuns every enemy hit")
+	for i in 59:
+		close.advance(1.0/60,c)
+	check(close.stunned>0,"bell stun lasts a full second")
+	close.advance(1.0/60,c)
+	check(close.stunned==0,"knockback does not extend bell stun")
 	ghost.cooldown = 0
 	g.hit_ally(witch,2)
 	check(ghost.pulse==2 and ghost.remaining>0,"ally damage starts counter")

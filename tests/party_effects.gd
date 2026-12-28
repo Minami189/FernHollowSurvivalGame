@@ -33,7 +33,7 @@ func run() -> void:
 			net.c.implants.roll_left = 0.0
 			if net.host:
 				var foe = net.c._spawn("HexTarget",origin+Vector2(85,0))
-				foe.stunned = 4
+				foe.stunned = 1.7
 		if i==168:
 			if not net.host:
 				w.implant = "sap"
@@ -42,7 +42,8 @@ func run() -> void:
 		if i==212:
 			net.garden.add_pet("witch",origin+Vector2(10,0))
 			net.garden.add_pet("ghost",origin)
-			net.c.survival.damage(4,"test")
+			if not net.host:
+				net.c.survival.damage(4,"test")
 		if i==415 and net.host:
 			net.garden.hit_ally(net.garden.allies[0],3)
 		if i>=415 and not net.garden.allies.is_empty() and net.garden.allies[1].cooldown>1:
@@ -57,8 +58,9 @@ func run() -> void:
 		if i>180 and effects==Vector3.ZERO: seen.clear = true
 		for foe in net.c.enemies:
 			if foe.name=="HexTarget" and foe.grass_time>0: seen.hex = true
+			if foe.name=="HexTarget" and i>218 and i<300 and foe.stunned>0: seen.stun = true
 		for pet in net.remote_pets():
 			if pet.kind=="witch" and pet.remaining>0: seen.beam = true
 			if pet.kind=="ghost" and pet.flash>0: seen.bell = true
 	print("Synchronized effects ",net.host," ",seen)
-	quit(0 if seen.size()==8 else 1)
+	quit(0 if seen.size()==9 else 1)

@@ -123,7 +123,7 @@ static func paint(v: Node2D,actor: CharacterBody2D,clock: float) -> void:
 static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float) -> void:
 	var move := b.move
 	var t := b.elapsed
-	if v.pose_age>0 and move!="":
+	if v.pose_age>0 and move!="" and actor.stunned<=0:
 		t += v.pose_age*b.cast_rate(actor.species)
 		if b.elapsed<0:
 			t = minf(t,-0.0001)

@@ -172,9 +172,16 @@ func advance(delta: float, arena: Node2D) -> void:
 	if boss:
 		hit_stop = 0
 		push = Vector2.ZERO
-		if not boss.room.state.get("roll_stun",false):
+		if not boss.room.state.get("roll_stun",false) and not boss.room.state.get("bell_stun",false):
 			stunned = 0
 		boss.advance_volleys(self,arena,delta)
+	# Stun includes the initial knockback and also pauses attached leeches.
+	var disabled := not boss and stunned>0
+	if disabled:
+		stunned = maxf(0,stunned-delta)
+		if stunned<0.000001:
+			stunned = 0
+		windup = 0
 	if hit_stop>0:
 		hit_stop = maxf(0,hit_stop-delta)
 		if hit_stop<0.000001:
@@ -183,6 +190,11 @@ func advance(delta: float, arena: Node2D) -> void:
 			velocity = push
 			move_and_slide()
 			push = push.move_toward(Vector2.ZERO,1600*delta)
+		return
+	if disabled:
+		velocity = Vector2.ZERO
+		if attached:
+			position = arena.player.position+Vector2(10,5)
 		return
 	if charge!=Vector2.ZERO and origin=="geyser":
 		var step := charge.limit_length(380*delta)
@@ -217,8 +229,10 @@ func advance(delta: float, arena: Node2D) -> void:
 		stunned = maxf(0,stunned-delta)
 		if boss:
 			boss.room.tick_hazards(self,arena,delta)
-			if stunned<=0:
+			if stunned<0.000001:
+				stunned = 0
 				boss.room.state.erase("roll_stun")
+				boss.room.state.erase("bell_stun")
 		velocity = Vector2.ZERO
 		windup = 0
 		return

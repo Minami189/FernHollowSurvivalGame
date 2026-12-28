@@ -321,7 +321,7 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 	player.recoil = (source.direction_to(player.position) if source.is_finite() and source != player.position else -player.aim)*(320 if knockback else 210)
 	attacked.emit("thump")
 
-func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF, scaled := false) -> void:
+func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF, scaled := false, bell_hit := false) -> void:
 	if enemy not in enemies:
 		return
 	if enemy.boss and enemy.boss.room.state.get("awake",false) and not Atlas.inside(enemy,player.position):
@@ -329,7 +329,7 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 	if not scaled:
 		amount = trials.damage(amount,player_hit)
 	if coop!=null and not coop.host:
-		coop.request("hit",str(enemy.name),enemy.position,amount)
+		coop.request("bell_hit" if bell_hit else "hit",str(enemy.name),enemy.position,amount)
 		enemy.life.current = maxf(0,enemy.life.current-amount)
 		enemy.flash = 0.5
 		return
@@ -341,6 +341,14 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		if enemy.boss.damage_roll(enemy,before_hit-enemy.life.current):
 			$"../Effects".world_sound("ice_hit",enemy.position)
 	enemy.hit_stop = 0.0 if enemy.boss else 0.2
+	if bell_hit:
+		enemy.stunned = maxf(enemy.stunned,1.0)
+		if enemy.boss:
+			enemy.boss.room.state.bell_stun = true
+			enemy.velocity = Vector2.ZERO
+		else:
+			enemy.windup = 0
+			enemy.charge = Vector2.ZERO
 	var away := (source if source.is_finite() else player.position).direction_to(enemy.position)
 	enemy.push = Vector2.ZERO if enemy.boss else (away if not away.is_zero_approx() else player.aim)*320
 	enemy.flash = 0.5

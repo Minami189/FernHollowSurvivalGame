@@ -140,7 +140,7 @@ func fixed_hit(enemy: Node2D,amount: float) -> void:
 	if enemy is StaticBody2D:
 		garden.damage(enemy,amount)
 	else:
-		garden.arena.strike(enemy,amount,false,position,true)
+		garden.arena.strike(enemy,amount,false,position,true,kind=="ghost")
 
 func ally_hit(loss: float,point: Vector2) -> void:
 	if position.distance_to(point)<=BELL_RADIUS:

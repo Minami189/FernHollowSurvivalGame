@@ -1213,11 +1213,12 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 						break
 			else:
 				c.survival.fuel = minf(c.survival.tuning.capacity,c.survival.fuel+c.survival.tuning.wood_seconds)
-		"hit":
+		"hit","bell_hit":
 			for actor in c.enemies:
 				if str(actor.name)==key and pos.distance_to(actor.position)<1200:
+					var bell_hit: bool = action=="bell_hit" and roster[id].pets.any(func(pet): return pet[0]=="ghost" and pet[9]>0 and pet[1].distance_to(actor.position)<=450)
 					c.player = bodies[id]
-					c.strike(actor,clampf(amount,0,1000),true,pos,true)
+					c.strike(actor,clampf(amount,0,1000),true,pos,true,bell_hit)
 					c.player = hero
 					break
 		"volcano":
