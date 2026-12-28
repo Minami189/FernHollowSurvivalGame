@@ -1,6 +1,7 @@
 extends Node2D
 
 signal healed(target: Node2D)
+signal ally_hurt(loss: float,point: Vector2)
 signal plant_effect(cue: String, point: Vector2, tint: Color)
 
 const Plant = preload("res://scripts/plant.gd")
@@ -19,6 +20,7 @@ var order := 0
 const ORDERS := ["Follow","Guard","Passive"]
 const LIGHT := 144.0
 const RANGE := 220.0
+const PLANT_DROP_CHANCE := 0.65
 const GRID := 40
 @onready var field := $"../Foraging"
 @onready var arena := $"../Combat"
@@ -228,7 +230,10 @@ func damage(plant: Plant, amount: float) -> void:
 	if plant.kind=="flare":
 		plant.heat.left = 5.0
 		plant.heat.radius = maxf(36,plant.heat.radius)
+	var loss := minf(plant.hp,amount)
 	plant.hp -= amount
+	if not plant.wild and loss>0 and not field.guest():
+		report_ally_hit(loss,plant.position)
 	plant.flash = 0.5
 	if plant.hp<=0:
 		if plant.kind=="burr":
@@ -238,7 +243,7 @@ func damage(plant: Plant, amount: float) -> void:
 		if plant.wild:
 			$"../Wilderness".reseed(plant)
 		if plant.kind in Atlas.FLORA and not field.guest():
-			wilting.append({"point":plant.position,"kind":plant.kind,"left":3.0,"drop":randf()<0.50})
+			wilting.append({"point":plant.position,"kind":plant.kind,"left":3.0,"drop":randf()<PLANT_DROP_CHANCE})
 		remove(plant)
 
 func visible_target(source: CollisionObject2D, target: CollisionObject2D) -> bool:
@@ -582,13 +587,24 @@ func hit_allies(point: Vector2,radius: float,amount: float,source: CollisionObje
 			hit_ally(ally,amount)
 	return hit
 
+func report_ally_hit(loss: float,point: Vector2) -> void:
+	ally_hurt.emit(loss,point)
+	if arena.coop!=null:
+		if field.guest():
+			arena.coop.request("pet_hit","",point,loss)
+		else:
+			arena.coop.share_ally_hit(1,point,loss)
+
 func hit_ally(ally: Node2D,amount: float) -> void:
 	if ally not in allies:
 		return
 	preload("res://scripts/hit_flash.gd").show(ally)
 	if ally.kind=="witch" and amount>0:
 		ally.remaining = minf(ally.remaining,2.0)
+	var before: float = ally.hp
 	ally.hp -= amount*damage_factor(ally.position)*(0.6 if ally.role=="Armored" else 1.0)
+	if ally.hp<before:
+		report_ally_hit(before-maxf(0,ally.hp),ally.position)
 	if ally.kind=="pumpkin" and order!=2:
 		ally.slam()
 	if ally.hp<=0:

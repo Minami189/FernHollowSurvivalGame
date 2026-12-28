@@ -53,7 +53,7 @@ Vines, sticks, flint, stone and wood stack to 32. The field book reveals a relat
 
 An enemy that has already noticed you keeps chasing within 250 units, even beyond its territory. Damage renews the chase at any distance and alerts hostiles within 60 units of the target. The alert stops there.
 
-Ordinary hostiles have a 40% loot chance. Wildlife still supplies meat. A fallen plant shakes for three seconds, then turns to ash or shrinks into a collectible plant (50%). Use F near the drop. Each boss drops three parts for one companion recipe. Solo boss health is 2,970 for Swamp Puppy, 3,510 for Rimefang and 5,670 for Pyretusk. Each additional connected player adds 75% of the solo total. Joining or leaving preserves the boss’s remaining health percentage. Bosses immediately recover 5% of maximum HP per second while no living player is in their arena.
+Ordinary hostiles have a 40% loot chance. Wildlife still supplies meat. A fallen plant shakes for three seconds, then turns to ash or shrinks into a collectible plant (65%). Use F near the drop. Each boss drops three parts for one companion recipe. Solo boss health is 2,970 for Swamp Puppy, 3,510 for Rimefang and 5,670 for Pyretusk. Each additional connected player adds 75% of the solo total. Joining or leaving preserves the boss’s remaining health percentage. Bosses immediately recover 5% of maximum HP per second while no living player is in their arena.
 
 
 - Craft a Bloom Compass at the Workbench with 3 Sticks, 2 Flint, 2 Vines and 1 Glow. Equip it and press X or left-click to select a plant already discovered in your Field Book. Undiscovered plants stay locked, even on a compass with a saved target. The arrow points directly to the nearest living wild specimen, even across obstacles. Repeat to change the target.
@@ -164,8 +164,8 @@ Each mobile form uses its own sprite in the world, inventory and hotbar. F6 show
 | Spine Hound | Rolls at enemies every 10 seconds for 9 damage. Stuns ordinary foes for 1.6 seconds. |
 | Glasswing | Heals the player and the party within 148 units, including at night. Healer auras grant 2 HP/s and do not stack. |
 | Thunder Finch | A 5 damage bolt can hit three distinct targets with jumps of up to 110 units. |
-| Bell Ghost | Mix 5 Chime with 3 Frost Eyes. When the owner loses HP, a bell rings and deals 25% of the HP lost to each visible foe within 148 units of the ghost. Recharges in 5 seconds. |
-| Witch's Hat | Mix 5 Sap with 3 Carapaces. A piercing beam follows its target for 10 seconds at 5 DPS. A hit on the hat ends the beam after 2 seconds. Recharges in 25 seconds from cast. |
+| Bell Ghost | Mix 5 Chime with 3 Frost Eyes. When you or a plant ally within 370 units of the ghost loses HP, the ghost rushes toward a nearby foe, rings for 100% of the HP lost against each visible enemy within 370 units, then returns to you. Includes its own hits and nearby teammate plants. Recharges in 3 seconds. |
+| Witch's Hat | Mix 5 Sap with 3 Carapaces. A piercing beam starts within 265 units and follows its target up to 662.5 units away for 10 seconds at 5 DPS. The hat can stay up to 612.5 units from its follow or guard point while channeling. A hit on the hat ends the beam after 2 seconds. Recharges in 25 seconds from cast. |
 | Ash Cub | A 7 damage bite latches on for three seconds, burning for 3 damage every half second while in contact. |
 | Sun Wisp | Provides permanent light. Every five seconds it can mark a foe with a moving light. After two seconds or on target death, the mark bursts for 14 damage within 110 units. Nearby party members and the player each heal for half the total damage dealt. |
 

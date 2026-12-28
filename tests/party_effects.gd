@@ -21,7 +21,7 @@ func run() -> void:
 	net.Pack.set_xp(w,50)
 	net.f.bag.slots[0] = w
 	net.f.selected = 0
-	for i in (350 if net.host else 310):
+	for i in (490 if net.host else 450):
 		await physics_frame
 		if i==25:
 			net.hero.shield_time = 1.0
@@ -43,6 +43,10 @@ func run() -> void:
 			net.garden.add_pet("witch",origin+Vector2(10,0))
 			net.garden.add_pet("ghost",origin)
 			net.c.survival.damage(4,"test")
+		if i==415 and net.host:
+			net.garden.hit_ally(net.garden.allies[0],3)
+		if i>=415 and not net.garden.allies.is_empty() and net.garden.allies[1].cooldown>1:
+			seen.counter = true
 		if not net.bodies.has(remote):
 			continue
 		var avatar = net.bodies[remote].get_node("Avatar")
@@ -57,4 +61,4 @@ func run() -> void:
 			if pet.kind=="witch" and pet.remaining>0: seen.beam = true
 			if pet.kind=="ghost" and pet.flash>0: seen.bell = true
 	print("Synchronized effects ",net.host," ",seen)
-	quit(0 if seen.size()==7 else 1)
+	quit(0 if seen.size()==8 else 1)

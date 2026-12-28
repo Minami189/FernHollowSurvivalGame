@@ -27,7 +27,9 @@ var last_order := -1
 var evading := false
 var bolts := PackedVector2Array()
 const BEAM_RANGE := 265.0
-const BELL_RADIUS := 148.0
+const BEAM_LEASH := 2.5
+const BELL_RADIUS := 370.0
+const BELL_RUSH := 0.32
 
 @onready var garden := get_parent()
 
@@ -35,6 +37,7 @@ func _ready() -> void:
 	role = Atlas.ROLES[kind]
 	if kind=="ghost" and network_motion==null:
 		garden.session.state.lost_hp.connect(ring)
+		garden.ally_hurt.connect(ally_hit)
 	if kind=="balm":
 		pulse = 2.0
 	if role=="Armored":
@@ -139,18 +142,48 @@ func fixed_hit(enemy: Node2D,amount: float) -> void:
 	else:
 		garden.arena.strike(enemy,amount,false,position,true)
 
+func ally_hit(loss: float,point: Vector2) -> void:
+	if position.distance_to(point)<=BELL_RADIUS:
+		ring(loss)
+
 func ring(loss: float) -> void:
-	if cooldown>0 or garden.order==2 or garden.session.state.health<=0 or not self in garden.allies:
+	if loss<=0 or hp<=0 or cooldown>0 or remaining>0 or garden.order==2 or garden.session.state.health<=0 or self not in garden.allies:
 		return
-	cooldown = 5.0
+	for enemy in garden.targets(self,position,BELL_RADIUS):
+		if garden.boss_engaged(enemy):
+			focus = tag(enemy)
+			mark = enemy.position
+			pulse = loss
+			remaining = BELL_RUSH
+			regroup = false
+			repath = 0
+			return
+
+func counter(delta: float) -> void:
+	var foe := find_focus()
+	if foe and garden.visible_target(self,foe):
+		mark = foe.position
+	remaining = maxf(0,remaining-delta)
+	var gap := position.distance_to(mark)
+	if gap>28 and remaining>0:
+		travel(mark+mark.direction_to(position)*24,delta,1150)
+		return
+	remaining = 0
+	cooldown = 3.0
+	focus = ""
+	regroup = true
+	repath = 0
+	mark = position
 	flash = 0.36
 	garden.companion_effect("bell_ghost",position,Color("7aeaff"))
 	for enemy in garden.targets(self,position,BELL_RADIUS):
 		if garden.boss_engaged(enemy):
-			fixed_hit(enemy,loss*0.25)
+			fixed_hit(enemy,pulse)
+	pulse = 0
+	travel(garden.player.position,delta,900)
 
 func beam(foe: Node2D,delta: float) -> void:
-	if not foe or position.distance_to(foe.position)>BEAM_RANGE or not garden.visible_target(self,foe):
+	if not foe or position.distance_to(foe.position)>BEAM_RANGE*BEAM_LEASH or not garden.visible_target(self,foe):
 		remaining = 0
 		focus = ""
 		return
@@ -308,12 +341,23 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 		return
 	var hero: Vector2 = guard if garden.order==1 else garden.player.position
+	if kind=="ghost":
+		if garden.order==2:
+			remaining = 0
+			focus = ""
+		if remaining>0:
+			counter(delta)
+			return
+		if regroup and cooldown>0 and position.distance_to(garden.player.position)>32:
+			travel(garden.player.position,delta,900)
+			return
 	var index: int = garden.allies.find(self)
 	var melee := role=="Armored"
 	var reach := float({"witch":BEAM_RANGE,"melon":235,"bell":235,"flare":235,"coal":148,"burr":180,"pumpkin":42}.get(kind,135))
 	var engage_reach := 42.0 if melee else reach
 	var anchor := follow_point(hero,delta,index,reach)
-	if position.distance_to(hero)>245:
+	var leash := 245.0*BEAM_LEASH if kind=="witch" and remaining>0 else 245.0
+	if position.distance_to(hero)>leash:
 		regroup = true
 	if regroup and position.distance_to(hero)<86:
 		regroup = false

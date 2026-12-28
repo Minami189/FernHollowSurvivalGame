@@ -1101,6 +1101,23 @@ func receive_ping(epoch: int,point: Vector2,sender: String,slot: int) -> void:
 		pings.pop_front()
 	pings.append({"point":point,"sender":sender,"tint":Color(COLORS[slot]),"left":Atlas.PING_SECONDS})
 
+func share_ally_hit(sender: int,point: Vector2,loss: float) -> void:
+	for id in roster:
+		if id==sender or roster[id].hp<=0:
+			continue
+		for pet in roster[id].pets:
+			if pet[0]=="ghost" and point.distance_to(pet[1])<450:
+				if id==1:
+					ally_hit(revision,point,loss)
+				else:
+					ally_hit.rpc_id(id,revision,point,loss)
+				break
+
+@rpc("authority","call_remote","reliable")
+func ally_hit(epoch: int,point: Vector2,loss: float) -> void:
+	if epoch==revision and ready_to_play:
+		garden.ally_hurt.emit(loss,point)
+
 func request_hex() -> void:
 	# Submit the current equipment before the cast on the same reliable channel.
 	submit.rpc_id(1,revision,Profiles.capture(self),false)
@@ -1116,6 +1133,11 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 		return
 	var pos: Vector2 = roster[id].pos
 	match action:
+		"pet_hit":
+			for pet in roster[id].pets:
+				if p.distance_to(pet[1])<100 and amount>0 and amount<=pet[10]:
+					share_ally_hit(id,p,amount)
+					break
 		"hex":
 			var account: Dictionary = profiles.accounts[roster[id].username.to_lower()].state
 			if account.is_empty():

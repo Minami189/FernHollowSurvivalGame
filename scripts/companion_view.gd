@@ -53,10 +53,10 @@ static func paint(pet: CharacterBody2D) -> void:
 			var spark := center.lerp(end,fposmod(t*1.6+i/8.0,1))
 			pet.draw_rect(Rect2(spark.round()+Vector2(-1,roundf(sin(t*17+i*3)*5)),Vector2(3,3)),Color("fffab2"))
 	if pet.flash>0:
-		var pos: Vector2 = pet.mark-pet.position if id=="flare" else Vector2.ZERO
+		var pos: Vector2 = pet.mark-pet.position if id in ["flare","ghost"] else Vector2.ZERO
 		var progress: float = 1.0-pet.flash/(0.42 if id=="flare" else 0.36)
 		var radius: float = (pet.BELL_RADIUS if id=="ghost" else (110 if id=="flare" else 84))*progress
-		pet.draw_circle(pos,radius,Color(hue,0.22*(1-progress)))
+		pet.draw_circle(pos,radius,Color(hue,(0.09 if id=="ghost" else 0.22)*(1-progress)))
 		pet.draw_arc(pos,radius,0,TAU,32,Color(hue.lightened(0.4),1-progress),3)
 	if pet.tracer>0:
 		if id=="bell":

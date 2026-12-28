@@ -161,7 +161,6 @@ func run() -> void:
 		check(preload("res://scripts/botanical_art.gd").sprite(Atlas.hybrid(id)).get_width()>10,"sprite "+id)
 	g.restore_party(empty)
 	var witch = g.add_pet("witch",point)
-	var ghost = g.add_pet("ghost",point)
 	var close = c._spawn("BeamNear",point+Vector2(45,0))
 	var far = c._spawn("BeamFar",point+Vector2(95,0))
 	witch.focus = witch.tag(far)
@@ -175,10 +174,43 @@ func run() -> void:
 	g.hit_ally(witch,1)
 	witch.channel(1)
 	check(witch.remaining==0 and far.life.current==33,"hits end beam after two seconds without extending it")
+	witch.position = point
+	far.position = point+Vector2(325,0)
+	witch.remaining = 6.0
+	p.position = point-Vector2(360,0)
+	witch._physics_process(0.016)
+	check(witch.remaining>5 and witch.mark==far.position,"beam survives extended target and owner distance")
+	far.position = point+Vector2(663,0)
+	witch.channel(0.016)
+	check(witch.remaining==0,"beam breaks beyond 662.5 units")
+	p.position = Vector2(800,480)
+	far.position = point+Vector2(95,0)
+	var ghost = g.add_pet("ghost",p.position)
 	life.health = 100
 	life.damage(20,"test")
+	check(ghost.remaining>0 and ghost.pulse==20,"bell begins rush with actual HP lost")
+	var start: Vector2 = ghost.position
+	ghost._physics_process(1.0/60)
+	check(ghost.position.distance_to(start)>0 and ghost.flash<=0,"bell moves before ringing")
+	for i in 24:
+		ghost._physics_process(1.0/60)
+		if ghost.flash>0: break
+	check(ghost.cooldown==3 and ghost.position.distance_to(start)<ghost.mark.distance_to(start),"bell immediately heads home")
 	life.damage(20,"test")
-	check(ghost.cooldown==5 and close.life.current==28 and far.life.current==28,"bell counters 25 percent once")
+	check(close.life.current==13 and far.life.current==13 and ghost.remaining==0,"bell counters full loss once")
+	ghost.cooldown = 0
+	g.hit_ally(witch,2)
+	check(ghost.pulse==2 and ghost.remaining>0,"ally damage starts counter")
+	ghost.counter(0.4)
+	ghost.cooldown = 0
+	g.hit_ally(ghost,3)
+	check(ghost.pulse==3 and ghost.remaining>0,"bell counters its own damage")
+	ghost.counter(0.4)
+	ghost.cooldown = 0
+	var planted = g.spawn("balm",point+Vector2(0,48),false)
+	g.damage(planted,4)
+	check(ghost.pulse==4 and ghost.remaining>0,"planted ally triggers counter")
+	check(ghost.BELL_RADIUS==370 and g.PLANT_DROP_CHANCE==0.65,"bell radius and plant loot rate")
 	var new_party: Dictionary = g.party_snapshot()
 	g.restore_party(new_party)
 	check(g.party_snapshot()==new_party,"new companion save round trip")
