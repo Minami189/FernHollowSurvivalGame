@@ -62,6 +62,8 @@ static func paint(pet: CharacterBody2D) -> void:
 		pet.draw_arc(pos,radius,0,TAU,32,Color(hue.lightened(0.4),1-progress),3)
 	if pet.tracer>0:
 		if id=="bell":
+			if pet.bolts.size()>1:
+				preload("res://scripts/storm_strike.gd").bolt(pet,pet.bolts[1]-pet.position,pet.tracer)
 			for i in range(1,pet.bolts.size()):
 				var a: Vector2 = pet.bolts[i-1]-pet.position-Vector2(0,15)
 				var b: Vector2 = pet.bolts[i]-pet.position-Vector2(0,15)

@@ -78,3 +78,17 @@ Prevented mobile plant allies from targeting, focusing, chasing, channeling, or 
   - Increased `pike` attack interval from `0.75` to `1.1` seconds in `WEAPONS` and included `"pike"` in `description()`'s interval lookup.
 - **`tests/guardians.gd` & `tests/mixer.gd`**: Added assertions verifying bosses receive zero knockback (`push == Vector2.ZERO`) and `pike` sets `recovery` to `1.1` seconds.
 - **`docs/ATLAS.md` & `docs/BALANCING.md`**: Updated pike recovery and boss knockback documentation.
+
+## Combat & Ally Balance Tuning
+
+- **Stormbell & Thunder Finch damage (`scripts/atlas.gd`, `tests/hybrids.gd`)**: Buffed `Atlas.BELL_DAMAGE` from `5.0` to `7.0` (applies to both planted Stormbell and Thunder Finch) and updated their tooltip descriptions.
+- **Spine Hound cooldown**: Confirmed `burr` roll cooldown is already `10.0` seconds in `scripts/companion.gd`.
+- **Enemy knockback (`scripts/combat.gd`)**: Halved non-boss `enemy.push` on hit from `320` to `160` units/s (bosses remain immune).
+- **Enemy hit stun (`scripts/combat.gd`, `tests/frontier.gd`)**: Decreased non-boss `enemy.hit_stop` on hit from `0.2` to `0.1` seconds (bosses remain `0.0`).
+
+## First-Attacker Enemy Aggro Priority
+
+- **`scripts/briar.gd`**: Added `PLAYER_CLOSE_AGGRO := 90.0` and `var attacker: Node2D = null`. Enemies now prioritize: active `taunt` → first valid `attacker` (clearing freed/dead entities and switching to `arena.player` if the player moves within `90.0` units) → default `arena.player`.
+- **`scripts/combat.gd`**: Added optional `attacker: Node2D = null` to `strike()`. On non-boss hits, `player_hit` switches `enemy.attacker` to `player`; otherwise, the first valid `attacker` claims aggro.
+- **`scripts/garden.gd`**: Forwarded optional `attacker: Node2D = null` from `hurt_foe()` to `arena.strike()`.
+- **`scripts/companion.gd`**: Passed `self` in `garden.hurt_foe(...)` calls for Thunder Finch (`chain`), Ash Cub (`coal`), and standard ally attacks.

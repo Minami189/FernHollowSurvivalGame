@@ -1,7 +1,13 @@
 extends RefCounted
 
+const Storm = preload("res://scripts/storm_strike.gd")
+
 # Count, spacing in radians, speed, travel distance, rim, core.
 const PATTERNS := {
+	# Lightning advances in seconds at a locked point instead of traveling.
+	"lightning":[1,0.0,1.0,Storm.WARNING+Storm.FLASH,"318cff","c3ffff"],
+	"embers":[3,0.44,205.0,285.0,"ff5c2a","fff285"],
+	"volatile":[8,TAU/8,155.0,170.0,"ad39ef","ffbdff"],
 	"quiller":[1,0.24,290.0,520.0,"a43729","ffe48c"],
 	"frost_maw":[7,0.30,190.0,465.0,"295d9d","a4ffff"],
 	"melon":[3,0.31,210.0,440.0,"edbe61","362036"],
@@ -16,6 +22,8 @@ func launch(kind: String,origin: Vector2,aim: Vector2,power: float) -> void:
 	for i in info[0]:
 		rays.append(Vector2.RIGHT.rotated(origin.angle_to_point(aim)+(i-(info[0]-1)*0.5)*info[1]))
 	fans.append({"kind":kind,"origin":origin,"distance":0.0,"power":power,"rays":rays,"hit":[]})
+	if kind=="lightning":
+		fans.back().strike = origin+(aim-origin).limit_length(Storm.REACH)
 	changed.emit()
 
 static func valid(data: Variant) -> bool:
@@ -26,6 +34,8 @@ static func valid(data: Variant) -> bool:
 			return false
 		if not fan.origin is Vector2 or not fan.rays is PackedVector2Array or not fan.hit is Array or not fan.distance is float or not fan.power is float:
 			return false
+		if fan.has("strike") and not fan.strike is Vector2:
+			return false
 	return true
 
 func tick(arena: Node2D,delta: float) -> void:
@@ -34,12 +44,30 @@ func tick(arena: Node2D,delta: float) -> void:
 	var altered := false
 	var targets: Array = [arena.player]+arena.garden.allies
 	if arena.coop!=null and arena.coop.host:
-		targets = arena.coop.live_players()+arena.garden.allies
+		targets = arena.coop.live_players()+arena.garden.light_allies()
 	var space := arena.get_world_2d().direct_space_state
 	for fan in fans.duplicate():
 		var info: Array = PATTERNS[fan.kind]
 		var previous: float = fan.distance
 		fan.distance = minf(info[3],previous+info[2]*delta)
+		if fan.kind=="lightning":
+			# Old saves may contain a traveling bolt with no locked point.
+			if not fan.has("strike") or fan.distance>=info[3]:
+				fans.erase(fan)
+				altered = true
+			if fan.has("strike") and previous<Storm.WARNING and fan.distance>=Storm.WARNING:
+				arena.get_node("../Effects").world_sound("thunder",fan.strike)
+				for unit in targets:
+					if unit.is_queued_for_deletion() or unit.position.distance_to(fan.strike)>Storm.RADIUS or not arena.clear_path(fan.origin,unit.position):
+						continue
+					if unit==arena.player:
+						if unit.dash_left<=0 and unit.shield_time<=0:
+							arena.hurt_player(fan.power,fan.origin,"lightning")
+					elif arena.coop!=null and unit in arena.coop.bodies.values():
+						arena.coop.damage(unit,fan.power,fan.origin,"lightning",true)
+					else:
+						arena.garden.hit_ally(unit,fan.power)
+			continue
 		for i in range(fan.rays.size()-1,-1,-1):
 			var ray: Vector2 = fan.rays[i]
 			var a: Vector2 = fan.origin+ray*previous
@@ -95,9 +123,16 @@ static func warn(canvas: Node2D,kind: String,heading: float,length: float,locked
 func paint(canvas: Node2D) -> void:
 	for fan in fans:
 		var info: Array = PATTERNS[fan.kind]
+		if fan.kind=="lightning":
+			if fan.has("strike"):
+				Storm.paint(canvas,fan.strike,fan.distance)
+			continue
 		for dir in fan.rays:
 			var p: Vector2 = (fan.origin+dir*fan.distance).round()
 			canvas.draw_line(p-dir*15,p,Color(info[4],0.68),5)
+			if fan.kind in ["embers","volatile"]:
+				preload("res://scripts/night_traits.gd").stamp(canvas,"fire" if fan.kind=="embers" else "shard",p,dir.x<0)
+				continue
 			canvas.draw_circle(p,6,Color("392332"))
 			canvas.draw_circle(p,5,Color(info[4]))
 			canvas.draw_circle(p,3,Color(info[5]))

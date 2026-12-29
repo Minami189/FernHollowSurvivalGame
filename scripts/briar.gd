@@ -8,6 +8,15 @@ const Stats = preload("res://scripts/creature_stats.gd")
 @onready var home := position
 const Guardian = preload("res://scripts/guardian.gd")
 var boss: Guardian
+const Traits = preload("res://scripts/night_traits.gd")
+var trait_mask := 0:
+	set(value):
+		if value==trait_mask:
+			return
+		trait_mask = value
+		if not giant:
+			$View.scale = Vector2.ONE*(1.5 if has_trait(Traits.Kind.CURSED) else 1.0)
+			$Shape.scale = $View.scale
 var origin := "resident"
 var den_id := -1
 var hit_stop := 0.0
@@ -16,7 +25,45 @@ var charge := Vector2.ZERO
 var chase := 0.0
 var going_home := false
 var provoker := 0
+const PLAYER_CLOSE_AGGRO := 90.0
+var attacker: Node2D = null
 var pursuit_left := 0.0
+
+func has_trait(kind: int) -> bool:
+	return (trait_mask & Traits.bit(kind))!=0
+
+func attack_multiplier() -> float:
+	return 2.0 if has_trait(Traits.Kind.FRENZIED) else 1.0
+
+func valid_attacker(arena: Node2D) -> bool:
+	if not is_instance_valid(attacker) or attacker.is_queued_for_deletion() or not attacker.is_inside_tree():
+		return false
+	if arena.coop!=null:
+		var peer = arena.coop.bodies.find_key(attacker)
+		if peer!=null:
+			return arena.coop.roster.get(peer,{}).get("hp",0)>0
+	if attacker==arena.player:
+		return arena.survival.health>0
+	return attacker.hp>0
+
+func focus_on(unit: Node2D) -> void:
+	if attacker!=unit:
+		attacker = unit
+		route.clear()
+		repath = 0
+
+func combat_target(arena: Node2D) -> Node2D:
+	if boss or origin=="retreat":
+		return arena.player
+	if not valid_attacker(arena):
+		attacker = null
+	if attacker!=null and attacker!=arena.player and position.distance_to(arena.player.position)<=PLAYER_CLOSE_AGGRO:
+		focus_on(arena.player)
+	var tank: Node2D = arena.garden.taunting_pet(self)
+	if tank:
+		alerted = true
+		return tank
+	return attacker if attacker else arena.player
 
 func provoke(body: Node2D,peer) -> void:
 	provoker = int(peer) if peer!=null else 0
@@ -123,7 +170,7 @@ var target := Vector2.ZERO
 var route := PackedVector2Array()
 var repath := 0.0
 
-func disengage(delta: float,arena: Node2D) -> bool:
+func disengage(delta: float,arena: Node2D,focus: Node2D = null) -> bool:
 	if night_hunt(arena):
 		going_home = false
 		calm = 0
@@ -131,7 +178,7 @@ func disengage(delta: float,arena: Node2D) -> bool:
 		alerted = true
 		return false
 	calm = maxf(0,calm-delta)
-	if origin=="icefall" or pursuing(arena.player.position):
+	if origin=="icefall" or pursuing(focus.position if focus else arena.player.position):
 		chase = 0
 		going_home = false
 		return false
@@ -142,6 +189,8 @@ func disengage(delta: float,arena: Node2D) -> bool:
 		going_home = true
 	if not going_home:
 		return false
+	attacker = null
+	provoker = 0
 	alerted = false
 	angry = false
 	chase = 0
@@ -176,9 +225,11 @@ func disengage(delta: float,arena: Node2D) -> bool:
 	return true
 
 func advance(delta: float, arena: Node2D) -> void:
-	if giant and not boss and (not arena.garden.panels.is_empty() or $Shape.scale.x==1):
+	if (giant or has_trait(Traits.Kind.CURSED)) and not boss and (not arena.garden.panels.is_empty() or $Shape.scale.x==1):
 		# Keep the large silhouette but squeeze through a one-tile doorway.
-		$Shape.scale = Vector2.ONE if arena.garden.near_panel(position) else Vector2.ONE*1.55
+		$Shape.scale = Vector2.ONE if arena.garden.near_panel(position) else $View.scale
+	if has_trait(Traits.Kind.REGENERATING) and life.current>0 and flash<=0 and grass_time<=0:
+		life.current = minf(life.maximum,life.current+life.maximum*0.04*delta)
 	pursuit_left = maxf(0,pursuit_left-delta)
 	swing = maxf(0,swing-delta)
 	flash = maxf(0,flash-delta)
@@ -221,7 +272,7 @@ func advance(delta: float, arena: Node2D) -> void:
 		return
 	if attached:
 		position = arena.player.position+Vector2(10,5)
-		drain -= delta
+		drain -= delta*attack_multiplier()
 		if drain<=0:
 			drain += 1
 			swing = 0.22
@@ -241,7 +292,8 @@ func advance(delta: float, arena: Node2D) -> void:
 		home = position
 		idle = 0.45
 		return
-	if not boss and origin!="retreat" and disengage(delta,arena):
+	var focus := combat_target(arena)
+	if not boss and origin!="retreat" and disengage(delta,arena,focus):
 		return
 	if calm>0:
 		velocity = Vector2.ZERO
@@ -270,13 +322,11 @@ func advance(delta: float, arena: Node2D) -> void:
 		return
 	if life.current <= 0:
 		return
-	var player_pos: Vector2 = arena.player.position
-	var taunt: Node2D = null if pursuit_left>0 or boss or species=="leech" or origin=="retreat" else arena.garden.taunting_pet(self)
-	if taunt:
-		player_pos = taunt.position
-		alerted = true
+	var player_pos := focus.position
 	var distance := position.distance_to(player_pos)
 	var attack_delta := delta*Guardian.attack_rate(species) if boss else delta
+	if trait_mask!=0:
+		attack_delta *= attack_multiplier()
 	rest = maxf(0,rest-(delta if species=="queen" else attack_delta))
 	if rest<0.000001:
 		rest = 0.0
@@ -318,7 +368,7 @@ func advance(delta: float, arena: Node2D) -> void:
 			if barrier:
 				barrier = false
 				for plant in arena.garden.plants:
-					if not plant.wild and plant.collision_layer!=0 and plant.position==target and position.distance_to(target)<=maxf(40,stats.reach)+4 and arena.garden.visible_target(self,plant):
+					if not plant.wild and plant.collision_layer!=0 and plant.footprint()==target and position.distance_to(target)<=maxf(40,stats.reach)+4 and arena.garden.visible_target(self,plant):
 						arena.garden.damage(plant,stats.damage)
 						break
 			else:
@@ -366,6 +416,8 @@ func advance(delta: float, arena: Node2D) -> void:
 			wander(delta)
 		return
 	var destination := player_pos if alerted else home
+	if not alerted:
+		attacker = null
 	if alerted and species=="axolotl" and distance>stats.reach:
 		var flank := Vector2.RIGHT.rotated(slot_id*TAU/3)
 		var side := player_pos+flank*minf(105,distance*0.72)
@@ -374,6 +426,10 @@ func advance(delta: float, arena: Node2D) -> void:
 	if boss:
 		boss.facing = -1 if player_pos.x<position.x else 1
 	if species=="queen" and alerted and rest<=0 and boss.room.pursue(self,arena):
+		return
+	if alerted and focus is Plant and distance<=stats.reach and arena.garden.visible_target(self,focus):
+		if rest<=0:
+			begin_attack(player_pos,true)
 		return
 	if alerted and distance <= (boss.reach(self) if boss else stats.reach) and arena.clear_path(position,player_pos):
 		if rest <= 0:
@@ -406,14 +462,14 @@ func advance(delta: float, arena: Node2D) -> void:
 			var obstacle := get_world_2d().direct_space_state.intersect_ray(ray)
 			if not obstacle.is_empty() and obstacle.collider is Plant:
 				var wall = obstacle.collider
-				if (arena.garden.breakable(wall) or wall.kind in Plant.Atlas.PANELS) and position.distance_to(wall.position)<=maxf(stats.reach,40):
+				if (arena.garden.breakable(wall) or wall.kind in Plant.Atlas.PANELS) and position.distance_to(wall.footprint())<=maxf(stats.reach,40):
 					if rest<=0:
-						begin_attack(wall.position,true)
+						begin_attack(wall.footprint(),true)
 					return
 	if alerted and not boss and not night_hunt(arena):
 		chase += delta
 		if chase>=4:
-			disengage(delta,arena)
+			disengage(delta,arena,focus)
 			return
 	else:
 		chase = 0
@@ -427,7 +483,7 @@ func rush(arena: Node2D,delta: float) -> void:
 	var wall := move_and_collide(step)
 	charge -= step
 	var victim: Node2D = null
-	for unit in [arena.player]+arena.garden.allies:
+	for unit in [arena.player]+arena.garden.light_allies():
 		var near := Geometry2D.get_closest_point_to_segment(unit.position,start,position)
 		if near.distance_to(unit.position)<=20 and arena.clear_path(start,unit.position):
 			victim = unit
@@ -449,6 +505,7 @@ func in_slash(point: Vector2) -> bool:
 
 func resolve_attack(arena: Node2D) -> void:
 	var hero: Vector2 = arena.player.position
+	Traits.cast(self,arena)
 	if species=="skipper":
 		charge = position.direction_to(target)*stats.reach
 		if charge==Vector2.ZERO:
@@ -476,7 +533,7 @@ func resolve_attack(arena: Node2D) -> void:
 	if stats.reach>100:
 		arena.barrage.launch("quiller",position,target,stats.damage)
 		return
-	for pet in arena.garden.allies.duplicate():
+	for pet in arena.garden.light_allies().duplicate():
 		if in_slash(pet.position) and arena.garden.visible_target(self,pet):
 			arena.garden.hit_ally(pet,stats.damage)
 	if in_slash(hero) and arena.clear_path(position,hero):

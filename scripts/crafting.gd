@@ -74,6 +74,7 @@ static func _static_init() -> void:
 	add("compass",{"stick":3,"flint":2,"cord":2,"glow":1},"Workbench")
 	add("kitchen_kit",{"stone":5,"wood":4,"cord":1},"Workbench")
 	add("wall_kit",{"wood":2,"stone":1},"Workbench")
+	add("stone_wall",{"stone":4},"Workbench")
 	add("door_kit",{"wood":3,"cord":1},"Workbench")
 	add("wood_floor",{"wood":1},"Pack")
 	add("stone_floor",{"stone":1},"Pack")

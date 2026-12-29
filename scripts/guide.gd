@@ -20,6 +20,21 @@ var first := 0
 var page := 0
 var sockets := preload("res://scripts/socket_panel.gd").new()
 var inspected: Node2D
+const Traits = preload("res://scripts/night_traits.gd")
+const MODIFIERS := {
+	Traits.Kind.SWIFT:["Swift","+30% speed"],
+	Traits.Kind.FRENZIED:["Frenzied","2× attack rate"],
+	Traits.Kind.REGENERATING:["Regenerating","4% HP/s"],
+	Traits.Kind.ELECTRIC:["Electric","8 dmg strike"],
+	Traits.Kind.EMBER:["Ember","3 × 6 dmg"],
+	Traits.Kind.VOLATILE:["Volatile","Death burst"],
+	Traits.Kind.CURSED:["Cursed","3× HP, 2× dmg"]
+}
+const DETAIL_TOGGLE := Rect2(619,69,132,30)
+const CLEAR_TRAITS := Rect2(530,318,220,34)
+var spawn_mask := 0
+var show_recipes := false
+const NEXT_DAY := Rect2(595,442,156,32)
 const RECALL := Rect2(-180,51,360,36)
 const RIDE := Rect2(-180,51,164,36)
 var status := ""
@@ -223,7 +238,7 @@ func _input(event: InputEvent) -> void:
 					show_page(0)
 				KEY_UP,KEY_LEFT: index = posmod(index-1,entries.size())
 				KEY_DOWN,KEY_RIGHT: index = (index+1)%entries.size()
-				KEY_ENTER,KEY_I,KEY_R,KEY_A,KEY_L: perform(key)
+				KEY_ENTER,KEY_I,KEY_R,KEY_A,KEY_L,KEY_G: perform(key)
 				KEY_X:
 					garden.restore_party({})
 					status = "Test party cleared"
@@ -236,6 +251,10 @@ func _input(event: InputEvent) -> void:
 				index = posmod(index+(-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1),entries.size())
 			elif Rect2(20,59,262,374).has_point(pos):
 				index = mini(entries.size()-1,first+floori((pos.y-59)/17))
+			elif event.button_index==MOUSE_BUTTON_LEFT and modifier_click(pos):
+				queue_redraw()
+			elif event.button_index==MOUSE_BUTTON_LEFT and NEXT_DAY.has_point(pos):
+				perform(KEY_G)
 			elif Rect2(302,364,448,38).has_point(pos):
 				perform([KEY_ENTER,KEY_I,KEY_R,KEY_A,KEY_L][floori((pos.x-302)/90)])
 		if page==1 and event.shift_pressed and event.button_index==MOUSE_BUTTON_LEFT and MAP.has_point(pos):
@@ -269,6 +288,18 @@ func perform(key: int) -> void:
 	var id: String = entries[index]
 	var flora := id in Atlas.FLORA
 	var foe := id in Atlas.FAUNA
+	if key==KEY_G:
+		if get_node("../..").online:
+			status = "Skip days in solo test worlds only"
+			return
+		var life = $"../../Session".state
+		life.day += 1
+		life.night = false
+		life.elapsed = 0.0
+		life.exposure = 0.0
+		$"../../Waves".tick(0.0)
+		status = "Day %d   •   Close menu, then N for night"%life.day
+		return
 	if key==KEY_L:
 		var w: Dictionary = field.bag.slots[field.selected]
 		if w.is_empty() or (Pack.CATALOG[w.id].damage<=0 and w.id!="pick"):
@@ -292,10 +323,16 @@ func perform(key: int) -> void:
 			status = "Move to open ground"
 			return
 		if foe:
+			var before: int = arena.enemies.size()
 			if id=="axolotl":
-				$"../../Wilderness".pack_at(p,"pit")
+				if not $"../../Wilderness".pack_at(p,"pit"):
+					status = "Find open ground for three axolotls"
+					return
 			else:
 				arena._spawn("Trial"+str(Time.get_ticks_usec()),p,id)
+			if category(id)=="Foe":
+				for i in range(before,arena.enemies.size()):
+					Traits.apply_mask(arena.enemies[i],spawn_mask)
 		else:
 			garden.spawn(id,p,flora)
 		show_page(0)
@@ -580,6 +617,60 @@ func draw_team_pings() -> void:
 					edge = minf(edge,(limit-start[axis])/dir[axis])
 			ping_arrow(start+dir*edge,dir,mark,1)
 
+func modifier_box(i: int) -> Rect2:
+	return Rect2(302+228*(i%2),204+38*floori(i/2.0),220,34)
+
+func modifier_click(pos: Vector2) -> bool:
+	if not get_node("../..").testing_enabled() or category(entries[index])!="Foe":
+		return false
+	if DETAIL_TOGGLE.has_point(pos):
+		show_recipes = not show_recipes
+		status = ""
+		return true
+	if show_recipes:
+		return false
+	if CLEAR_TRAITS.has_point(pos):
+		spawn_mask = 0
+		status = ""
+		return true
+	var i := 0
+	for kind in MODIFIERS:
+		if modifier_box(i).has_point(pos):
+			var next := spawn_mask ^ Traits.bit(kind)
+			if Traits.valid(next):
+				spawn_mask = next
+				status = ""
+			else:
+				status = "Uncheck a modifier before adding another."
+			return true
+		i += 1
+	return false
+
+func modifier_count() -> int:
+	var count := 0
+	for kind in MODIFIERS:
+		count += int((spawn_mask & Traits.bit(kind))!=0)
+	return count
+
+func draw_modifiers() -> void:
+	var i := 0
+	for kind in MODIFIERS:
+		var box := modifier_box(i)
+		var selected := (spawn_mask & Traits.bit(kind))!=0
+		var available := Traits.valid(spawn_mask ^ Traits.bit(kind))
+		var ink := MINT if selected else DIM if available else Color("938577")
+		draw_rect(box,Color("3f4930") if selected else Color("422f26"))
+		var p := box.position+Vector2(9,9)
+		draw_rect(Rect2(p,Vector2(16,16)),ink,false,2)
+		if selected:
+			draw_polyline(PackedVector2Array([p+Vector2(3,8),p+Vector2(7,12),p+Vector2(14,3)]),ink,2)
+		text_at(int(p.x)+24,int(p.y)+13,MODIFIERS[kind][0],ink,13)
+		draw_string(ThemeDB.fallback_font,p+Vector2(111,13),MODIFIERS[kind][1],HORIZONTAL_ALIGNMENT_RIGHT,92,12,ink)
+		i += 1
+	text_at(306,196,"MODIFIERS    %d / %d"%[modifier_count(),Traits.MAX_TRAITS],GOLD,13)
+	draw_rect(CLEAR_TRAITS,Color("59402e"))
+	text_at(602,340,"Clear all",GOLD,14)
+
 func draw_guide() -> void:
 	text_at(24,38,"FIELD LAB",MINT,22)
 	text_at(164,36,"Tab   Next group     •     P   Test ping     •     V   Map     •     F6 / Esc   Close")
@@ -610,28 +701,34 @@ func draw_guide() -> void:
 					names.append(move.capitalize())
 			text_at(307,169,"%d HP   •   "%arena.boss_hp(id)+" / ".join(names),GOLD,14)
 		else:
-			text_at(307,169,"%d HP    •    %d damage    •    %d reach"%[f[3],f[5],f[6]])
+			var cursed := category(id)=="Foe" and (spawn_mask & Traits.bit(Traits.Kind.CURSED))!=0
+			text_at(307,169,"%d HP    •    %d damage    •    %d reach"%[f[3]*(3 if cursed else 1),f[5]*(2 if cursed else 1),f[6]],GOLD if cursed else DIM)
+		if category(id)=="Foe":
+			draw_rect(DETAIL_TOGGLE,Color("59402e"))
+			text_at(636,89,"Modifiers (%d)"%modifier_count() if show_recipes else "Drops & uses",GOLD,14)
+			if not show_recipes:
+				draw_modifiers()
 		if id in Atlas.GAME:
 			text_at(307,201,"F at a lit fire cooks the meat. X eats it.")
 			text_at(307,230,"Drops 1 crab" if id=="crab" else "Drops 1 chicken meat" if id=="chicken" else "Fights back • drops 2–3 boar meat",MINT)
-		else:
+		elif id in Atlas.BOSSES or show_recipes:
 			text_at(307,201,"Mix "+Pack.CATALOG[item].title+" directly with plant matter")
-		var notes := {
-			"leech":"Latches on • 5 HP per second • Sac makes tonic",
-			"frost_maw":"Ice field • 25 damage and slow • Eye makes a sabre",
-			"axolotl":"Hunts in threes • explodes • Fire gill fuels flare guns",
-			"quiller":"Ranged quills • Spines make a pike"}
-		if notes.has(id):
-			text_at(307,236,notes[id],MINT)
-		var y := 260
-		for pair in Atlas.HYBRIDS.values():
-			if pair.foe==id:
-				text_at(307,y,"3 "+Pack.CATALOG[f[1]].title+" + 5 "+Pack.CATALOG[Atlas.FLORA[pair.plant][1]].title+" → "+pair.title,MINT)
-				y += 23
-		for p in Atlas.FLORA.values():
-			if p[3]==id or Atlas.FLORA.get(Atlas.ALTERNATES.get(id,""))==p:
-				text_at(307,y,"3 "+Pack.CATALOG[f[1]].title+" + 5 "+Pack.CATALOG[p[1]].title+" → "+p[4],MINT)
-				y += 23
+			var notes := {
+				"leech":"Latches on • 5 HP per second • Sac makes tonic",
+				"frost_maw":"Ice field • 25 damage and slow • Eye makes a sabre",
+				"axolotl":"Hunts in threes • explodes • Fire gill fuels flare guns",
+				"quiller":"Ranged quills • Spines make a pike"}
+			if notes.has(id):
+				text_at(307,236,notes[id],MINT)
+			var y := 260
+			for pair in Atlas.HYBRIDS.values():
+				if pair.foe==id:
+					text_at(307,y,"3 "+Pack.CATALOG[f[1]].title+" + 5 "+Pack.CATALOG[Atlas.FLORA[pair.plant][1]].title+" → "+pair.title,MINT)
+					y += 23
+			for p in Atlas.FLORA.values():
+				if p[3]==id or Atlas.FLORA.get(Atlas.ALTERNATES.get(id,""))==p:
+					text_at(307,y,"3 "+Pack.CATALOG[f[1]].title+" + 5 "+Pack.CATALOG[p[1]].title+" → "+p[4],MINT)
+					y += 23
 	elif id in Atlas.FLORA:
 		var p: Array = Atlas.FLORA[id]
 		var f: Array = Atlas.FAUNA[p[3]]
@@ -639,12 +736,12 @@ func draw_guide() -> void:
 		text_at(307,201,"Deconstruct → 3 "+Pack.CATALOG[p[1]].title)
 		text_at(307,234,"Partner • "+f[0]+"  /  "+Pack.CATALOG[f[1]].title)
 		text_at(307,267,"5 "+Pack.CATALOG[p[1]].title+" + 3 "+Pack.CATALOG[f[1]].title+" → "+p[4],MINT)
-		text_at(307,298,Atlas.SKILLS[id],MINT)
+		Art.paragraph(self,Vector2(520,291),Atlas.SKILLS[id],425,13)
 		var tip := "Craft at the lab, equip and click to summon."
 		for pair in Atlas.HYBRIDS.values():
 			if pair.plant==id:
 				tip = "Also mix 5 "+Pack.CATALOG[p[1]].title+" + 3 "+Pack.CATALOG[Atlas.FAUNA[pair.foe][1]].title+" → "+pair.title
-		text_at(307,326,tip)
+		text_at(307,336,tip,DIM,13)
 		draw_set_transform(origin()+Vector2(722,263))
 		Icons.paint(self,Atlas.hybrid(id))
 		draw_set_transform(origin())
@@ -667,7 +764,9 @@ func draw_guide() -> void:
 		var action := "Enter Spawn" if foe or id in Atlas.FLORA or category(id)=="Kit" else "Enter Get"
 		text_at(307+i*90,388,[action,"I  Get item","R  Materials","A  Get ally","L  +1 level"][i],MINT,13)
 	text_at(307,432,status,GOLD)
-	text_at(24,463,"Debug only   •   I grants the drop or kit.   R grants ingredients.   X clears active allies.",DIM,13)
+	text_at(24,463,"X  Clear active allies     •     N  Night after closing     •     F7  Wave",DIM,13)
+	draw_rect(NEXT_DAY,Color("645035"))
+	text_at(606,463,"G   Day %d → %d"%[$"../../Session".state.day,$"../../Session".state.day+1],MINT,14)
 
 func blessing_box(i: int) -> Rect2:
 	return Rect2(size*0.5+Vector2((i-1)*226-106,-96),Vector2(212,196))

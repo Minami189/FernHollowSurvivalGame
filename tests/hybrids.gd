@@ -93,8 +93,9 @@ func run() -> void:
 	var second = c._spawn("Second",Vector2(937,480))
 	var third = c._spawn("Third",Vector2(970,480))
 	var fourth = c._spawn("Fourth",Vector2(1004,480))
+	var first_hp: float = foe.life.current
 	bird._physics_process(0.016)
-	check(bird.bolts.size()==4 and second.life.current==45.5 and third.life.current==45.5 and fourth.life.current==48,"three lightning targets only")
+	check(bird.bolts.size()==4 and foe.life.current==first_hp-7 and second.life.current==41 and third.life.current==41 and fourth.life.current==48,"three lightning targets only")
 	g.restore_party(empty)
 	var cub = g.add_pet("coal",point)
 	var before: float = foe.life.current

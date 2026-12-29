@@ -62,7 +62,7 @@ func run() -> void:
 	c.attack()
 	check(c.recovery==0.75,"melee recovery")
 	check(bag.slots[0].is_empty() and boar.life.current==62 and boar.angry and boar.flash==0.5,"last axe swing, flash and retaliation")
-	check(boar.hit_stop==0.2 and boar.push.x>0,"boar hit reaction")
+	check(boar.hit_stop==0.1 and boar.push.x>0,"boar hit reaction")
 	boar.advance(0.2,c)
 	boar.position = start+Vector2.RIGHT*35
 	boar.advance(0.01,c)

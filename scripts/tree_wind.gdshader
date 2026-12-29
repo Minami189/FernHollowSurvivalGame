@@ -4,7 +4,10 @@ uniform float seconds;
 uniform bool submerged;
 uniform bool rock;
 
+varying vec4 sprite_tint;
+
 void vertex() {
+	sprite_tint = COLOR;
 	// A slow gust crosses the grove. Each tree responds a little differently.
 	vec2 base = MODEL_MATRIX[3].xy;
 	float phase = dot(base, vec2(0.017, -0.024));
@@ -15,6 +18,13 @@ void vertex() {
 }
 
 void fragment() {
+	// Blend only at a texel boundary, within one screen pixel. The interiors
+	// stay flat while scrolling at fractional speeds along either axis.
+	vec2 texel = UV / TEXTURE_PIXEL_SIZE;
+	vec2 span = max(fwidth(texel), vec2(0.001));
+	vec2 edge = floor(texel + 0.5);
+	vec2 sample_at = edge + clamp((texel - edge) / span, vec2(-0.5), vec2(0.5));
+	COLOR = texture(TEXTURE, sample_at * TEXTURE_PIXEL_SIZE) * sprite_tint;
 	if (submerged) {
 		float row = floor(UV.y / TEXTURE_PIXEL_SIZE.y);
 		float depth = row - (rock ? 18.0 : 68.0);

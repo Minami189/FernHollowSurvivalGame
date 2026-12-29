@@ -24,6 +24,37 @@ const PLANT_DROP_CHANCE := 0.60
 const GRID := 40
 var vertical := false
 var panels := {}
+var floors := {}
+
+# Keep the saved grid key stable. Move the wall and its physics to the
+# common edge of the floor run, carrying the alignment through gaps in paving.
+func edge_shift(point: Vector2,axis: Vector2,ignore: Node2D = null) -> Vector2:
+	var normal := Vector2(axis.y,axis.x)
+	var sides := 0
+	for sign_value in [-1,1]:
+		var cell := point
+		while true:
+			if floors.has(cell+normal*GRID):
+				sides |= 1
+			if floors.has(cell-normal*GRID):
+				sides |= 2
+			cell += axis*GRID*sign_value
+			if not panels.has(cell) or panels[cell]==ignore:
+				break
+	# The collider is 16 wide. Its inner face, not its center, meets the floor.
+	var inset := GRID/2-8
+	return normal*inset if sides==1 else -normal*inset if sides==2 else Vector2.ZERO
+
+func fit_panel(panel: Plant,ghost := false) -> void:
+	var ignore: Node2D = moving if ghost else null
+	var mask := panel_mask(panel.position,ignore)
+	panel.snap_panel(mask,ghost)
+	var offset := Vector2.ZERO
+	if panel.angle==0 or panel.branches:
+		offset += edge_shift(panel.position,Vector2.RIGHT,ignore)
+	if panel.angle!=0:
+		offset += edge_shift(panel.position,Vector2.DOWN,ignore)
+	panel.align_edge(offset)
 
 func near_panel(point: Vector2) -> bool:
 	var center := point.snapped(Vector2.ONE*GRID)
@@ -36,22 +67,33 @@ func near_panel(point: Vector2) -> bool:
 func piece(kind: String) -> bool:
 	return kind in Atlas.PANELS or kind in Atlas.FLOORS
 
-func toggle_door(point: Vector2) -> void:
+func toggle_door(point: Vector2,peer := 1) -> void:
 	for door in plants:
-		if door.kind!="door_kit" or door.position!=point:
+		if door.kind!="door_kit" or (door.position!=point and door.footprint()!=point):
 			continue
 		if field.guest():
-			arena.coop.request("door","",point)
+			arena.coop.request("door","",door.position)
 			return
 		if door.fuel>0:
-			for body in arena.enemies+allies+[player]:
-				if body.position.distance_to(point)<38:
-					return
+			var bodies: Array = arena.enemies+allies+[player]
 			if arena.coop!=null:
-				for body in arena.coop.bodies.values():
-					if body.position.distance_to(point)<38:
+				bodies.append_array(arena.coop.bodies.values())
+			for body in bodies:
+				var shape := body.get_node_or_null("Shape") as CollisionShape2D
+				var radius: float = shape.shape.radius*shape.scale.x if shape and shape.shape is CircleShape2D else 10.0
+				for part in door.get_children():
+					if part.disabled:
+						continue
+					var box := Rect2(door.position+part.position-part.shape.size/2,part.shape.size)
+					var nearest: Vector2 = body.position.clamp(box.position,box.end)
+					if nearest.distance_squared_to(body.position)<radius*radius:
+						if peer==1:
+							field.tell("Doorway blocked")
+						else:
+							arena.coop.vault_notice.rpc_id(peer,"Doorway blocked")
 						return
 		door.configure_piece(door.angle!=0,door.fuel==0)
+		$"../Effects".world_sound("door_open" if door.fuel>0 else "door_close",door.footprint())
 		changed()
 		if arena.coop!=null:
 			arena.coop.sync_world()
@@ -112,6 +154,15 @@ func restore_party(data: Dictionary) -> void:
 		if data.get("mount","")==row[5]:
 			ride(pet)
 
+const PLANTED_DAYS := 6
+const OLD_PLANTED_DAYS := 2
+
+func lifetime_extension(record: Dictionary) -> float:
+	# Old saves stored an absolute deadline (or packed time) based on two cycles.
+	if record.has("planted_days"):
+		return 0.0
+	return (PLANTED_DAYS-OLD_PLANTED_DAYS)*session.state.tuning.cycle_seconds
+
 func snapshot() -> Array:
 	var result := []
 	for plant in plants:
@@ -123,6 +174,7 @@ func snapshot() -> Array:
 		elif plant.kind=="chest_kit":
 			result.back().append(plant.chest_id)
 		elif breakable(plant):
+			result.back()[9].planted_days = PLANTED_DAYS
 			result.back().append(plant.decay_at)
 	return result
 
@@ -138,7 +190,7 @@ func restore(records: Array) -> void:
 		if row[0]=="post" and row.size()>12:
 			plant.post_on = row[12]
 		elif breakable(plant) and row.size()>12:
-			plant.decay_at = row[12]
+			plant.decay_at = row[12]+lifetime_extension(row[9])
 		plant.cooldown = row[5]
 		plant.warning = row[6]
 		plant.aim = row[7]
@@ -150,8 +202,10 @@ func restore(records: Array) -> void:
 			plant.heat = row[9].duplicate()
 			plant.combat_left = plant.heat.get("combat_left",0.0)
 			plant.heat.erase("combat_left")
+			plant.heat.erase("planted_days")
 		if row.size()>11:
 			plant.production_left = row[11]
+	refresh_panels()
 
 func find_space(center: Vector2, radius: int, rng: RandomNumberGenerator, keep_lane := false) -> Vector2:
 	for attempt in 80:
@@ -170,6 +224,7 @@ func recall(unit: Node2D) -> bool:
 	stack.ally_rest = maxf(0,unit.cooldown)
 	stack.ally_combat = unit.combat_left
 	if not mobile:
+		stack.planted_days = PLANTED_DAYS
 		stack.plant_life = maxf(0,unit.decay_at-field.world_seconds())
 	if not field.bag.insert(stack):
 		return false
@@ -189,7 +244,7 @@ func recall(unit: Node2D) -> bool:
 
 func restore_ally(unit: Node2D,stack: Dictionary) -> void:
 	if unit is Plant and stack.has("plant_life"):
-		unit.decay_at = minf(unit.decay_at,field.world_seconds()+stack.plant_life)
+		unit.decay_at = minf(unit.decay_at,field.world_seconds()+stack.plant_life+lifetime_extension(stack))
 	if stack.has("ally_hp"):
 		unit.hp = minf(unit.hp,stack.ally_hp+maxf(0,unit.maximum-stack.ally_max))
 		unit.cooldown = stack.ally_rest
@@ -234,7 +289,7 @@ func clear_of_plants(p: Vector2, gap: float) -> bool:
 			return false
 	return true
 
-func valid(p: Vector2) -> bool:
+func valid(p: Vector2,kind := "") -> bool:
 	if p.distance_to(field.Gourmet.BOOK)<104 or arena.trials.progress.landing(p)>=0 or arena.trials.progress.near(p)>=0:
 		return false
 	if $"../Waters".reserved(p) or get_parent().highlands.reserved(p):
@@ -258,7 +313,13 @@ func valid(p: Vector2) -> bool:
 			return false
 	if $"../Wilderness".near_den(p,54):
 		return false
-	return clear_of_plants(p,GRID)
+	var build := kind=="post" or (kind in Atlas.KITS and kind not in Atlas.FLOORS)
+	for existing in plants:
+		if build and existing.kind in Atlas.FLOORS and existing.position==p:
+			continue
+		if p.distance_squared_to(existing.position)<GRID*GRID:
+			return false
+	return true
 
 func spawn(kind: String, p: Vector2, wild: bool, storage_key := "") -> Plant:
 	var plant := Plant.new()
@@ -267,7 +328,7 @@ func spawn(kind: String, p: Vector2, wild: bool, storage_key := "") -> Plant:
 		plant.chest_id = storage_key if storage_key!="" else Crypto.new().generate_random_bytes(12).hex_encode()
 		field.register_storage(plant.chest_id)
 	if breakable(plant):
-		plant.decay_at = field.world_seconds()+2.0*session.state.tuning.cycle_seconds
+		plant.decay_at = field.world_seconds()+PLANTED_DAYS*session.state.tuning.cycle_seconds
 		plant.maximum = plant.maximum*2+hp_bonus
 		plant.hp = plant.maximum
 	plant.position = p
@@ -277,11 +338,29 @@ func spawn(kind: String, p: Vector2, wild: bool, storage_key := "") -> Plant:
 	changed()
 	return plant
 
+func panel_mask(point: Vector2,ignore: Node2D = null) -> int:
+	var mask := 0
+	var bit := 1
+	for dir in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+		var neighbor = panels.get(point+dir*GRID)
+		if neighbor and neighbor!=ignore:
+			mask |= bit
+		bit <<= 1
+	return mask
+
+func refresh_panels() -> void:
+	for panel in panels.values():
+		fit_panel(panel)
+
 func changed() -> void:
 	panels.clear()
+	floors.clear()
 	for plant in plants:
+		if plant.kind in Atlas.FLOORS:
+			floors[plant.position] = plant
 		if plant.kind in Atlas.PANELS:
 			panels[plant.position] = plant
+	refresh_panels()
 	arena.dirty = true
 	for actor in arena.enemies:
 		actor.route.clear()
@@ -305,6 +384,7 @@ func damage(plant: Plant, amount: float) -> void:
 	if plant.kind in Atlas.PANELS and amount>0:
 		if not field.guest() and plant.collision_layer!=0:
 			plant.hp -= amount
+			$"../Effects".world_sound("masonry_hit" if plant.kind=="stone_wall" else "timber_hit",plant.footprint())
 			plant.queue_redraw()
 			if plant.hp<=0:
 				remove(plant)
@@ -367,6 +447,14 @@ func taunting_pet(actor: Node2D) -> Node2D:
 		for pet in allies:
 			if pet.kind=="pumpkin" and actor.position.distance_to(pet.position)<=160 and visible_target(actor,pet):
 				return pet
+	if arena.coop!=null and arena.coop.host:
+		for id in arena.coop.companions:
+			var owner: Dictionary = arena.coop.roster.get(id,{})
+			if owner.get("hp",0)<=0 or owner.get("passive",false):
+				continue
+			for pet in arena.coop.companions[id]:
+				if pet.kind=="pumpkin" and pet.hp>0 and actor.position.distance_to(pet.position)<=160 and visible_target(actor,pet):
+					return pet
 	return null
 
 func targets(source: Node2D,center: Vector2,radius: float) -> Array[Node2D]:
@@ -384,14 +472,13 @@ func boss_engaged(foe: Node2D) -> bool:
 		return true
 	return Atlas.inside(foe,player.position)
 
-func hurt_foe(foe: Node2D,power: float,source := Vector2.INF) -> float:
-	power *= 0.5
+func hurt_foe(foe: Node2D,power: float,source := Vector2.INF,attacker: Node2D = null) -> float:
 	if foe is Plant:
 		var before: float = foe.hp
 		damage(foe,arena.trials.damage(power,false))
 		return before-maxf(0,foe.hp)
 	var before: float = foe.life.current
-	arena.strike(foe,power,false,source)
+	arena.strike(foe,power,false,source,false,false,attacker)
 	return before-maxf(0,foe.life.current)
 
 func protect_player() -> bool:
@@ -411,6 +498,7 @@ func heal_ally(target: Node2D,amount: float) -> void:
 	var maximum: float = target.maximum
 	if amount>0 and target.hp>0 and target.hp<maximum:
 		target.hp = minf(maximum,target.hp+amount)
+		target.queue_redraw()
 		healed.emit(target)
 
 func passive_time(unit: Node2D,delta: float) -> float:
@@ -501,6 +589,8 @@ func _physics_process(delta: float) -> void:
 	var now: float = field.world_seconds()
 	var expired: Array[Plant] = []
 	for source in plants:
+		if piece(source.kind):
+			continue
 		if source.decay_at>0 and now>=source.decay_at and not field.guest():
 			expired.append(source)
 			continue
@@ -524,7 +614,7 @@ func _physics_process(delta: float) -> void:
 	if field.opened and active:
 		cancel()
 	for plant in plants.duplicate():
-		if not plants.has(plant):
+		if not plant.is_inside_tree() or piece(plant.kind):
 			continue
 		var shared_shooter: bool = arena.coop!=null and plant.wild and plant.kind in ["melon","balm"]
 		var shared_active: bool = shared_shooter and arena.coop.host and arena.coop.active_at(plant.position)
@@ -691,7 +781,7 @@ func hostile(plant: Plant, delta: float) -> void:
 
 func hit_allies(point: Vector2,radius: float,amount: float,source: CollisionObject2D) -> bool:
 	var hit := false
-	for ally in allies.duplicate():
+	for ally in light_allies().duplicate():
 		if point.distance_to(ally.position)<=radius and visible_target(source,ally):
 			hit = true
 			hit_ally(ally,amount)
@@ -707,6 +797,8 @@ func report_ally_hit(loss: float,point: Vector2) -> void:
 
 func hit_ally(ally: Node2D,amount: float) -> void:
 	if ally not in allies:
+		if arena.coop!=null and arena.coop.host:
+			arena.coop.hit_remote_pet(ally,amount)
 		return
 	preload("res://scripts/hit_flash.gd").show(ally)
 	if ally.kind=="witch" and amount>0:
@@ -781,21 +873,27 @@ func defend(plant: Plant, delta: float) -> void:
 	plant.cooldown = 1.15-plant.windup()
 	if not nearest or nearest.position.distance_to(plant.aim)>24:
 		return
-	var power := 10.5 if plant.boosted else 10.0
-	if nearest is Plant:
-		damage(nearest,arena.trials.damage(power*0.5,false))
-	else:
-		if arena.coop==null or arena.coop.host:
-			arena.strike(nearest,power*0.5,false,plant.position)
+	if nearest is Plant or arena.coop==null or arena.coop.host:
+		var power := 5.0
+		if plant.kind=="bell":
+			power = Atlas.BELL_DAMAGE
+		elif plant.kind=="burr":
+			power = Atlas.BURR_DAMAGE
+		hurt_foe(nearest,power*(1.05 if plant.boosted else 1.0),plant.position,plant)
 
 func cursor() -> Vector2:
 	return (get_canvas_transform().affine_inverse()*pointer).snapped(Vector2.ONE*GRID)
 
 func hovered() -> Plant:
+	var point := get_canvas_transform().affine_inverse()*pointer
+	for panel in panels.values():
+		if Rect2(panel.footprint()-Vector2(20,20),Vector2(40,40)).has_point(point):
+			return panel
+	var cell := cursor()
 	for plant in plants:
-		if plant.position==cursor() and not plant.wild:
+		if plant.position==cell and not plant.wild and not piece(plant.kind):
 			return plant
-	return null
+	return floors.get(cell)
 
 func set_fire_position(point: Vector2) -> void:
 	if session.fire.position==point:
@@ -835,7 +933,7 @@ func select(index: int) -> void:
 	preview = Plant.new()
 	preview.setup(TYPES[choice],false)
 	if piece(TYPES[choice]):
-		if moving:
+		if moving and moving.kind in Atlas.PANELS:
 			vertical = moving.angle!=0
 		preview.configure_piece(vertical)
 	if moving and moving.kind=="fire_kit":
@@ -847,7 +945,7 @@ func select(index: int) -> void:
 	add_child(preview)
 
 func place(p: Vector2) -> bool:
-	if not valid(p) or p.distance_to(player.position)>200 or (Atlas.flooded(p) and (moving_fire or TYPES[choice] not in Atlas.FLORA)):
+	if not valid(p,"fire_kit" if moving_fire else TYPES[choice]) or p.distance_to(player.position)>200 or (Atlas.flooded(p) and (moving_fire or TYPES[choice] not in Atlas.FLORA)):
 		return false
 	if moving_fire:
 		if not session.fire.visible:
@@ -859,12 +957,12 @@ func place(p: Vector2) -> bool:
 		else:
 			set_fire_position(p)
 	elif moving:
-		if field.guest() and (piece(moving.kind) or moving.kind in ["fire_kit","post","chest_kit"] or breakable(moving)):
-			arena.coop.request("shift_hearth","",p,float(vertical),{"from":moving.position})
+		if field.guest() and (moving.kind in Atlas.KITS or moving.kind=="post" or breakable(moving)):
+			arena.coop.request("shift_hearth",moving.kind,p,float(vertical),{"from":moving.position})
 			cancel()
 			return true
 		if field.guest():
-			arena.coop.request("remove","",moving.position)
+			arena.coop.request("remove",moving.kind,moving.position)
 			arena.coop.request("place",moving.kind,p)
 		moving.position = p
 		if piece(moving.kind):
@@ -877,6 +975,8 @@ func place(p: Vector2) -> bool:
 			var placed := spawn(TYPES[choice],p,false)
 			if piece(placed.kind):
 				placed.configure_piece(vertical)
+				if placed.kind in Atlas.PANELS:
+					fit_panel(placed)
 			else:
 				restore_ally(placed,stack)
 		if field.guest():
@@ -901,7 +1001,7 @@ func manage(plant: Plant, key: int) -> void:
 		field.tell("Move closer")
 		return
 	var cost: String = Atlas.FLORA[plant.kind][1] if plant.kind in Atlas.FLORA else ("stone" if plant.kind=="lab_kit" else "wood")
-	if (plant.kind in Atlas.PANELS and key==KEY_H) or plant.kind=="stone_floor":
+	if plant.kind in ["stone_floor","stone_wall"]:
 		cost = "stone"
 	match key:
 		KEY_M:
@@ -911,7 +1011,7 @@ func manage(plant: Plant, key: int) -> void:
 		KEY_H:
 			if plant.hp<plant.maximum and field.bag.spend(cost,1):
 				if field.guest():
-					arena.coop.request("repair","",plant.position)
+					arena.coop.request("repair",plant.kind,plant.position)
 				heal_ally(plant,40)
 			else:
 				field.tell("Full or need "+cost)
@@ -926,12 +1026,12 @@ func manage(plant: Plant, key: int) -> void:
 		KEY_DELETE:
 			if plant.kind=="chest_kit":
 				if field.guest():
-					arena.coop.request("remove","",plant.position)
+					arena.coop.request("remove",plant.kind,plant.position)
 				else:
 					destroy_chest(plant)
 				return
 			if field.guest():
-				arena.coop.request("remove","",plant.position)
+				arena.coop.request("remove",plant.kind,plant.position)
 			field.spawn_drop(Pack.make("lab_core" if plant.kind=="lab_kit" else cost),plant.position)
 			remove(plant)
 
@@ -962,12 +1062,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed and not active and not event.shift_pressed:
 		var point: Vector2 = get_canvas_transform().affine_inverse()*event.position
-		if event.button_index==MOUSE_BUTTON_LEFT and field.bag.slots[field.selected].get("id")=="stone":
+		var held: String = field.bag.slots[field.selected].get("id","")
+		if event.button_index==MOUSE_BUTTON_LEFT and held in ["wood","stone"]:
 			for wall in plants:
-				if wall.kind in Atlas.PANELS and Rect2(wall.position-Vector2(20,32),Vector2(40,52)).has_point(point):
-					manage(wall,KEY_H)
+				if wall.kind in Atlas.PANELS and wall.hp<wall.maximum and Rect2(wall.footprint()-Vector2(20,32),Vector2(40,52)).has_point(point):
+					var needed := "stone" if wall.kind=="stone_wall" else "wood"
+					if held==needed:
+						manage(wall,KEY_H)
+					else:
+						field.tell("Repair with "+needed)
 					get_viewport().set_input_as_handled()
 					return
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			for door in panels.values():
+				if door.kind!="door_kit" or not Rect2(door.footprint()-Vector2(20,36),Vector2(40,54)).has_point(point):
+					continue
+				if player.position.distance_to(door.footprint())<=field.station_reach:
+					toggle_door(door.position)
+				else:
+					field.tell("Move closer to the door")
+				get_viewport().set_input_as_handled()
+				return
 		for post in plants:
 			if post.kind!="post" or not Rect2(post.position-Vector2(18,46),Vector2(36,54)).has_point(point):
 				continue
@@ -989,7 +1104,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_R:
-				if not active or moving_fire or not piece(TYPES[choice]):
+				if active and not moving_fire and TYPES[choice] in Atlas.FLOORS:
+					get_viewport().set_input_as_handled()
+					return
+				if not active or moving_fire or TYPES[choice] not in Atlas.PANELS:
 					return
 				vertical = not vertical
 				preview.configure_piece(vertical)
@@ -1043,11 +1161,16 @@ func _process(_delta: float) -> void:
 	equip()
 	if active:
 		preview.position = cursor()
+		if not moving_fire and TYPES[choice] in Atlas.PANELS:
+			var mask := panel_mask(preview.position,moving)
+			if mask==0 and (preview.angle!=0)!=vertical:
+				preview.configure_piece(vertical)
+			fit_panel(preview,true)
 		preview.modulate = Color(1,1,1,0.6) if allowed() else Color(1,0.3,0.3,0.6)
 		queue_redraw()
 
 func allowed() -> bool:
-	return cursor().distance_to(player.position)<=200 and valid(cursor()) and (not Atlas.flooded(cursor()) or (not moving_fire and TYPES[choice] in Atlas.FLORA)) and (moving_fire or moving!=null or field.bag.total(TYPES[choice])>0)
+	return cursor().distance_to(player.position)<=200 and valid(cursor(),"fire_kit" if moving_fire else TYPES[choice]) and (not Atlas.flooded(cursor()) or (not moving_fire and TYPES[choice] in Atlas.FLORA)) and (moving_fire or moving!=null or field.bag.total(TYPES[choice])>0)
 
 func _draw() -> void:
 	for row in wilting:

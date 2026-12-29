@@ -81,6 +81,10 @@ func active_count() -> int:
 			count += 1
 	return count
 
+func empower(actor: CharacterBody2D) -> void:
+	const Traits = preload("res://scripts/night_traits.gd")
+	Traits.apply_mask(actor,Traits.roll(night,launched,rng))
+
 func dispatch() -> void:
 	if active_count()+(3 if pending.front()=="axolotl" else 1)>rules.active_cap:
 		spawn_delay = 1.0
@@ -91,6 +95,8 @@ func dispatch() -> void:
 		return
 	if pending.front()=="axolotl":
 		if wild.pack_at(location,"wave"):
+			for i in 3:
+				empower(arena.enemies[-1-i])
 			pending.pop_front()
 			if pending.is_empty():
 				sectors.clear()
@@ -100,6 +106,7 @@ func dispatch() -> void:
 	var species: String = pending.pop_front()
 	var actor: CharacterBody2D = arena._spawn("Raid%d"%serial,location,species)
 	actor.origin = "wave"
+	empower(actor)
 	actor.alerted = true
 	if rules.ranged_variants.has(species) and (launched>=3 or night>=2):
 		actor.stats.reach = rules.ranged_variants[species]

@@ -142,7 +142,7 @@ func _spawn(id: String, point: Vector2, species := "briar") -> CharacterBody2D:
 func snapshot() -> Dictionary:
 	var actors := {}
 	for creature in enemies:
-		actors[str(creature.name)] = {"hit_stop":creature.hit_stop,"push":creature.push,"charge":creature.charge,"pursuit_left":creature.pursuit_left,"chase":creature.chase,"calm":creature.calm,"going_home":creature.going_home,"slot":creature.slot_id,"giant":creature.giant,"attached":creature.attached,"angry":creature.angry,"drain":creature.drain,"stunned":creature.stunned,"route":creature.route,"repath":creature.repath,"velocity":creature.velocity,"boss":creature.boss.snapshot() if creature.boss else {},"origin":creature.origin,"grass":creature.grass_time,"den":creature.den_id,"retreat":creature.retreat,
+		actors[str(creature.name)] = {"trait_mask":creature.trait_mask,"hit_stop":creature.hit_stop,"push":creature.push,"charge":creature.charge,"pursuit_left":creature.pursuit_left,"chase":creature.chase,"calm":creature.calm,"going_home":creature.going_home,"slot":creature.slot_id,"giant":creature.giant,"attached":creature.attached,"angry":creature.angry,"drain":creature.drain,"stunned":creature.stunned,"route":creature.route,"repath":creature.repath,"velocity":creature.velocity,"boss":creature.boss.snapshot() if creature.boss else {},"origin":creature.origin,"grass":creature.grass_time,"den":creature.den_id,"retreat":creature.retreat,
 			"reach":creature.stats.reach,"warning":creature.stats.windup,"recovery":creature.stats.recovery,
 			"species":creature.species,"position":creature.position,"home":creature.home,
 			"hp":creature.life.current,"hp_cap":creature.life.maximum,"alerted":creature.alerted,"windup":creature.windup,
@@ -192,6 +192,7 @@ func restore(data: Dictionary) -> void:
 			actor.enlarge()
 			if actor.origin=="keeper":
 				actor.stats.roam_radius = 80
+		actor.Traits.apply_mask(actor,record.get("trait_mask",actor.Traits.bit(record.get("trait_id",0))))
 		actor.retreat = record.retreat
 		actor.stats.reach = record.reach
 		actor.stats.windup = FROST_CAST if actor.species=="frost_maw" else record.warning
@@ -272,7 +273,7 @@ func update_grid() -> void:
 				for x in range(-1,2):
 					for y in range(-1,2):
 						panel_lanes[plant.position+Vector2(x,y)*40] = true
-			var corner := Vector2i(plant.position / CELL) - Vector2i.ONE
+			var corner := Vector2i((plant.footprint() / CELL).round()) - Vector2i.ONE
 			if garden.breakable(plant) or plant.kind in Atlas.PANELS:
 				for step in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
 					if not grid.is_point_solid(corner+step):
@@ -364,7 +365,7 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 	player.recoil = (source.direction_to(player.position) if source.is_finite() and source != player.position else -player.aim)*(320 if knockback else 210)
 	attacked.emit("thump")
 
-func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF, scaled := false, bell_hit := false) -> void:
+func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF, scaled := false, bell_hit := false, attacker: Node2D = null) -> void:
 	if enemy not in enemies:
 		return
 	if enemy.boss and enemy.boss.room.state.get("awake",false) and not Atlas.inside(enemy,player.position):
@@ -372,7 +373,9 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 	if not scaled:
 		amount = trials.damage(amount,player_hit)
 	if coop!=null and not coop.host:
-		coop.request("bell_hit" if bell_hit else "hit",str(enemy.name),enemy.position,amount)
+		var slot: int = garden.allies.find(attacker)
+		var origin := {"slot":slot,"kind":attacker.kind} if slot>=0 else {}
+		coop.request("bell_hit" if bell_hit else "hit",str(enemy.name),enemy.position,amount,origin)
 		enemy.life.current = maxf(0,enemy.life.current-amount)
 		enemy.flash = 0.5
 		return
@@ -384,7 +387,7 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		halls.wake(enemy,self)
 		if enemy.boss.damage_roll(enemy,before_hit-enemy.life.current):
 			$"../Effects".world_sound("ice_hit",enemy.position)
-	enemy.hit_stop = 0.0 if enemy.boss else 0.2
+	enemy.hit_stop = 0.0 if enemy.boss else 0.1
 	if bell_hit:
 		enemy.stunned = maxf(enemy.stunned,1.0)
 		if enemy.boss:
@@ -394,9 +397,14 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 			enemy.windup = 0
 			enemy.charge = Vector2.ZERO
 	var away := (source if source.is_finite() else player.position).direction_to(enemy.position)
-	enemy.push = Vector2.ZERO if enemy.boss else (away if not away.is_zero_approx() else player.aim)*320
+	enemy.push = Vector2.ZERO if enemy.boss else (away if not away.is_zero_approx() else player.aim)*160
 	enemy.flash = 0.5
 	enemy.calm = 0
+	if not enemy.boss:
+		if player_hit:
+			enemy.focus_on(player)
+		elif is_instance_valid(attacker) and not enemy.valid_attacker(self):
+			enemy.focus_on(attacker)
 	if enemy.species=="boar":
 		enemy.angry = true
 	if enemy.boss and not enemy.boss.enraged and enemy.life.current>0 and enemy.life.current<=enemy.life.maximum*0.5:
@@ -406,8 +414,10 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 	# Only a direct hit broadcasts. Receiving an alert never broadcasts again.
 	for other in enemies:
 		if not other.boss and not other.neutral() and enemy.position.distance_squared_to(other.position)<=60*60:
-			other.provoke(player,coop.bodies.find_key(player) if coop!=null else 0)
+			other.provoke(player,coop.bodies.find_key(player) if coop!=null and player_hit else 0)
 	if enemy.life.current <= 0:
+		if enemy.has_trait(enemy.Traits.Kind.VOLATILE):
+			barrage.launch("volatile",enemy.position,player.position,9.0)
 		if enemy.species not in Atlas.GAME and trials.levels.has("Harvest") and survival.health>0:
 			survival.heal(trials.levels.Harvest)
 		if enemy.boss:
@@ -436,9 +446,10 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		if enemy.species=="axolotl":
 			bursts.append({"pos":enemy.position,"time":0.36})
 			garden.plant_effect.emit("thump",enemy.position,Color("ff8a34"))
-			garden.hit_allies(enemy.position,90,22,enemy)
+			var blast := 44 if enemy.has_trait(enemy.Traits.Kind.CURSED) else 22
+			garden.hit_allies(enemy.position,90,blast,enemy)
 			if player.position.distance_to(enemy.position)<=90 and clear_path(enemy.position,player.position):
-				hurt_player(22,enemy.position,"Burning Axolotl")
+				hurt_player(blast,enemy.position,"Burning Axolotl")
 		enemy.name = "Fallen"+str(enemy.get_instance_id())
 		enemy.queue_free()
 
@@ -708,13 +719,12 @@ func _physics_process(delta: float) -> void:
 			if creature.origin in ["wild","game","guard"] and not creature.boss and not creature.alerted and not creature.returning and creature.stunned<=0 and creature.grass_time<=0 and creature.windup<=0 and not coop.active_at(creature.position):
 				continue
 			player = coop.nearest(creature.position,creature if creature.boss else null)
-			var attacker: int = creature.provoker
-			if attacker!=0 and coop.bodies.has(attacker) and coop.roster.get(attacker,{}).get("hp",0)>0:
-				var body = coop.bodies[attacker]
-				if creature.pursuit_left>0 or creature.position.distance_to(body.position)<=250:
-					player = body
-				else:
-					creature.provoker = 0
+			# Resolve a player lock before melee damage, not just the movement destination.
+			if creature.valid_attacker(self) and creature.attacker in coop.bodies.values():
+				if player.position.distance_to(creature.position)>creature.PLAYER_CLOSE_AGGRO:
+					player = creature.attacker
+			elif creature.attacker==null and creature.pursuit_left>0 and coop.roster.get(creature.provoker,{}).get("hp",0)>0 and coop.bodies.has(creature.provoker):
+				player = coop.bodies[creature.provoker]
 			if creature.attached and creature.victim_id!=0:
 				var id: int = creature.victim_id
 				if coop.roster.has(id) and coop.roster[id].hp>0 and coop.bodies.has(id):

@@ -54,7 +54,42 @@ static func beam_pulse() -> AudioStreamWAV:
 	return sound
 
 const ALLY_PITCH := {"hound_roll":0.76,"coal_bite":1.38,"sun_cast":1.24,"shell_hit":0.72}
+# Short, dry impacts. Door hinges bend in opposite directions and latch
+# at different ends of the swing.
+static func structure_sound(kind: String) -> AudioStreamWAV:
+	var sound := AudioStreamWAV.new()
+	sound.format = AudioStreamWAV.FORMAT_16_BITS
+	sound.mix_rate = 22050
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 619
+	var pcm := PackedByteArray()
+	var hinge := kind.begins_with("door")
+	var rock := kind=="masonry_hit"
+	pcm.resize(2*roundi(sound.mix_rate*(0.36 if hinge else 0.24)))
+	var noise := 0.0
+	for i in range(pcm.size()/2):
+		var t := float(i)/sound.mix_rate
+		noise = lerpf(noise,rng.randf_range(-1,1),0.65 if rock else 0.32)
+		var age := t-0.21 if kind=="door_close" else t
+		var value := 0.0
+		if age>=0:
+			var phase := TAU*age
+			value = (sin(phase*(105 if rock else 154))+0.48*sin(phase*(713 if rock else 337)))*exp(-26*age)
+			value += noise*2.5*exp(-age*(31 if rock else 73))
+			value *= minf(1,age*900)
+		if hinge and t<0.23:
+			var pitch := 265+360*t if kind=="door_open" else 418-340*t
+			var squeak := sin(TAU*t*pitch+0.45*sin(145*t))
+			value = value*0.68+(0.24*squeak+noise*0.32)*sin(PI*t/0.23)
+		pcm.encode_s16(i*2,roundi(clampf(value*8500,-32767,32767)))
+	sound.data = pcm
+	return sound
+
 static var SOUNDS := {
+	"door_open":structure_sound("door_open"),
+	"door_close":structure_sound("door_close"),
+	"timber_hit":structure_sound("timber_hit"),
+	"masonry_hit":structure_sound("masonry_hit"),
 	"witch_beam":beam_pulse(),
 	"hound_roll":preload("res://assets/sounds/dash.wav"),
 	"coal_bite":preload("res://assets/sounds/claw.wav"),

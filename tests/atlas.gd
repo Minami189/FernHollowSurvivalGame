@@ -193,6 +193,8 @@ func run() -> void:
 	f._menu("Workbench")
 	check(ui.rows.has(0) and Book.RECIPES[0].title=="Braided Cord","cord listed at workbench")
 	f._menu("Craft")
+	# Opening the pack can preserve a selected workbench recipe.
+	ui.choice = ui.rows.front()
 	press(KEY_UP)
 	check(ui.first==0 and ui.choice==ui.rows.back(),"filtered list wraps")
 	await capture("Recipes")
@@ -263,7 +265,7 @@ func run() -> void:
 		g._physics_process(0.1)
 		check(tower.warning>0 and foe.life.current==hp,id+" charges before damage")
 		g._physics_process(tower.windup())
-		check(foe.life.current<hp,id+" defends")
+		check(is_equal_approx(hp-foe.life.current,15.0 if id=="burr" else 7.0),id+" defends")
 		if id=="burr":
 			g.damage(tower,200)
 			g._physics_process(1)

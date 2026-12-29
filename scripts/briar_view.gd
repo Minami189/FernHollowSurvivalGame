@@ -23,6 +23,8 @@ var bars := Node2D.new()
 var clock := 0.0
 var pose_age := 0.0
 var motion := preload("res://scripts/remote_motion.gd").new()
+var trail := PackedVector2Array()
+var sample_left := 0.0
 var call_delay := 1.0
 var voice := AudioStreamPlayer2D.new()
 var random := RandomNumberGenerator.new()
@@ -48,8 +50,17 @@ func _process(delta: float) -> void:
 		creature.velocity = motion.velocity
 		creature.swing = maxf(0,creature.swing-delta)
 		if creature.windup>0:
-			creature.windup = maxf(0.0001,creature.windup-delta)
+			creature.windup = maxf(0.0001,creature.windup-delta*creature.attack_multiplier())
 		creature.flash = maxf(0,creature.flash-delta)
+	if creature.has_trait(creature.Traits.Kind.SWIFT):
+		sample_left -= delta
+		if sample_left<=0:
+			sample_left = 0.035
+			if creature.grass_time>0 or (not trail.is_empty() and trail[0].distance_to(creature.position)>50):
+				trail.clear()
+			trail.insert(0,creature.position)
+			if trail.size()>6:
+				trail.resize(6)
 	if DisplayServer.get_name()!="headless" and creature.velocity.length()>1:
 		call_delay -= delta
 		if call_delay <= 0:
@@ -128,31 +139,37 @@ func _draw() -> void:
 					var a := lerpf(begin,end,i*0.1)
 					draw_arc(Vector2.ZERO,radius,a,a+(end-begin)*0.1,4,Color(1,0.95,0.73,1-release),1+i*0.85)
 	draw_set_transform(motion)
+	var cursed: bool = c.has_trait(c.Traits.Kind.CURSED)
+	var bob := roundf(sin(clock*(17 if c.velocity.length()>0 else 4))*(2 if c.species=="frost_maw" else 1))
+	if c.has_trait(c.Traits.Kind.SWIFT):
+		afterimages(motion,bob)
+	if c.has_trait(c.Traits.Kind.EMBER):
+		c.Traits.blaze(self,c,clock,bob,false)
 	var color := Color(Atlas.FAUNA[c.species][8])
 	var boss: bool = c.species in Atlas.BOSSES
 	if boss:
 		preload("res://scripts/guardian_view.gd").paint(self,c,clock)
 	elif c.species in Art.SHAPES:
-		var bob := roundf(sin(clock*(17 if c.velocity.length()>0 else 4))*(2 if c.species=="frost_maw" else 1))
 		var face: float = c.attack_facing if c.windup>0 or c.swing>0 else (-1.0 if c.velocity.x<0 else 1.0)
 		if not wet:
 			draw_rect(Rect2(-14,3,28,6),Color("51342b66"))
 		draw_set_transform(motion,0,Vector2(face,1))
-		draw_body(c.species,8+bob,Color(32,32,32) if c.flash>0 else Color.WHITE,wet)
+		var flash := Color(1.6,1.6,1.6) if cursed else Color(32,32,32)
+		draw_body(c.species+("_cursed" if cursed else ""),8+bob,flash if c.flash>0 else Color.WHITE,wet)
 	else:
 		for side in [-1,1]:
 			if c.species =="skipper":
 				var y := -13+roundf(sin(clock*14)*3)
-				draw_rect(Rect2(side*17-6,y,12,9),color.darkened(0.5))
-				draw_rect(Rect2(side*17-5,y+1,10,6),color.lightened(0.4))
+				draw_rect(Rect2(side*17-6,y,12,9),Color("151515") if cursed else color.darkened(0.5))
+				draw_rect(Rect2(side*17-5,y+1,10,6),Color("eeeeee") if cursed else color.lightened(0.4))
 			elif c.species =="mottle":
 				var h := 7
-				draw_rect(Rect2(side*11-2,-12-h,5,h+6),Color("ffe6ad"))
-				draw_rect(Rect2(side*14-2,-11-h,5,4),Color("e9b670"))
+				draw_rect(Rect2(side*11-2,-12-h,5,h+6),Color.WHITE if cursed else Color("ffe6ad"))
+				draw_rect(Rect2(side*14-2,-11-h,5,4),Color("999999") if cursed else Color("e9b670"))
 		if not wet:
 			draw_rect(Rect2(-16,4,32,7),Color("51342b77"))
 		var walking: bool = c.velocity.length()>1
-		var bob := roundf(sin(clock*18)) if walking else roundf(sin(clock*3.8))
+		bob = roundf(sin(clock*18)) if walking else roundf(sin(clock*3.8))
 		var blink := not walking and fmod(clock,3.7)<0.13
 		var sway := roundf(sin(clock*3.8+0.7)*1.5)
 		for y in BODY.size():
@@ -164,8 +181,10 @@ func _draw() -> void:
 					var tint := Color(COLORS["b" if blink and key=="y" else key])
 					if c.species!="briar" and key in ["o","h","r","a"]:
 						tint = color.darkened(0.35 if key in ["a","r"] else 0.0)
+					if cursed:
+						tint = Art.monochrome(tint)
 					if c.flash>0:
-						tint = Color.WHITE
+						tint = tint.lightened(0.4) if cursed else Color.WHITE
 					if wet and y>=9:
 						tint = tint.lerp(Color("70b29c"),0.45)
 						tint.a = 0.68-(y-9)*0.2
@@ -176,10 +195,58 @@ func _draw() -> void:
 		for side in [-1,1]:
 			draw_rect(Rect2(side*(12+drift)-4,2,8,2),Color("bae2b6bb"))
 			draw_rect(Rect2(side*(16-drift)-3,5,5,1),Color("94c6a9aa"))
+	if c.trait_mask!=0:
+		draw_set_transform(motion)
+		if c.has_trait(c.Traits.Kind.EMBER):
+			c.Traits.blaze(self,c,clock,bob,true)
+		c.Traits.adorn(self,c,clock,bob)
 	draw_set_transform(Vector2.ZERO)
-	if c.origin=="wave":
+	if c.origin=="wave" and c.trait_mask==0:
 		for side in [-1,1]:
 			draw_line(Vector2(side*21,-23),Vector2(side*18,-19),Color("ffbe70"),2)
+
+static var echoes := {}
+
+static func silhouette(id: String) -> Texture2D:
+	if not echoes.has(id):
+		var pixels: Image
+		if id in Art.SHAPES:
+			pixels = Art.sprite(id).get_image()
+			for y in pixels.get_height():
+				for x in pixels.get_width():
+					if pixels.get_pixel(x,y).a>0:
+						pixels.set_pixel(x,y,Color.WHITE)
+		else:
+			pixels = Image.create(23,12,false,Image.FORMAT_RGBA8)
+			for y in BODY.size():
+				for x in BODY[y].length():
+					if BODY[y][x]!=".":
+						pixels.set_pixel(x+4,y,Color.WHITE)
+			if id=="skipper":
+				for x in [0,17]:
+					pixels.fill_rect(Rect2i(x,2,6,5),Color.WHITE)
+			if id=="mottle":
+				for x in [5,16]:
+					pixels.fill_rect(Rect2i(x,2,3,7),Color.WHITE)
+		echoes[id] = ImageTexture.create_from_image(pixels)
+	return echoes[id]
+
+func afterimages(offset: Vector2,bob: float) -> void:
+	var tex := silhouette(creature.species)
+	var facing: float = creature.attack_facing if creature.windup>0 or creature.swing>0 else (-1.0 if creature.velocity.x<0 else 1.0)
+	var pulse := fmod(clock*1.8,1.0)
+	var fiery: bool = creature.has_trait(creature.Traits.Kind.EMBER)
+	var center := Vector2(0,8+bob-tex.get_height())
+	for i: int in [1,0]:
+		var age := (i+pulse)*0.5
+		var lag := Vector2.ZERO
+		if not trail.is_empty():
+			lag = (trail[mini(roundi(age*5),trail.size()-1)]-creature.position)/scale.x
+		var expansion := Vector2(1.36+age*0.58,1.22+age*0.48) if fiery else Vector2.ONE*(1.07+age*0.42)
+		var extent := (tex.get_size()*2*expansion).round()
+		var corner := (center+lag-offset*age-extent*0.5).round()
+		extent.x *= facing
+		draw_texture_rect(tex,Rect2(corner,extent),false,Color("69fff0",0.65*(1-age)))
 
 func draw_body(id: String,foot: float,tint: Color,wet: bool) -> void:
 	if not wet:
@@ -194,12 +261,15 @@ func draw_status() -> void:
 	var boss: bool = c.boss!=null
 	if c.grass_time>0 or c.position.distance_squared_to(c.get_parent().player.position)>(2400000 if c.boss else 1100000):
 		return
-	var max_hp: float = c.stats.health
+	var max_hp: float = c.life.maximum
 	if boss:
 		bars.draw_set_transform(Vector2(0,-60-preload("res://scripts/guardian_view.gd").label_shift(c)))
-	if c.species=="frost_maw":
-		bars.draw_set_transform(Vector2(0,-9))
-	if not boss and (c.alerted or c.life.current < max_hp):
+	if not boss:
+		var lift := 9 if c.species=="frost_maw" else 0
+		if c.trait_mask!=0:
+			lift += 13 if c.has_trait(c.Traits.Kind.EMBER) else 9 if c.has_trait(c.Traits.Kind.FRENZIED) or c.has_trait(c.Traits.Kind.VOLATILE) else 4
+		bars.draw_set_transform(Vector2(0,-lift))
+	if not boss and (c.trait_mask!=0 or c.alerted or c.life.current < max_hp):
 		bars.draw_rect(Rect2(-17,-24,34,5),Color("512442"))
 		bars.draw_rect(Rect2(-16,-23,32*c.life.current/max_hp,3),Color("ff725e"))
 	if c.windup > 0:

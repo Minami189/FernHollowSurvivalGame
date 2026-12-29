@@ -143,8 +143,8 @@ func nearby(records: Dictionary) -> String:
 func nearest_station(kind: String,base := Vector2.INF) -> Vector2:
 	var nearest := base
 	for plant in $"../Garden".plants:
-		if plant.kind==kind and player.position.distance_squared_to(plant.position)<player.position.distance_squared_to(nearest):
-			nearest = plant.position
+		if plant.kind==kind and player.position.distance_squared_to(plant.footprint())<player.position.distance_squared_to(nearest):
+			nearest = plant.footprint()
 	return nearest
 
 func station_distance(kind: String,base: Vector2) -> float:

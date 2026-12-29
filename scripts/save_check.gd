@@ -218,6 +218,11 @@ func valid(data: Variant) -> bool:
 		if not actor is Dictionary or actor.get("species") not in Atlas.FAUNA or not actor.has_all(["route","repath","velocity","boss","origin","den","retreat","reach","warning","recovery","position","home","hp","alerted","windup","target","rest","idle","waypoint","returning","random"]):
 			return false
 		var actor_model: Dictionary = initial.combat.actors.values()[0].duplicate()
+		actor_model.erase("trait_mask")
+		if not preload("res://scripts/night_traits.gd").valid(actor.get("trait_mask",0)):
+			return false
+		if not actor.get("trait_id",0) in preload("res://scripts/night_traits.gd").Kind.values():
+			return false
 		actor_model.erase("hp_cap")
 		actor_model.erase("pursuit_left")
 		if not like(actor,actor_model) or not actor.get("launch_point",actor.position) is Vector2:

@@ -107,4 +107,19 @@ Meals take 5 seconds to cook and 1.35 seconds to eat. Healing stays below a Heal
 | Seafood Gumbo | 55 | 22 |
 | Friendslee Special | 100 | 22 |
 
-Timber walls have 80 HP and doors have 60 HP. A planted Hardened Pumpkin starts with 192 HP. Repairs cost one stone for up to 40 HP. Floors are walkable and enemies ignore them. Night pursuit overrides the normal four-second chase limit for roaming and den giants on the surface. The existing daytime spawning schedule and den creation remain unchanged.
+Stone walls have 150 HP, timber walls have 80 HP and doors have 60 HP. A planted Hardened Pumpkin starts with 192 HP. Repairs cost one wood for a timber wall or door, or one stone for a stone wall. Each restores up to 40 HP. Floors are walkable and enemies ignore them. Night pursuit overrides the normal four-second chase limit for roaming and den giants on the surface. The existing daytime spawning schedule and den creation remain unchanged.
+
+## Night modifiers
+
+Each wave attacker rolls independently for up to three distinct modifiers. This includes all four regular species and each individual in the unlocked regional groups. The first wave on night 1 is plain. Random choices have equal weights within the unlocked pool and cannot repeat on one enemy. Enemy numbers and timing still follow encounter rules.
+
+- At least one starts at 15% plus 4 percentage points per previous night and 5 per previous wave this night, capped at 70%.
+- At least two starts on night 4 at 3% plus 3 points per later night and 1.5 per previous wave, capped at 28%.
+- Three starts on night 9 at 1% plus 1 point per later night and 0.5 per previous wave, capped at 10%.
+- One draw determines the count. At the caps 30% are ordinary, 42% have one modifier, 18% have two and 10% have three.
+
+- Night 1 wave 2 adds Swift (30% faster pursuit only), Regenerating (4% max HP per second while not flashing or transformed), Frenzied (double attack speed, including windup, recovery and attached leech ticks), and Electric (8 damage in a 24 px radius after a 0.36 s warning at the player's position on release).
+
+Planted allies last six full cycles. Packing pauses their timer. Stormbell and Thunder Finch deal 7 per target, including both bounces. Burr Crown and Spine Hound each hit for 15. Enemies focus their first attacker until disengagement or target loss. Direct player hits and players within 90 px take priority, with Shellback taunts overriding both.
+- Night 2 wave 2 adds Ember (three 6-damage sparks) and Volatile (eight 9-damage shards on death). Each volley can hit each target once.
+- Night 3 wave 2 adds Cursed (triple health, double damage, 1.5× sprite and collision size in the open, normal collision near wall panels to fit doors). Each subsequent night starts with the previous final wave's pool.

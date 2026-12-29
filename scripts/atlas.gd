@@ -40,16 +40,18 @@ const ROLES := {
 	"light_plant":"Lantern","balm":"Medic","flare":"Solar",
 	"loom":"Protector","hazel":"Guardian"
 }
+const BELL_DAMAGE := 7.0
+const BURR_DAMAGE := 15.0
 const PLANTED := {
 	"light_plant":"Provides permanent light. Plant it along paths or near allies that need light to work.",
 	"pumpkin":"Blocks approaching enemies and absorbs hits. Plant it in front of fragile allies.",
-	"melon":"Fires seeds at a nearby enemy every 1.15 seconds while lit. Each hit deals 10 damage.",
+	"melon":"Fires seeds at a nearby enemy every 1.15 seconds while lit. Each hit deals 5 damage.",
 	"balm":"Restores 3 HP to you every 2.5 seconds while you are nearby and the plant is lit.",
 	"loom":"Boosts the effects of nearby plants by 5%. The bonus does not stack.",
 	"hazel":"Turns a nearby enemy into grass for 4 seconds, interrupting its attack. Recharges in 20 seconds. Bosses are immune.",
-	"burr":"Four orbiting thorns strike enemies on contact while the plant is lit.",
+	"burr":"While lit, strikes one enemy touching the crown or its thorns for 15 damage every 1.15 seconds.",
 	"reed":"Restores 5 HP to you every 2.5 seconds while you are nearby and the plant is lit.",
-	"bell":"Strikes nearby enemies with lightning for 10 damage per hit, even in darkness.",
+	"bell":"Strikes nearby enemies with lightning for 7 damage per hit, even in darkness.",
 	"coal":"Produces flint every 55 seconds in light. Breathes a stream of fire for 5 seconds at approaching enemies.",
 	"flare":"Provides permanent light. When hit, it releases a growing circle of heat that damages enemies for 5 seconds."
 }
@@ -64,7 +66,7 @@ const SKILLS := {
 	"hazel":"Grass shield • 5 s immunity, 20 s cooldown",
 	"burr":"Rolls for 15 damage and stuns, then stays close during its 10 s cooldown.",
 	"reed":"Heals the player and nearby allies",
-	"bell":"Lightning jumps between up to 3 foes",
+	"bell":"Lightning strikes up to 3 foes for 7 damage each every 1.1 seconds.",
 	"coal":"Bites, latches on and burns foes",
 	"flare":"Lights the way and pulses 18 healing around a mark"
 }
@@ -105,9 +107,9 @@ const FAUNA := {
 	"queen":["Rimefang","veil","pearl",780,65,18,196,53,"67dfca"],
 	"maw":["Pyretusk","fang","cinder",1260,53,33,98,83,"ff743e"]
 }
-const PANELS := ["wall_kit","door_kit"]
+const PANELS := ["wall_kit","stone_wall","door_kit"]
 const FLOORS := ["wood_floor","stone_floor"]
-const KITS := {"wall_kit":"Timber Wall","door_kit":"Timber Door","wood_floor":"Wood Floor","stone_floor":"Stone Floor","kitchen_kit":"Cooking Station","fire_kit":"Campfire","bench_kit":"Workbench","lab_kit":"Deconstructor","chest_kit":"Chest"}
+const KITS := {"wall_kit":"Timber Wall","stone_wall":"Stone Wall","door_kit":"Timber Door","wood_floor":"Wood Floor","stone_floor":"Stone Floor","kitchen_kit":"Cooking Station","fire_kit":"Campfire","bench_kit":"Workbench","lab_kit":"Deconstructor","chest_kit":"Chest"}
 
 # All registered non-boss species join roaming and wave pools.
 const WILD := ["briar","skipper","mottle","quiller"]

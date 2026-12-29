@@ -1,7 +1,7 @@
 extends StaticBody2D
 
 const Atlas = preload("res://scripts/atlas.gd")
-static var HP := {"wall_kit":80.0,"door_kit":60.0,"wood_floor":40.0,"stone_floor":80.0,"kitchen_kit":100.0,"fire_kit":100.0,"bench_kit":100.0,"lab_kit":100.0,"chest_kit":100.0,"post":60.0}
+static var HP := {"wall_kit":80.0,"stone_wall":150.0,"door_kit":60.0,"wood_floor":40.0,"stone_floor":80.0,"kitchen_kit":100.0,"fire_kit":100.0,"bench_kit":100.0,"lab_kit":100.0,"chest_kit":100.0,"post":60.0}
 var traits: Dictionary = {}
 
 static func _static_init() -> void:
@@ -49,15 +49,71 @@ func setup(id: String, hostile: bool) -> void:
 	if id in Atlas.FLOORS or id in Atlas.PANELS:
 		configure_piece(false)
 
+var panel_shift := Vector2.ZERO
+
+# Floors have their own network layer so opening or removing a building
+# never overwrites the floor underneath it.
+func site_key() -> Variant:
+	if kind in Atlas.FLOORS:
+		return Vector3(position.x,position.y,1)
+	return position
+
+func footprint() -> Vector2:
+	return position+panel_shift
+
+func align_edge(offset: Vector2) -> void:
+	if offset==panel_shift:
+		return
+	for shape in get_children():
+		shape.position += offset-panel_shift
+	panel_shift = offset
+	queue_redraw()
+
+var branches := 0
+var bend := 0 # -1 runs north from the corner post, +1 runs south.
+
+func size_panel(vertical: bool) -> void:
+	var body := get_child(0) as CollisionShape2D
+	body.position = panel_shift+Vector2(0,bend*6 if vertical else 0)
+	body.shape.size = Vector2(16,28 if bend else 40) if vertical else Vector2(40,16)
+
 func configure_piece(vertical: bool,opened := false) -> void:
-	angle = PI/2 if vertical else 0.0
+	angle = PI/2 if vertical and kind in Atlas.PANELS else 0.0
 	fuel = 1.0 if opened and kind=="door_kit" else 0.0
 	if kind in Atlas.FLOORS:
 		z_index = -1
 		collision_layer = 0
 	elif kind in Atlas.PANELS:
-		get_child(0).shape.size = Vector2(16,40) if vertical else Vector2(40,16)
+		size_panel(vertical)
 		collision_layer = 0 if fuel>0 else 1
+	queue_redraw()
+
+# Vertical posts carry short horizontal rails at corners and T junctions.
+# Each rail ends at the cell boundary, including when the next cell is a door.
+func snap_panel(mask: int,ghost := false) -> void:
+	var vertical := (mask & 12)!=0 if mask!=0 else angle!=0
+	var sides := (mask & 3) if vertical else 0
+	if vertical!=(angle!=0):
+		configure_piece(vertical,fuel>0)
+	if ghost:
+		collision_layer = 0
+	var turn := 0
+	if sides:
+		turn = -1 if (mask & 12)==4 else 1 if (mask & 12)==8 else 0
+	if sides==branches and turn==bend:
+		return
+	branches = sides
+	bend = turn
+	size_panel(vertical)
+	if not ghost:
+		if get_child_count()==1:
+			var arm := CollisionShape2D.new()
+			arm.shape = RectangleShape2D.new()
+			add_child(arm)
+		var rail := get_child(1) as CollisionShape2D
+		rail.disabled = sides==0
+		rail.position = panel_shift+Vector2(-10 if sides==1 else 10 if sides==2 else 0,0)
+		rail.shape.size = Vector2(40 if sides==3 else 20,16)
 	queue_redraw()
 
 func windup() -> float:
@@ -131,23 +187,13 @@ func charge_particles() -> void:
 		draw_arc(target,86 if kind=="pumpkin" else 24,0,TAU,28,Color(color,0.55),2)
 		draw_arc(target,86 if kind=="pumpkin" else 24,-PI/2,TAU*progress-PI/2,28,color,3)
 	if kind=="bell":
-		for i in 4:
-			var spark := target+Vector2((i%2)*13-7,-fmod(progress*83+i*20,80))
-			draw_rect(Rect2(spark.round(),Vector2(2,7)),Color("b6fcff"))
+		preload("res://scripts/storm_strike.gd").sparks(self,target,progress)
 
 func burr_offset(index: int) -> Vector2:
 	return (Vector2.RIGHT.rotated(angle+index*PI/2)*46).round()
 
 func lightning() -> void:
-	var end := aim-position
-	var points := PackedVector2Array([end])
-	var frame := int(beam*24)
-	for i in range(1,10):
-		points.append(end+Vector2([8,-5,3,-11,7][(i+frame)%5],-i*15))
-	draw_polyline(points,Color("5968e9a3"),9)
-	draw_polyline(points,Color("76eaff"),5)
-	draw_polyline(points,Color("faffed"),2)
-	draw_arc(end,17,0,TAU,16,Color("99f9ff"),2)
+	preload("res://scripts/storm_strike.gd").bolt(self,aim-position,beam)
 
 const FLIGHT_FRACTION := 0.74
 
@@ -213,6 +259,7 @@ func production_meter() -> void:
 
 func _draw() -> void:
 	if kind in Atlas.FLOORS or kind in Atlas.PANELS:
+		draw_set_transform(panel_shift)
 		preload("res://scripts/homestead.gd").paint(self,kind,angle!=0,fuel>0)
 		if hp<maximum:
 			draw_rect(Rect2(-16,10,32,4),Color("392622"))

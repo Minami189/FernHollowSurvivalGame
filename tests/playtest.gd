@@ -32,7 +32,12 @@ func run() -> void:
 	var journal := world.get_node("Journal")
 	var guide := world.get_node("Overlay/Guide")
 	var session := world.get_node("Session")
-	check(not world.testing_enabled() and not world.get_node("Debug").is_processing(),"tools default off")
+	var overlay := world.get_node("Debug")
+	check(not world.testing_enabled() and not overlay.visible,"tools default off")
+	press(KEY_F3)
+	check(overlay.visible,"public performance overlay")
+	press(KEY_F3)
+	check(not overlay.visible,"hide performance overlay")
 	for key in [KEY_F6,KEY_N,KEY_T,KEY_F7]:
 		press(key)
 	guide.grant("axe")

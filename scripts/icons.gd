@@ -2,6 +2,7 @@ extends RefCounted
 
 # Each material has a separate contour color, including stems and tool handles.
 const ART := {
+	"stone_wall":["wwwswwwswww","gggsgggsggg","sssssssssss","gsgggsgggsg","sssssssssss","gggsgggsggg","sssssssssss","gsgggsgggsg"],
 	"wall_kit":[" jb       jb "," jbejbejbejbe"," obeobeobeob "," obbbbbbbbbbo"," oeooeooeooe "," obeobeobeob "," sswsswsswss "],
 	"door_kit":["jjjjjjjjjjj","booooooooob","bojjbejjbob","bobeoebebob","boebebebWob","boebebebhob","bojjbbjjbob","boeeeeeeeob","ss       ss"],
 	"wood_floor":["jjjjjejjjjj","bbobboebbbb","ooooooooooo","jjjejjjjjjj","bbboebbbobb","ooooooooooo","jjjjjjjejjj","bbbbbbboebb"],

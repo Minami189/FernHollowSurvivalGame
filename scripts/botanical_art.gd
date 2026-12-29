@@ -1086,10 +1086,14 @@ WWj         nzzzzzeejjjeznnnnnnzznnnnnzznnnnnnnnn
 static var cache := {}
 static var silhouettes := {}
 
+static func monochrome(color: Color) -> Color:
+	var value := clampf((color.get_luminance()-0.2)*1.55,0.025,1.0)
+	return Color(value,value,value,color.a)
+
 static func sprite(id: String) -> Texture2D:
 	if cache.has(id):
 		return cache[id]
-	var shape: String = SHAPES[id.trim_suffix("_call").trim_suffix("_asleep").trim_suffix("_blink")]
+	var shape: String = SHAPES[id.trim_suffix("_cursed").trim_suffix("_call").trim_suffix("_asleep").trim_suffix("_blink")]
 	var rows := shape.split("\n",false)
 	if id=="maw_call":
 		var trunk := [" owo","owwwb","owyyon"," bowob","  nzez","  nzzzn","   nzeen","    nzzznn","     nzeeznn","      nzzzzznn","        nzeeznn","          nzzzzn"]
@@ -1127,6 +1131,13 @@ static func sprite(id: String) -> Texture2D:
 					else:
 						pixels.set_pixel(x+1,y+1,Color(colors[index+1]))
 					break
+	if id.ends_with("_cursed"):
+		for y in pixels.get_height():
+			for x in pixels.get_width():
+				var ink := pixels.get_pixel(x,y)
+				if ink.a>0:
+					var eye := id in ["frost_maw_cursed","leech_cursed"] and ink==Color("e23d4b")
+					pixels.set_pixel(x,y,Color.WHITE if eye else monochrome(ink))
 	if id in ["stag","queen","maw","maw_call"]:
 		var mask := BitMap.new()
 		mask.create_from_image_alpha(pixels)

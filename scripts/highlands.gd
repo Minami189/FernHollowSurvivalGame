@@ -22,6 +22,10 @@ const GATES := [[1.76,2.75,-0.48],[3.12,1.18],[2.90,2.08]]
 var rocks: Array[Vector2] = []
 var buckets := {}
 var cliffs: Array[Sprite2D] = []
+var rock_index := {}
+var last_cell := Vector2i.MAX
+var last_player := Vector2.INF
+var local_cliffs: Array[int] = []
 var ruin := Vector2.ZERO
 
 func build(world: Node2D,body: StaticBody2D) -> void:
@@ -84,6 +88,7 @@ func crowded(p: Vector2,gap: float) -> bool:
 
 func add_rock(world: Node2D,body: StaticBody2D,p: Vector2,region: int,vault := false,low := false) -> void:
 	var index := rocks.size()
+	rock_index[p] = index
 	rocks.append(p)
 	if world==null:
 		return
@@ -95,6 +100,8 @@ func add_rock(world: Node2D,body: StaticBody2D,p: Vector2,region: int,vault := f
 	shape.radius = RADIUS
 	world._add_shape(body,shape,p)
 	var sprite := Sprite2D.new()
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	sprite.material = world.still_art
 	sprite.texture = VAULT[index%3] if vault else ROCKS[region][index%3]
 	var height := 1.45+0.75*(0.5+0.5*sin(index*14.78))
 	if low:
@@ -144,7 +151,20 @@ func mark_grid(grid: AStarGrid2D) -> void:
 
 
 func reveal_player(p: Vector2) -> void:
-	for i in rocks.size():
+	if last_player==p:
+		return
+	last_player = p
+	var cell := Vector2i((p/200).floor())
+	if cell!=last_cell:
+		for i in local_cliffs:
+			cliffs[i].self_modulate.a = 1.0
+		local_cliffs.clear()
+		for x in range(cell.x-1,cell.x+2):
+			for y in range(cell.y-1,cell.y+2):
+				for rock in buckets.get(Vector2i(x,y),[]):
+					local_cliffs.append(rock_index[rock])
+		last_cell = cell
+	for i in local_cliffs:
 		var offset := rocks[i]-p
 		if absf(offset.x)>78 or offset.y < -23 or offset.y>125:
 			if cliffs[i].self_modulate.a<1.0:

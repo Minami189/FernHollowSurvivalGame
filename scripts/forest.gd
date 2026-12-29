@@ -30,6 +30,7 @@ var scenery: Dictionary = {}
 var tree_wind := ShaderMaterial.new()
 var wet_tree := ShaderMaterial.new()
 var wet_rock := ShaderMaterial.new()
+var still_art := ShaderMaterial.new()
 var wind_seconds := 0.0
 
 func surface_at(point: Vector2) -> String:
@@ -69,6 +70,8 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	tree_wind.shader = preload("res://scripts/tree_wind.gdshader")
+	still_art.shader = tree_wind.shader
+	still_art.set_shader_parameter("rock",true)
 	for mat in [wet_tree,wet_rock]:
 		mat.shader = tree_wind.shader
 		mat.set_shader_parameter("submerged",true)
@@ -117,6 +120,8 @@ func _ready() -> void:
 			var variant: int = x * 7 + y * 11 + x * y * 2 + 1
 			sprite.texture = TREES[(variant + int(x / 3.0)) % 6] if mark == "T" else STONES[variant % 3]
 			sprite.centered = false
+			sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			sprite.material = still_art
 			sprite.offset = Vector2(-44,-71) if mark == "T" else Vector2(-18,-22)
 			sprite.scale = Vector2(2,2)
 			sprite.position = point
@@ -181,6 +186,8 @@ func expand(solids: StaticBody2D) -> void:
 			var crowns: Array = SWAMP if Atlas.flooded(p) or mix<marsh else CINDERS if mix<ash else FIRS if mix>1.0-snow*(1-ash) else TREES
 			sprite.texture = crowns[rng.randi_range(0,5)] if tree else STONES[rng.randi_range(0,2)]
 			sprite.centered = false
+			sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			sprite.material = still_art
 			sprite.offset = Vector2(-44,-71) if tree else Vector2(-18,-22)
 			sprite.scale = Vector2(2,2)
 			sprite.position = p
@@ -239,6 +246,8 @@ func install_objects(solids: StaticBody2D) -> void:
 		var crowns: Array = SWAMP if p.x<$Waters.axis(0,p.y) else [TREES,FIRS,CINDERS][Atlas.region(p)]
 		sprite.texture = crowns[i%6] if tree else STONES[i%3]
 		sprite.centered = false
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		sprite.material = still_art
 		sprite.offset = Vector2(-44,-71) if tree else Vector2(-18,-22)
 		sprite.scale = Vector2(2,2)
 		sprite.position = p
@@ -270,7 +279,7 @@ func _sync_obstacle(key: String) -> void:
 		obstacles[key].disabled = $Foraging.sites[key].wait > 0
 		scenery[key].position = obstacles[key].position
 		var tree: bool = $Foraging.sites[key].id=="wood"
-		scenery[key].material = (wet_tree if tree else wet_rock) if Atlas.wading(obstacles[key].position) else (tree_wind if tree else null)
+		scenery[key].material = (wet_tree if tree else wet_rock) if Atlas.wading(obstacles[key].position) else (tree_wind if tree else still_art)
 		scenery[key].visible = not obstacles[key].disabled
 		$Terrain.queue_redraw()
 

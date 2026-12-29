@@ -12,6 +12,8 @@ func _ready() -> void:
 			tile.scale = Vector2.ONE*2
 			tile.centered = false
 			tile.z_index = -1
+			tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			tile.material = get_parent().still_art
 			add_child(tile)
 
 # This layer has a fixed depth, independent of the player's world Y coordinate.

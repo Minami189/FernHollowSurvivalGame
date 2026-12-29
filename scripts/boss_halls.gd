@@ -83,6 +83,7 @@ func rollback(c: Node2D) -> void:
 		if actor and actor.boss.room.state.get("awake",false):
 			if Atlas.inside(actor,c.player.position):
 				c.player.position = Atlas.RETURN_LADDER if id=="queen" else actor.home+Vector2.DOWN*310
+				c.player.reset_physics_interpolation()
 				c.player.get_node("Camera").reset_smoothing()
 			sleep_again(actor,c)
 	sync(c)
@@ -167,12 +168,14 @@ func travel(c: Node2D) -> bool:
 	if sealing or hero.stun_time>0 or (ice>0 and not Atlas.in_cave(hero.position)):
 		return true
 	hero.position = Atlas.LAIRS[1]+Vector2.UP*36 if Atlas.in_cave(hero.position) else Atlas.RETURN_LADDER-Vector2.DOWN*48
+	hero.reset_physics_interpolation()
 	hero.dash_left = 0
 	hero.recoil = Vector2.ZERO
 	c.field.cancel_use()
 	for pet in c.garden.allies:
 		if c.garden.order!=1:
 			pet.position = hero.position
+			pet.reset_physics_interpolation()
 			pet.focus = ""
 			pet.route.clear()
 			pet.repath = 0

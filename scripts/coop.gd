@@ -385,6 +385,7 @@ func add_survivor(id: int,value: String) -> void:
 
 func make_body(id: int) -> void:
 	var body = Hero.instantiate()
+	body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	body.position = roster[id].pos
 	body.get_node("Desktop").process_mode = Node.PROCESS_MODE_DISABLED
 	body.get_node("Camera").enabled = false
@@ -496,7 +497,7 @@ func local_state() -> Dictionary:
 	for pet in garden.allies:
 		pets.append([pet.kind,pet.position,pet.facing,pet.remaining,pet.mark,pet.flash,pet.tracer,pet.goal,pet.bolts,pet.hp,pet.maximum])
 	var effects := Vector3(hero.shield_time,hero.grass_time,c.implants.roll_left)
-	return {"flame":c.flame_left,"riding":hero.riding,"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
+	return {"passive":garden.order==2,"flame":c.flame_left,"riding":hero.riding,"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func update_player(epoch: int,data: Dictionary) -> void:
@@ -528,6 +529,7 @@ func update_player(epoch: int,data: Dictionary) -> void:
 	var effects: Variant = data.get("effects",Vector3.ZERO)
 	if not effects is Vector3 or not effects.is_finite():
 		return
+	roster[id].passive = data.get("passive",false)==true
 	roster[id].effects = effects.clamp(Vector3.ZERO,Vector3(5,2,7))
 	roster[id].riding = data.get("riding",false)==true
 	roster[id].flame = clampf(data.flame,0,0.51) if data.get("flame") is float else 0.0
@@ -743,6 +745,7 @@ func draw_team() -> void:
 			if views.size()<=i or views[i].kind!=record[0]:
 				var pet = preload("res://scripts/companion.gd").new()
 				pet.kind = record[0]
+				pet.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 				pet.network_motion = preload("res://scripts/remote_motion.gd").new()
 				pet.process_mode = Node.PROCESS_MODE_DISABLED
 				garden.add_child(pet)
@@ -809,6 +812,18 @@ func show_companion_effect(epoch: int,cue: String,point: Vector2,tint: Color) ->
 		$"../Effects".petals(point,cue.trim_prefix("heal_"))
 	else:
 		$"../Effects"._plant_effect(cue,point,tint)
+
+func hit_remote_pet(pet: Node2D,amount: float) -> void:
+	for id in companions:
+		var slot: int = companions[id].find(pet)
+		if slot>=0 and roster.get(id,{}).get("hp",0)>0:
+			wound_pet.rpc_id(id,revision,slot,pet.kind,amount)
+			return
+
+@rpc("authority","call_remote","reliable")
+func wound_pet(epoch: int,slot: int,kind: String,amount: float) -> void:
+	if epoch==revision and slot>=0 and slot<garden.allies.size() and garden.allies[slot].kind==kind:
+		garden.hit_ally(garden.allies[slot],amount)
 
 func remote_pets() -> Array:
 	var pets := []
@@ -877,7 +892,7 @@ func publish() -> void:
 	var s = c.survival
 	var foes := {}
 	for foe in c.enemies:
-		foes[str(foe.name)] = [foe.species,foe.position,foe.velocity,foe.windup,foe.target,foe.swing,foe.life.current,foe.flash,foe.attack_facing,foe.boss.snapshot() if foe.boss else {},foe.origin,foe.giant,foe.life.maximum,foe.grass_time,foe.charge,foe.stunned,foe.attached,foe.home]
+		foes[str(foe.name)] = [foe.species,foe.position,foe.velocity,foe.windup,foe.target,foe.swing,foe.life.current,foe.flash,foe.attack_facing,foe.boss.snapshot() if foe.boss else {},foe.origin,foe.giant,foe.life.maximum,foe.grass_time,foe.charge,foe.stunned,foe.attached,foe.home,foe.trait_mask]
 	var casts := {}
 	for plant in garden.plants:
 		if plant.wild and plant.kind in ["melon","balm"] and (plant.warning>0 or plant.beam>0):
@@ -966,6 +981,7 @@ func state(packet: Array) -> void:
 		var row: Array = foes[id]
 		if not creatures.has(id):
 			creatures[id] = c._spawn(id,row[1],row[0])
+			creatures[id].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		var foe = creatures[id]
 		var view = foe.get_node("View")
 		view.motion.push(packet[0],row[1])
@@ -979,6 +995,7 @@ func state(packet: Array) -> void:
 		foe.flash = row[7]
 		foe.attack_facing = row[8]
 		foe.home = row[17]
+		foe.trait_mask = row[18] if row.size()>18 else 0
 		if foe.boss:
 			foe.boss.restore(row[9],foe)
 			foe.alerted = foe.boss.room.state.get("awake",false)
@@ -1062,18 +1079,19 @@ func sync_world() -> void:
 	var plants := {}
 	var changes := {}
 	for plant in garden.plants:
-		plants[plant.position] = [plant.kind,plant.wild,plant.hp,ceili(plant.fuel)]
+		var site: Variant = plant.site_key()
+		plants[site] = [plant.kind,plant.wild,plant.hp,ceili(plant.fuel)]
 		if not plant.wild and plant.kind in Atlas.FLORA:
-			plants[plant.position].append(ceili(plant.production_left))
-			plants[plant.position].append(plant.decay_at)
+			plants[site].append(ceili(plant.production_left))
+			plants[site].append(plant.decay_at)
 		if garden.piece(plant.kind):
-			plants[plant.position].append(plant.angle!=0)
+			plants[site].append(plant.angle!=0)
 		if plant.kind=="post":
-			plants[plant.position].append(plant.post_on)
+			plants[site].append(plant.post_on)
 		if plant.kind=="chest_kit":
-			plants[plant.position].append(plant.chest_id)
-		if plants[plant.position]!=previous_plants.get(plant.position):
-			changes[plant.position] = plants[plant.position]
+			plants[site].append(plant.chest_id)
+		if plants[site]!=previous_plants.get(site):
+			changes[site] = plants[site]
 	for p in previous_plants:
 		if not plants.has(p):
 			changes[p] = []
@@ -1106,10 +1124,11 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 			f.site_changed.emit(key)
 	var by_point := {}
 	for plant in garden.plants:
-		by_point[plant.position] = plant
-	for p in rows[1]:
-		var info: Array = rows[1][p]
-		var plant = by_point.get(p)
+		by_point[plant.site_key()] = plant
+	for site in rows[1]:
+		var p: Vector2 = Vector2(site.x,site.y)
+		var info: Array = rows[1][site]
+		var plant = by_point.get(site)
 		if plant and (info.is_empty() or plant.kind!=info[0]):
 			garden.remove(plant)
 			plant = null
@@ -1335,20 +1354,20 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 			if pos.distance_to(f.session.fire.position)<=230:
 				fire_origins[id] = f.session.fire.position
 		"move_fire":
-			if f.session.fire.visible and fire_origins.get(id)==f.session.fire.position and pos.distance_to(p)<=230 and pos.distance_to(p)>=30 and garden.valid(p):
+			if f.session.fire.visible and fire_origins.get(id)==f.session.fire.position and pos.distance_to(p)<=230 and pos.distance_to(p)>=30 and garden.valid(p,"fire_kit"):
 				fire_origins.clear()
 				garden.set_fire_position(p)
 				sync_world()
 		"door":
-			if pos.distance_to(p)<=f.station_reach+12:
-				garden.toggle_door(p)
+			if garden.panels.has(p) and pos.distance_to(garden.panels[p].footprint())<=f.station_reach+12:
+				garden.toggle_door(p,id)
 		"shift_hearth":
-			if not stack.get("from") is Vector2 or pos.distance_to(stack.from)>235 or pos.distance_to(p)>230 or not garden.valid(p):
+			if not stack.get("from") is Vector2 or pos.distance_to(stack.from)>235 or pos.distance_to(p)>230 or not garden.valid(p,key):
 				return
 			for plant in garden.plants:
-				if plant.position!=stack.from or plant.wild:
+				if plant.position!=stack.from or plant.wild or (key!="" and key!=plant.kind):
 					continue
-				if garden.breakable(plant) or ((garden.piece(plant.kind) or plant.kind in ["fire_kit","post","chest_kit"]) and not Atlas.flooded(p)):
+				if garden.breakable(plant) or ((plant.kind in Atlas.KITS or plant.kind=="post") and not Atlas.flooded(p)):
 					if garden.piece(plant.kind):
 						plant.configure_piece(amount!=0,plant.fuel>0)
 					plant.position = p
@@ -1373,9 +1392,16 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 		"hit","bell_hit":
 			for actor in c.enemies:
 				if str(actor.name)==key and pos.distance_to(actor.position)<1200:
-					var bell_hit: bool = action=="bell_hit" and roster[id].pets.any(func(pet): return pet[0]=="ghost" and pet[9]>0 and pet[1].distance_to(actor.position)<=450)
+					var pet: Node2D = null
+					if stack.has("slot"):
+						if not stack.slot is int or stack.slot<0 or stack.slot>=companions.get(id,[]).size():
+							return
+						pet = companions[id][stack.slot]
+						if pet.kind!=stack.get("kind","") or pet.hp<=0:
+							return
+					var bell_hit: bool = action=="bell_hit" and pet!=null and pet.kind=="ghost" and pet.position.distance_to(actor.position)<=450
 					c.player = bodies[id]
-					c.strike(actor,clampf(amount,0,1000),true,pos,true,bell_hit)
+					c.strike(actor,clampf(amount,0,1000),pet==null,pet.position if pet else pos,true,bell_hit,pet)
 					c.player = hero
 					break
 		"volcano":
@@ -1388,7 +1414,7 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 					break
 		"plant","remove","repair","fuel","toggle_post":
 			for plant in garden.plants:
-				if plant.position==p and pos.distance_to(p)<1000:
+				if plant.position==p and pos.distance_to(p)<1000 and (plant.kind==key if key!="" else plant.kind not in Atlas.FLOORS):
 					if action=="plant" and plant.wild:
 						garden.damage(plant,clampf(amount,0,1000))
 					elif not plant.wild and pos.distance_to(p)<250:
@@ -1408,10 +1434,12 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 			if key in garden.TYPES and pos.distance_to(p)<250:
 				if not stack.is_empty() and (not journal.check.item(stack) or stack.id!=key or stack.count!=1):
 					return
-				if garden.valid(p) and (key in Atlas.FLORA or not Atlas.flooded(p)):
+				if garden.valid(p,key) and (key in Atlas.FLORA or not Atlas.flooded(p)):
 					var placed = garden.spawn(key,p,false)
 					if garden.piece(key):
 						placed.configure_piece(amount!=0)
+						if key in Atlas.PANELS:
+							garden.fit_panel(placed)
 					if key in Atlas.FLORA:
 						garden.restore_ally(placed,stack)
 				else:

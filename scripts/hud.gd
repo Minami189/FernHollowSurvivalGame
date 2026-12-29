@@ -280,9 +280,9 @@ func _draw() -> void:
 		stamp(mid-255,73,title,MINT,510)
 		var controls := "M Move     H Repair     U Fuel     Del Salvage     Esc Cancel"
 		if garden.active and not garden.moving_fire and garden.piece(id):
-			controls = "R Rotate    Click to snap    Esc Cancel"
+			controls = "Auto-connect    R Rotate free piece    Click to snap" if id in garden.Atlas.PANELS else "Click to lay floor    Esc Cancel"
 		elif target and target.kind in garden.Atlas.PANELS:
-			controls = ("F Open / close    " if target.kind=="door_kit" else "")+"Click with stone to mend    M Move    Del Salvage"
+			controls = ("F or click to toggle    " if target.kind=="door_kit" else "")+("Click with stone" if target.kind=="stone_wall" else "Click with wood")+" to mend    M Move    Del Salvage"
 		elif target and target.kind in garden.Atlas.FLOORS:
 			controls = "M Move    Del Salvage"
 		if target and target.kind=="post":
@@ -345,7 +345,7 @@ func interaction_marker(target: String) -> void:
 	if target=="Door":
 		var door_pin := (world*point+Vector2(0,28 if point.y>garden.player.position.y else -55)).round()
 		Art.panel(self,Rect2(door_pin-Vector2(42,12),Vector2(84,24)),8)
-		Art.label(self,door_pin,"F  •  Door",GOLD,13)
+		Art.label(self,door_pin,"F / Click",GOLD,13)
 		return
 	var height: float = {"Stoke fire":79,"Cook meat":79,"Recover core":83,"Deconstructor":60,"Workbench":49,"Chest":30}.get(target,53)
 	var pin := (world*point-Vector2(0,height*world.x.length()+17+sin(Time.get_ticks_msec()*0.005)*2)).round()

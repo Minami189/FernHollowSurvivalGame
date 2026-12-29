@@ -103,7 +103,7 @@ func slam() -> void:
 	garden.companion_effect("thump",position,Color("ffb44f"))
 	for enemy in garden.targets(self,position,84):
 		if garden.boss_engaged(enemy):
-			garden.hurt_foe(enemy,5,position)
+			garden.hurt_foe(enemy,2.5,position,self)
 
 func tag(enemy: Node2D) -> String:
 	return str(enemy.name) if enemy is CharacterBody2D else "plant"+str(enemy.position)
@@ -123,7 +123,7 @@ func chain(first: Node2D) -> void:
 	for i in 3:
 		hit.append(target)
 		bolts.append(target.position)
-		garden.hurt_foe(target,5,position)
+		garden.hurt_foe(target,Atlas.BELL_DAMAGE,position,self)
 		var next: Node2D
 		for enemy in garden.targets(target,target.position,110):
 			if enemy not in hit and garden.boss_engaged(enemy):
@@ -145,7 +145,7 @@ func fixed_hit(enemy: Node2D,amount: float) -> void:
 	if enemy is StaticBody2D:
 		garden.damage(enemy,amount)
 	else:
-		garden.arena.strike(enemy,amount,false,position,true,kind=="ghost")
+		garden.arena.strike(enemy,amount,false,position,true,kind=="ghost",self)
 
 func ally_hit(loss: float,point: Vector2) -> void:
 	if position.distance_to(point)<=BELL_RADIUS:
@@ -239,7 +239,7 @@ func channel(delta: float) -> bool:
 	if kind=="burr":
 		if offset.length()<32:
 			# Roll strikes use the full base value before ally augments.
-			garden.arena.strike(foe,15.0,false,position)
+			garden.hurt_foe(foe,Atlas.BURR_DAMAGE,position,self)
 			if foe is CharacterBody2D and not foe.boss:
 				foe.stunned = 1.6
 				foe.windup = 0
@@ -254,7 +254,7 @@ func channel(delta: float) -> bool:
 		pulse -= delta
 		if pulse<=0 and offset.length()<=42:
 			pulse = 0.5
-			garden.hurt_foe(foe,3,position)
+			garden.hurt_foe(foe,1.5,position,self)
 			garden.companion_effect("fire",mark,Color("ff7839"))
 	remaining = maxf(0,remaining-delta)
 	return true
@@ -462,7 +462,7 @@ func advance_party(delta: float) -> void:
 						channel(delta)
 						return
 					if kind=="coal":
-						garden.hurt_foe(foe,7,position)
+						garden.hurt_foe(foe,3.5,position,self)
 					garden.companion_effect("coal_bite" if kind=="coal" else "sun_cast",position,Color.WHITE)
 				_:
 					var cue: String = {"melon":"seed_pop","pumpkin":"shell_hit","loom":"entangle","hazel":"grass_spell"}.get(kind,"burr_snap")
@@ -470,7 +470,7 @@ func advance_party(delta: float) -> void:
 					tracer = 0.16
 					if kind=="melon":
 						cooldown = 0.9
-					garden.hurt_foe(foe,14 if Atlas.FLORA[kind][3] in Atlas.BOSSES else 8,position)
+					garden.hurt_foe(foe,7.0 if Atlas.FLORA[kind][3] in Atlas.BOSSES else 4.0,position,self)
 	var strolling: bool = focus=="" and not evading and not melee and garden.player.velocity.length()<5 and position.distance_to(hero)<120
 	travel(anchor,delta,78.0 if strolling else 205.0)
 
