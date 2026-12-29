@@ -92,8 +92,14 @@ func draw_drops(canvas: Node2D) -> void:
 			canvas.draw_line(star-Vector2.UP*3,star+Vector2.UP*3,Color.WHITE,1)
 			canvas.draw_line(star-Vector2.LEFT*2,star+Vector2.LEFT*2,color,1)
 
+func needs_review() -> bool:
+	return not reviewed and not levels.is_empty()
+
+func first_augment() -> bool:
+	return levels.size()==1 and levels.values()[0]==1
+
 func teaching(at: Vector2) -> bool:
-	if reviewed:
+	if reviewed or (not levels.is_empty() and not first_augment()):
 		return false
 	if not levels.is_empty() or not offers.is_empty():
 		return true
@@ -106,7 +112,7 @@ func hint(hud: Control,arena: Node2D) -> void:
 	var point := Vector2(hud.size.x-195,120)
 	var msg := ""
 	var world_arrow := false
-	if not reviewed and not levels.is_empty():
+	if needs_review() and first_augment():
 		msg = "Press L to review your augments"
 	elif not offers.is_empty() and levels.is_empty():
 		point.y = 153
@@ -131,7 +137,7 @@ func hint(hud: Control,arena: Node2D) -> void:
 		hud.draw_colored_polygon(PackedVector2Array([point+Vector2(-12,-8),point+Vector2(-12,8),point]),Color("ffe58c"))
 	var center := Vector2(hud.size.x/2,106)
 	Art.panel(hud,Rect2(center-Vector2(164,16),Vector2(328,32)),12)
-	Art.label(hud,center,msg,Art.CREAM,14)
+	Art.prompt(hud,center,msg,Art.CREAM,14)
 var route: Array = []
 var cleared := 0
 var active := false
@@ -281,6 +287,7 @@ func choose(index: int) -> void:
 		return
 	var key: String = offers.pop_front()[index]
 	levels[key] = levels.get(key,0)+1
+	reviewed = false
 
 func new_route(last: int) -> void:
 	var next := (last+rng.randi_range(1,2))%3
@@ -355,8 +362,8 @@ func tick(arena: Node2D,delta: float) -> void:
 			break
 
 func paint(hud: Control) -> void:
-	if not levels.is_empty():
-		Art.label(hud,Vector2(hud.size.x-92,120),"L   •   Augments",Color("ffdd84"),13)
+	if needs_review():
+		Art.prompt(hud,Vector2(hud.size.x-92,120),"L   •   Augments",Color("ffdd84"),13)
 	var mid := hud.size.x*0.5
 	if celebration>0:
 		var t := 4.0-celebration
@@ -373,4 +380,4 @@ func paint(hud: Control) -> void:
 	if not offers.is_empty():
 		var p := Vector2(hud.size.x-97,153)
 		Art.panel(hud,Rect2(p-Vector2(87,16),Vector2(174,32)),14)
-		Art.label(hud,p,"Y   •   Pick augment",Color("ffdd84"),13)
+		Art.prompt(hud,p,"Y   •   Pick augment",Color("ffdd84"),13)

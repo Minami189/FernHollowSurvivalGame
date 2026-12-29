@@ -129,8 +129,8 @@ var tab := 0
 var dish := ""
 var variation := 0
 const COOK := Rect2(405,396,331,44)
-const PREV := Rect2(405,337,56,32)
-const NEXT := Rect2(680,337,56,32)
+func combo(i: int) -> Rect2:
+	return Rect2(404+(i%3)*114,217+floori(i/3.0)*43,108,38)
 
 func tab_box(i: int,unlocked: bool) -> Rect2:
 	var width := 80 if unlocked else 106
@@ -164,7 +164,10 @@ func gourmet_input(ui: Control,p: Vector2) -> void:
 	var rows: Array = pot.options(dish)
 	if rows.is_empty():
 		return
-	variation = posmod(variation+int(NEXT.has_point(p))-int(PREV.has_point(p)),rows.size())
+	for n in rows.size():
+		if combo(n).has_point(p):
+			variation = n
+			return
 	if COOK.has_point(p) and pot.start(ui.field,dish,rows[variation]):
 		ui.show_page(0)
 
@@ -181,6 +184,10 @@ func gourmet_page(ui: Control,mouse: Vector2) -> void:
 		ui.draw_rect(box,Color("885333" if id==dish else "66422f" if box.has_point(mouse) else "51392c"))
 		icon(ui,id,box.position+Vector2(23,19),1.15,true)
 		text(ui,78,140+i*42,Pack.CATALOG[id].title,15,Art.CREAM)
+		for option in pot.options(id):
+			if pot.can_pay(field.bag,option):
+				text(ui,316,140+i*42,"✓",16,Art.SAGE)
+				break
 		i += 1
 	if dish=="":
 		paragraph(ui,182,"No dishes discovered yet. Gather berries and plant fiber to learn your first recipe.")
@@ -195,25 +202,35 @@ func gourmet_page(ui: Control,mouse: Vector2) -> void:
 	text(ui,477,56,Pack.CATALOG[dish].title,19,Art.INK,260)
 	text(ui,477,82,Pack.description(dish),15,OLIVE)
 	ui.draw_line(Vector2(401,104),Vector2(742,104),Color("bb8950"),1)
-	text(ui,406,132,"INGREDIENTS                                     IN PACK",13,RUST)
+	if rows.size()>1:
+		text(ui,406,129,"Selected ingredients",13,RUST)
+		for n in rows.size():
+			var option: Dictionary = rows[n]
+			var tile := combo(n)
+			var ready: bool = pot.can_pay(field.bag,option)
+			ui.draw_rect(tile,Color("b7cb80") if ready else Color("e6c997"))
+			ui.draw_rect(tile,RUST if variation==n else OLIVE if tile.has_point(mouse) else Color("c09e70"),false,3 if variation==n else 1)
+			var x := tile.position.x+20
+			for key in option:
+				for unit in option[key]:
+					icon(ui,key,Vector2(x,tile.get_center().y),0.92,true)
+					x += 33
+			if not ready:
+				ui.draw_rect(tile.grow(-3),Color("e6c99755"))
+		text(ui,406,205,"Combinations",13,RUST)
+		text(ui,601,205,"Green = ready",13,OLIVE)
+	else:
+		text(ui,406,148,"Ingredients",14,RUST)
 	i = 0
 	for key in price:
-		var y := 163+40*i
 		var count: int = field.bag.total(key)
-		icon(ui,key,Vector2(419,y),1.1,true)
-		text(ui,446,y+5,"%d × %s"%[price[key],Pack.CATALOG[key].title],15)
-		text(ui,680,y+5,str(count),16,OLIVE if count>=price[key] else RUST)
+		var x := 458+i*113
+		var y := 148 if rows.size()>1 else 218
+		icon(ui,key,Vector2(x,y),0.92 if rows.size()>1 else 1.65,true)
+		var title: String = Pack.CATALOG[key].title.trim_suffix(" Meat")
+		var line := "%s %d/%d"%[title,count,price[key]]
+		ui.draw_string(ThemeDB.fallback_font,Vector2(x-55,y+(29 if rows.size()>1 else 46)),line,HORIZONTAL_ALIGNMENT_CENTER,110,12,OLIVE if count>=price[key] else RUST)
 		i += 1
-	var note := "Cook at the station for 5 seconds."
-	if dish=="gumbo":
-		note = "Crab + raw meat + another raw meat, berries or plant fiber. Crab counts as meat."
-	elif dish=="mash":
-		note = "Add a second berry or plant fiber to the mix."
-	paragraph(ui,289,note)
-	if rows.size()>1:
-		button(ui,PREV,"<")
-		button(ui,NEXT,">")
-		text(ui,483,358,"Combination  %d / %d"%[variation+1,rows.size()],14,OLIVE)
 	var label := "Cook meal   •   5 sec"
 	if pot.left>0:
 		label = "Already cooking"

@@ -2,27 +2,29 @@ extends Node2D
 
 const Player = preload("res://scripts/player.gd")
 const COAT := [
-	"....bbbbb....",
-	"...bwwhhhb...",
-	"...bhhhhhb...",
-	"...brrpppb...",
-	".bhhhhhhhahb.",
-	"..baaaaabb...",
-	"...babhbab...",
-	"...bahhhhb...",
-	"..bpppppppb..",
-	".brppwwwprrb.",
-	"bbrrrwwrrrbbb",
-	"babttggttbab.",
-	"babtggggtbab.",
-	".bbttggttbb..",
-	"..btgttgtb...",
-	".bbttbbttbb..",
+	".....bbbbbb....",
+	"....bwwhhhab...",
+	"...bwhhhhaab...",
+	"...bhhaaaasb...",
+	"...bppprrrrb...",
+	".bbwwhhhhhhabb.",
+	"bhhhhaaaaaaaasb",
+	".bbssssssssbbb.",
+	"..bsaffffffsb..",
+	"..bshbfffbfsb..",
+	"..bsaafffaasb..",
+	"...brppppprb...",
+	"...btrrrrptb...",
+	"...btvgggvvb...",
+	"...btvgggvtb...",
+	"...btaashttb...",
+	"...bbttbttbb..."
 ]
 const PALETTE := {
-	"a": Color("e99e70"), "h": Color("ffdc91"), "w": Color("fffade"),
-	"b": Color("402432"), "g": Color("70dbbb"), "t": Color("245050"),
-	"p": Color("e76036"), "r": Color("96382a")
+	"a": Color("dc9552"), "h": Color("ffcc70"), "w": Color("fff0ac"),
+	"b": Color("352331"), "g": Color("64c4a0"), "t": Color("254350"),
+	"p": Color("ff6942"), "r": Color("ab3332"), "s":Color("82402f"),
+	"f":Color("ffd19d"),"v":Color("358784")
 }
 @onready var player: Player = get_parent()
 const Icons = preload("res://scripts/icons.gd")
@@ -58,7 +60,7 @@ func _process(delta: float) -> void:
 	if peer_state.get("riding",player.riding):
 		position.y -= 15+roundf(sin(ripple*2))
 	walking = speed>1.0 and not peer_state.get("riding",player.riding)
-	stride += delta * speed / 6.0
+	stride = fmod(stride+delta*speed/10.5,TAU)
 	queue_redraw()
 
 func grass_shield(front: bool,left: float) -> void:
@@ -158,26 +160,41 @@ func _draw() -> void:
 	if wake>=0:
 		var rise := smoothstep(2.03,2.82,wake)
 		draw_set_transform(Vector2(0,7*(1-rise)),0,Vector2(2,1.3+rise*0.7))
-	for side in [-1, 1]:
+	var trail := -1 if player.aim.x>0 else 1
+	var bob := -1 if (walking and absf(step)<1 or not walking and sin(ripple*0.48)>0.78) else 0
+	for side in [-1,1]:
+		var lift: float = step*side
+		var foot := Vector2(side*3-2,1+lift)
 		if wet:
 			draw_rect(Rect2(side*3-2,1,4,3),Color("224d5180"))
-			continue
-		draw_rect(Rect2(side * 3 - 2, 1 + step * side, 4,5), PALETTE.b)
-		draw_rect(Rect2(side * 3 - 1, 4 + step * side, 3,1), PALETTE.a)
-	var trail := -1 if player.aim.x > 0 else 1
-	for i in 8:
-		var y := roundf(sin(i * 0.4 + stride * 0.3) * 1.5) - 6 + floorf(i / 5.0)
-		draw_rect(Rect2((4 + i) * trail,y,1,3), PALETTE.r)
-		draw_rect(Rect2((4 + i) * trail,y,1,1), PALETTE.p)
-	for y in COAT.size():
-		for x in COAT[y].length():
-			if COAT[y][x] != ".":
-				draw_rect(Rect2(x-6,y-14,1,1).grow(0.5),PALETTE.b)
+		else:
+			draw_rect(Rect2(foot,Vector2(4,5)),PALETTE.b)
+			draw_rect(Rect2(foot+Vector2(1,1),Vector2(2,2)),PALETTE.t)
+			draw_rect(Rect2(foot+Vector2(1,3),Vector2(3,1)),PALETTE.s)
+			draw_rect(Rect2(foot+Vector2(2,3),Vector2(1,1)),PALETTE.a)
+		var arm := Vector2(side*5-1,-5+roundf(-lift*0.55)+bob)
+		draw_rect(Rect2(arm,Vector2(3,6)),PALETTE.b)
+		draw_rect(Rect2(arm+Vector2(0,1),Vector2(2,2)),PALETTE.v)
+		draw_rect(Rect2(arm+Vector2(1,4),Vector2(1,1)),PALETTE.f)
+	for i in 9:
+		var y := roundf(sin(i*0.55-ripple*1.4)*(1.0 if walking else 0.55))-5+bob+floorf(i/6.0)
+		draw_rect(Rect2((4+i)*trail,y,1,3),PALETTE.r)
+		draw_rect(Rect2((4+i)*trail,y,1,1),PALETTE.p)
+	var blink := ripple>6.02 and not walking
+	var away := player.aim.y < -0.78
 	for y in COAT.size():
 		for x in COAT[y].length():
 			var key: String = COAT[y][x]
-			if key != ".":
-				draw_rect(Rect2(x - 6,y - 14,1,1), PALETTE[key])
+			if key==".":
+				continue
+			if away and y in [8,9,10] and key!="." and x>=4 and x<=10:
+				key = "s" if (x+y)%4!=0 else "b"
+			elif y==9 and x in [5,9] and blink:
+				key = "s"
+			var lean := -trail if y<11 and absf(player.aim.x)>0.6 else 0
+			if away and y in [13,14,15] and x>=5 and x<=9:
+				key = "a" if y==13 or (y==14 and x==7) else "s"
+			draw_rect(Rect2(x-7+lean,y-15+bob,1,1),PALETTE[key])
 	if wake>=0:
 		return
 	if wet:

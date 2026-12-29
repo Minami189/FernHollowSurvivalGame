@@ -272,6 +272,10 @@ func run() -> void:
 		await capture("Blessings")
 		key(KEY_1)
 		check(not paused and t.offers.is_empty(),"take one blessing")
+		check(t.needs_review(),"new blessing shows L reminder")
+		key(KEY_L)
+		key(KEY_L)
+		check(not t.needs_review(),"review clears reminder after closing")
 	check(t.route.size()==3,"arenas unlock")
 	for i in 3:
 		p.position = Atlas.LAIRS[t.route[0]]

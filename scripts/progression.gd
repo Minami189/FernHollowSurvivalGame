@@ -77,22 +77,53 @@ func camps(v: Node2D) -> void:
 		v.draw_set_transform(sites[i])
 		var ink := Color("452e28")
 		var cloth := Color(["d29858","9da767","9fbeca","d8794c","e8b956"][i])
-		v.draw_rect(Rect2(-44,1,89,10),Color("41292366"))
-		for row in 13:
-			var span := 4+row*2
-			v.draw_rect(Rect2(-span,-48+row*4,span*2+20,5),ink)
-			v.draw_rect(Rect2(3,-47+row*4,span+15,4),cloth.darkened(0.25))
-			v.draw_rect(Rect2(-span+2,-47+row*4,span-2,4),cloth)
+		# Raised ridge, a recessed open fly and a pitched side panel.
+		var shade := cloth.darkened(0.29)
+		var sun := cloth.lightened(0.36)
+		v.draw_set_transform(sites[i],0,Vector2(2,2))
+		v.draw_rect(Rect2(-24,0,49,5),Color("462e2855"))
+		v.draw_rect(Rect2(-17,-1,37,4),ink)
+		for row in 26:
+			var y := row-24
+			var half := 1+floori(row*0.46)
+			var right := 12+floori(row*0.42)
+			var ridge := -7+half
+			v.draw_rect(Rect2(-7-half,y,right+8+half,1),ink)
+			if row==0:
+				continue
+			v.draw_rect(Rect2(ridge,y,right-ridge,1),shade)
+			v.draw_rect(Rect2(ridge,y,1,1),sun)
+			for seam in [6,14]:
+				v.draw_rect(Rect2(ridge+seam,y,1,1),cloth)
+			if row%7!=0:
+				v.draw_rect(Rect2(right-2,y,1,1),shade.darkened(0.22))
+			v.draw_rect(Rect2(-7-half+1,y,half*2-1,1),cloth)
+			v.draw_rect(Rect2(-7-half+1,y,1,1),sun)
 			if row>5:
-				v.draw_rect(Rect2(-row,-47+row*4,row+3,4),ink)
-		v.draw_rect(Rect2(-40,-21,6,30),ink)
-		v.draw_rect(Rect2(-43,-27,13,11),Color("ffc977"))
-		v.draw_rect(Rect2(13,-12,25,18),ink)
-		v.draw_rect(Rect2(15,-10,21,14),Color("a3633e"))
+				var gap := floori((row-5)*0.34)
+				v.draw_rect(Rect2(-7-gap,y,1+gap*2,1),ink)
+				v.draw_rect(Rect2(-8-gap,y,1,1),sun)
+				v.draw_rect(Rect2(-6+gap,y,1,1),shade)
+				if row>=19:
+					v.draw_rect(Rect2(-6-gap,y,2*gap-1,1),Color("784130" if row<23 else "a35938"))
+		v.draw_rect(Rect2(-7,-24,20,1),sun)
+		for post in [-7,12]:
+			v.draw_rect(Rect2(post,-26,2,3),ink)
+			v.draw_rect(Rect2(post,-26,1,2),Color("c58b54"))
+		for j in 20:
+			v.draw_rect(Rect2(-11-floori(j*0.72),-17+j,1,1),Color("f1d49a"))
+		v.draw_rect(Rect2(-25,0,2,5),ink)
+		v.draw_rect(Rect2(6,-4,13,9),ink)
+		v.draw_rect(Rect2(7,-3,11,7),Color("99512e"))
+		for y in [-3,0,3]:
+			v.draw_rect(Rect2(7,y,11,1),Color("d99048"))
+		for x in [8,16]:
+			v.draw_rect(Rect2(x,-3,1,7),ink)
 		if not state.has(i+20):
-			v.draw_rect(Rect2(19,-17,14,17),Color("ffedaa"))
-			v.draw_rect(Rect2(22,-14,8,3),ink)
-			v.draw_rect(Rect2(22,-9,5,2),ink)
+			v.draw_rect(Rect2(10,-9,6,9),ink)
+			v.draw_rect(Rect2(11,-8,4,7),Color("ffec96"))
+			v.draw_rect(Rect2(12,-6,2,4),Color("fff9d6"))
+			v.draw_rect(Rect2(12,-10,2,1),ink)
 	v.draw_set_transform(Vector2.ZERO)
 
 func markers(ui: Control,exploration: RefCounted) -> void:

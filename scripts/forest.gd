@@ -38,6 +38,13 @@ func surface_at(point: Vector2) -> String:
 		return "wade"
 	return "dirt" if Atlas.trail_distance(point)<32 else "grass"
 
+const TREE_SIZE := 176.0
+const TREE_FOOT := Vector2(88,142)
+
+func anchor_scenery(sprite: Sprite2D,tree: bool) -> void:
+	sprite.scale = Vector2.ONE*(TREE_SIZE/sprite.texture.get_width() if tree else 2.0)
+	sprite.offset = -TREE_FOOT/sprite.scale if tree else Vector2(-18,-22)
+
 const FIRS = [
 	preload("res://assets/fir0.png"),
 	preload("res://assets/fir1.png"),
@@ -122,8 +129,7 @@ func _ready() -> void:
 			sprite.centered = false
 			sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			sprite.material = still_art
-			sprite.offset = Vector2(-44,-71) if mark == "T" else Vector2(-18,-22)
-			sprite.scale = Vector2(2,2)
+			anchor_scenery(sprite,mark=="T")
 			sprite.position = point
 			if mark=="T":
 				sprite.material = tree_wind
@@ -188,8 +194,7 @@ func expand(solids: StaticBody2D) -> void:
 			sprite.centered = false
 			sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			sprite.material = still_art
-			sprite.offset = Vector2(-44,-71) if tree else Vector2(-18,-22)
-			sprite.scale = Vector2(2,2)
+			anchor_scenery(sprite,tree)
 			sprite.position = p
 			if Atlas.wading(p):
 				sprite.material = wet_tree if tree else wet_rock
@@ -248,8 +253,7 @@ func install_objects(solids: StaticBody2D) -> void:
 		sprite.centered = false
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		sprite.material = still_art
-		sprite.offset = Vector2(-44,-71) if tree else Vector2(-18,-22)
-		sprite.scale = Vector2(2,2)
+		anchor_scenery(sprite,tree)
 		sprite.position = p
 		if tree:
 			sprite.material = tree_wind
@@ -292,7 +296,33 @@ func _add_shape(body: StaticBody2D, shape: Shape2D, point: Vector2) -> Collision
 
 
 
-const TREES = [
+# Remap the six plains crowns once. Cool shadows, sunlit yellow-green tops.
+const LEAF_RAMP := {
+	"202419":"343820", "303925":"45532c", "45502d":"637438",
+	"606c38":"809544", "849046":"a1b451", "a7ab57":"c4cb68", "cac969":"e5dc86",
+	"2c1a19":"442825", "4b2921":"62382a", "703c2c":"8b5132", "915136":"b17042"
+}
+static var TREES: Array = []
+
+static func _static_init() -> void:
+	var ramp := {}
+	for key in LEAF_RAMP:
+		ramp[Color(key).to_rgba32()] = Color(LEAF_RAMP[key])
+	for source in CROWNS:
+		var pixels: Image = source.get_image()
+		if pixels==null:
+			TREES.append(source)
+			continue
+		if pixels.is_compressed():
+			pixels.decompress()
+		for y in pixels.get_height():
+			for x in pixels.get_width():
+				var key := pixels.get_pixel(x,y).to_rgba32()
+				if ramp.has(key):
+					pixels.set_pixel(x,y,ramp[key])
+		TREES.append(ImageTexture.create_from_image(pixels))
+
+const CROWNS = [
 	preload("res://assets/crown0.png"),
 	preload("res://assets/crown1.png"),
 	preload("res://assets/crown2.png"),

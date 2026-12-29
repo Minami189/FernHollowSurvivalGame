@@ -101,7 +101,7 @@ func paint(ui: Control) -> void:
 			Art.label(ui,p,"+" if lv>i else str(i+1),tint,21)
 		Art.label(ui,p+Vector2(-radius-27,0),"Lv %d"%(i+1),tint,12)
 	icon(ui,weapon.id,Vector2(-312,-26),6.5)
-	Art.label(ui,Vector2(-310,60),"Right-click or Esc to close",Art.CREAM,12)
+	Art.prompt(ui,Vector2(-310,60),"Right-click or Esc Close",Art.CREAM,12)
 	Art.label(ui,Vector2(-211,144),Pack.description(weapon.id,ui.get_node("../../Combat").trials.attack_rate()),Art.CREAM,14)
 	var ratio: float = 1.0 if lv==4 else float(weapon.get("xp",0)-I.XP[lv])/(I.XP[lv+1]-I.XP[lv])
 	ui.draw_rect(Rect2(-390,162,356,6),Art.INK)

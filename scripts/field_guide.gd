@@ -12,7 +12,7 @@ func request(output: String) -> void:
 var goal := Vector2.INF
 var message := ""
 var material := ""
-const DASH_TIP := "Press Space while moving to dash and dodge attacks"
+const DASH_TIP := "Space  •  Dash while moving"
 var wait := 0.0
 
 func point(text: String,destination := Vector2.INF) -> void:
@@ -271,9 +271,9 @@ func paint(hud: Control,g: Node) -> void:
 		preload("res://scripts/icons.gd").paint(hud,material)
 		hud.draw_set_transform(Vector2.ZERO)
 		label.x += 15
-	Art.label(hud,label,title,Art.CREAM,14)
+	Art.prompt(hud,label,title,Art.CREAM,14)
 	if extra:
-		Art.label(hud,Vector2(center.x,39),DASH_TIP,Color("ffcc84"),13)
+		Art.prompt(hud,Vector2(center.x,39),DASH_TIP,Color("ffcc84"),13)
 	if message.is_empty():
 		return
 	var spot := Vector2.INF

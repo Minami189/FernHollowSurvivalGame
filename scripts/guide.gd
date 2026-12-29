@@ -9,7 +9,51 @@ const MINT := Art.SAGE
 const GOLD := Color("ffda87")
 const DIM := Color("d8c5ae")
 const PAPER := Art.PANEL
-const MAP := Rect2(217,65,346,346)
+var MAP := Rect2(0,0,480,480)
+var magnification := 8.0
+var dragging_map := false
+var map_hint := ""
+
+func frame_map(anchor: Vector2,at: Vector2) -> void:
+	var extent := Vector2.ONE*(size.y-88)*magnification
+	var margin := ((size-extent)*0.5).max(Vector2(38,48))
+	MAP = Rect2((at-anchor*extent).clamp(size-margin-extent,margin),extent)
+	queue_redraw()
+
+func center_map() -> void:
+	frame_map((Atlas.surface(garden.player.position)-Atlas.BOUNDS.position)/Atlas.BOUNDS.size,size*0.5)
+
+func map_button(i: int) -> Rect2:
+	return Rect2(size.x-53,13+i*43,39,36)
+
+func navigate_map(event: InputEventMouse) -> void:
+	if event is InputEventMouseMotion:
+		if dragging_map:
+			frame_map(Vector2.ZERO,MAP.position+event.relative)
+		queue_redraw()
+		return
+	if not event is InputEventMouseButton:
+		return
+	if not event.pressed:
+		dragging_map = false
+		return
+	var p := event.position
+	var zoom_step := int(event.button_index==MOUSE_BUTTON_WHEEL_UP)-int(event.button_index==MOUSE_BUTTON_WHEEL_DOWN)
+	if event.button_index==MOUSE_BUTTON_LEFT:
+		for i in 4:
+			if map_button(i).has_point(p):
+				match i:
+					0: show_page(0)
+					1: zoom_step = 1
+					2: zoom_step = -1
+					3: center_map()
+				p = size*0.5
+				break
+		if zoom_step==0:
+			dragging_map = true
+	if zoom_step:
+		magnification = clampf(magnification*pow(1.35,zoom_step),1,16)
+		frame_map((p-MAP.position)/MAP.size,p)
 @onready var garden := $"../../Garden"
 @onready var arena := $"../../Combat"
 @onready var field := $"../../Foraging"
@@ -53,6 +97,17 @@ func category(id: String) -> String:
 	return "Parts"
 
 func _ready() -> void:
+	# Paused menus still animate key presses without repainting the atlas every frame.
+	var hints := Timer.new()
+	hints.wait_time = 0.18
+	hints.autostart = true
+	hints.timeout.connect(func():
+		if page in [1,3,4,6]:
+			queue_redraw())
+	add_child(hints)
+	resized.connect(func():
+		if page==1:
+			center_map())
 	set_process(false)
 	var groups := {"Gear":[],"Food":[],"Ally":[],"Parts":[]}
 	for id in Pack.CATALOG:
@@ -92,6 +147,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func origin() -> Vector2:
+	if page==1:
+		return Vector2.ZERO
 	return (size*0.5-Vector2(390,241)).floor()
 
 func open_settings() -> void:
@@ -117,6 +174,9 @@ func show_page(value: int) -> void:
 	if value!=3:
 		inspected = null
 	page = value
+	dragging_map = false
+	if page==1:
+		center_map()
 	status = ""
 	get_tree().paused = page!=0 and not get_node("../..").online
 	queue_redraw()
@@ -145,6 +205,15 @@ var offset_cards := 0
 var book := preload("res://scripts/field_book.gd").new()
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F11:
+		var window := get_window()
+		window.mode = Window.MODE_WINDOWED if window.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		get_viewport().set_input_as_handled()
+		return
+	if page==1 and event is InputEventMouse and not (event is InputEventMouseButton and event.shift_pressed and event.button_index==MOUSE_BUTTON_LEFT):
+		navigate_map(event)
+		get_viewport().set_input_as_handled()
+		return
 	if page in [7,8]:
 		book.input(self,event)
 		queue_redraw()
@@ -379,7 +448,7 @@ func landscape() -> void:
 		var image: Image = preload("res://assets/woodlands.png").get_image()
 		if image.is_compressed():
 			image.decompress()
-		image.resize(int(MAP.size.x),int(MAP.size.y),Image.INTERPOLATE_TRILINEAR)
+		image.resize(1440,1440,Image.INTERPOLATE_TRILINEAR)
 		atlas_texture = ImageTexture.create_from_image(image)
 	draw_texture_rect(atlas_texture,MAP,false,Color("e7dbcd"))
 	for trail in Atlas.TRAILS:
@@ -399,7 +468,7 @@ func landscape() -> void:
 	var occupied := {}
 	for stone in field.get_parent().highlands.rocks:
 		var p := project(stone)
-		if not MAP.grow(-5).has_point(p):
+		if not Rect2(Vector2.ZERO,size).has_point(p) or not MAP.grow(-4).has_point(p):
 			continue
 		var key := Vector2i((p/16).floor())
 		if occupied.has(key):
@@ -415,9 +484,9 @@ const Avatar = preload("res://scripts/avatar.gd")
 
 func map_head(center: Vector2,accent := Color.WHITE) -> void:
 	# Reuse the hat, face and scarf rows of the in-world avatar.
-	var top := center.round()-Vector2(13,9)
+	var top := center.round()-Vector2(15,11)
 	for outline in [true,false]:
-		for y in 9:
+		for y in 11:
 			for x in Avatar.COAT[y].length():
 				var pixel: String = Avatar.COAT[y][x]
 				if pixel==".":
@@ -457,131 +526,92 @@ func map_party(net: Node) -> void:
 			Art.label(self,marker-Vector2(0,19),peer.username,tint,12)
 	map_head(you)
 
+func landmark(world: Vector2,icon: String,title: String) -> void:
+	var p := project(world).round()
+	if not Rect2(Vector2.ZERO,size).grow(15).has_point(p):
+		return
+	var delta := p-project(garden.player.position)
+	if delta.length()<32:
+		var offset := delta.normalized() if delta.length()>0 else Vector2.LEFT
+		var marker := p+offset*(32-delta.length())
+		draw_line(p,marker,Art.BRASS,2)
+		p = marker.round()
+	var hot := p.distance_to(get_local_mouse_position())<14
+	draw_circle(p,13,GOLD if hot else Color("926a49"))
+	draw_circle(p,11.5,Art.INK)
+	Art.glyph(self,icon,p,2)
+	if hot:
+		map_hint = title
+
 func draw_map() -> void:
 	var exploration: RefCounted = $"../../Journal".exploration
 	exploration.visit(garden.player.position)
-	text_at(30,40,"FOREST ATLAS",MINT,22)
-	text_at(225,38,"%.1f%% explored" % (100.0*exploration.explored/exploration.COUNT),GOLD,14)
-	text_at(470,38,"V   Close     •     F6   Test guide" if get_node("../..").testing_enabled() else "V   Close")
-	var water := $"../../Waters"
+	draw_rect(Rect2(Vector2.ZERO,size),Color("2e2424"))
+	map_hint = ""
 	landscape()
-	draw_texture_rect(exploration.fog(),Rect2(MAP.position-Vector2.ONE,MAP.size+Vector2(2,4)),false)
-	for i in range(1,6):
-		var x := MAP.position.x+i*MAP.size.x/6
-		draw_line(Vector2(x,MAP.position.y),Vector2(x,MAP.end.y),Color("fff1bd0e"))
-	for i in range(1,6):
-		var y := MAP.position.y+i*MAP.size.y/6
-		draw_line(Vector2(MAP.position.x,y),Vector2(MAP.end.x,y),Color("fff1bd0e"))
-	text_at(55,116,"RIVER FORDS",GOLD,14)
-	text_at(594,116,"REGIONS",GOLD,14)
-	for i in 3:
-		text_at(594,162+i*55,Atlas.REGIONS[i] if water.opened[i] else "Unknown",MINT if water.opened[i] else DIM,14)
-		if water.opened[i]:
-			text_at(594,180+i*55,"Guardian defeated" if water.trophies[i] else "Guardian active",DIM,12)
-	var compass := Vector2(724,32)
-	draw_circle(compass,19,Color("322322ca"))
-	draw_arc(compass,16,0,TAU,36,Art.BRASS,1.5)
-	for i in 4:
-		var d := Vector2.UP.rotated(i*PI/2)
-		var tip := compass+d*(19 if i==0 else 14)
-		draw_colored_polygon(PackedVector2Array([compass+d.orthogonal()*4,tip,compass-d.orthogonal()*4]),GOLD if i==0 else DIM)
-		draw_colored_polygon(PackedVector2Array([compass+d.orthogonal()*4,tip,compass]),Art.BRASS)
-	draw_circle(compass,3,PAPER)
-	draw_rect(MAP.grow(2),Color("896644"),false,4)
-	draw_rect(MAP.grow(1),GOLD,false,1)
-	for corner in [MAP.position,MAP.end,Vector2(MAP.end.x,MAP.position.y),Vector2(MAP.position.x,MAP.end.y)]:
-		draw_circle(corner,5,PAPER)
-		draw_circle(corner,3,GOLD)
+	draw_texture_rect(exploration.fog(),MAP,false)
+	draw_rect(MAP,Art.BRASS,false,2)
+	var water := $"../../Waters"
 	for i in water.fords.size():
-		if not exploration.known(water.fords[i]):
-			continue
-		var dock := project(water.fords[i])
-		draw_rect(Rect2(dock-Vector2(6,6),Vector2(12,12)),PAPER)
-		draw_rect(Rect2(dock-Vector2(4,4),Vector2(8,8)),MINT if i==0 else GOLD)
-		var name_at := Vector2(47,162+[1,0][i]*55)
-		draw_line(name_at+Vector2(128,-4),dock,Color("e7dbcd80"),1)
-		text_at(57,int(name_at.y)+18,["Wide shallows","Guarded vault"][i],DIM,12)
-		draw_string(ThemeDB.fallback_font,name_at,water.NAMES[i],HORIZONTAL_ALIGNMENT_CENTER,120,14,MINT if i==0 else GOLD)
+		if exploration.known(water.fords[i]):
+			landmark(water.fords[i],"ford",water.NAMES[i]+(" • Safe" if i==0 else " • Risky"))
 	for plant in garden.plants:
 		if not exploration.known(plant.position):
 			continue
-		draw_circle(project(plant.position),2.2,Color("424529"))
-		draw_circle(project(plant.position),1.45,Color("fff4aa") if plant.wild else MINT)
-	for den in $"../../Wilderness".dens:
-		if den.hp<=0 or den.species=="axolotl" or not exploration.known(den.pos):
-			continue
-		var center := project(den.pos)
-		draw_circle(center,5,PAPER)
-		draw_circle(center,3,MINT)
-	for actor in arena.enemies:
-		if actor.species in Atlas.BOSSES and exploration.known(actor.position):
-			var point := project(actor.position)
-			draw_circle(point,9,Color("852640"))
-			draw_string(ThemeDB.fallback_font,point+Vector2(-5,5),"☠",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color.WHITE)
-	for i in 3:
-		var p: Vector2 = [Vector2(242,131),Vector2(417,112),Vector2(462,332)][i]
-		if not exploration.known(Atlas.BOUNDS.position+(p-MAP.position)/MAP.size*Atlas.BOUNDS.size):
-			continue
-		draw_string_outline(ThemeDB.fallback_font,p,Atlas.REGIONS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,16,4,PAPER)
-		text_at(int(p.x),int(p.y),Atlas.REGIONS[i],Color.WHITE,16)
-	arena.trials.progress.markers(self,exploration)
-	for grove in Atlas.GROVES:
-		if not exploration.known(grove):
-			continue
-		var v := project(grove)
-		draw_colored_polygon(PackedVector2Array([v+Vector2(0,-6),v+Vector2(5,0),v+Vector2(0,6),v+Vector2(-5,0)]),GOLD)
+		if plant.kind=="fire_kit":
+			landmark(plant.position,"flame","Campfire")
+		elif plant.kind in Atlas.FLORA:
+			var point := project(plant.position)
+			draw_circle(point,3,Art.INK)
+			draw_circle(point,2,GOLD if plant.wild else MINT)
+			if point.distance_to(get_local_mouse_position())<6:
+				map_hint = Atlas.FLORA[plant.kind][0]
 	var wild := $"../../Wilderness"
+	for den in wild.dens:
+		if den.hp>0 and den.species!="axolotl" and exploration.known(den.pos):
+			landmark(den.pos,"den",Atlas.FAUNA[den.species][0]+" den")
+	for grove in Atlas.GROVES:
+		if exploration.known(grove):
+			landmark(grove,"grove","Grove")
+	var progress = arena.trials.progress
+	for site in progress.LANDINGS:
+		if exploration.known(site):
+			landmark(site,"ford","Ferry")
+	for i in progress.sites.size():
+		var site: Vector2 = progress.sites[i]
+		if exploration.known(site):
+			landmark(site,"camp",progress.NAMES[i]+(" • Searched" if progress.state.has(20+i) else ""))
 	for i in Atlas.VAULTS.size():
 		if exploration.known(Atlas.VAULTS[i]) and wild.awakened[i] and not wild.looted[i]:
-			var marker := project(Atlas.VAULTS[i])
-			draw_rect(Rect2(marker-Vector2(7,5),Vector2(14,11)),PAPER)
-			draw_rect(Rect2(marker-Vector2(5,3),Vector2(10,7)),GOLD)
-			draw_rect(Rect2(marker-Vector2(1,2),Vector2(2,4)),PAPER)
+			landmark(Atlas.VAULTS[i],"loot","Treasure")
 	if not field.core_taken and exploration.known(field.ruin_position):
-		var lab := project(field.ruin_position)
-		draw_circle(lab,7,PAPER)
-		draw_circle(lab,4,MINT)
-		draw_string(ThemeDB.fallback_font,lab+Vector2(-44,25),"Old lab",HORIZONTAL_ALIGNMENT_RIGHT,72,14,Color.WHITE)
-	var fires := [garden.session.fire.position] if garden.session.fire.visible else []
-	for plant in garden.plants:
-		if plant.kind=="fire_kit":
-			fires.append(plant.position)
-	for hearth in fires:
-		if not exploration.known(hearth):
-			continue
-		var fire := project(hearth)
-		draw_circle(fire,7,PAPER)
-		draw_colored_polygon(PackedVector2Array([fire+Vector2(-4,4),fire+Vector2(1,-6),fire+Vector2(4,4)]),GOLD)
+		landmark(field.ruin_position,"lab","Old lab")
+	for actor in arena.enemies:
+		if actor.boss and exploration.known(actor.position):
+			landmark(actor.position,"danger",Atlas.FAUNA[actor.species][0])
+	if garden.session.fire.visible and exploration.known(garden.session.fire.position):
+		landmark(garden.session.fire.position,"flame","Campfire")
+	if not arena.trials.route.is_empty():
+		draw_arc(project(Atlas.LAIRS[arena.trials.route[0]]),16,0,TAU,24,GOLD,3)
 	var net = arena.coop
 	map_party(net)
 	for mark in net.pings if net!=null else local_pings:
 		ping_arrow(project(mark.point),Vector2.DOWN,mark,0.74)
-	for i in 7:
-		var point := Vector2(42+100*i,434)
-		var ink: Color = [GOLD,MINT,GOLD,MINT,Color("d65255"),GOLD,Color.WHITE][i]
-		if i<2:
-			draw_rect(Rect2(point-Vector2(4,4),Vector2(8,8)),ink)
-		elif i in [2,5]:
-			var shape := PackedVector2Array([point+Vector2(0,-6),point+Vector2(5,4),point+Vector2(-5,4)])
-			if i==2:
-				shape = PackedVector2Array([point+Vector2(0,-6),point+Vector2(5,0),point+Vector2(0,6),point+Vector2(-5,0)])
-			draw_colored_polygon(shape,ink)
-		elif i==6:
-			map_head(point)
+	Art.panel(self,Rect2(14,13,282,38))
+	Art.label(self,Vector2(155,32),"Atlas    •    %.1f%% explored    •    %.1f×"%[100.0*exploration.explored/exploration.COUNT,magnification],GOLD,15)
+	for i in 4:
+		var rect := map_button(i)
+		Art.panel(self,rect,8,Color("694936") if rect.has_point(get_local_mouse_position()) else PAPER)
+		if i==3:
+			map_head(rect.get_center())
 		else:
-			draw_circle(point,5,ink)
-		text_at(int(point.x)+(17 if i==6 else 11),439,["Risky ford","Safe ford","Grove","Den","Boss","Camp","You"][i],DIM,13)
-	var trials = arena.trials
-	if not trials.route.is_empty():
-		var marker := project(Atlas.LAIRS[trials.route[0]])
-		draw_arc(marker,14,0,TAU,24,GOLD,3)
-	text_at(30,464,water.objective() if trials.route.is_empty() else trials.objective(),MINT)
-	if net!=null:
-		text_at(548,464,"Shift-click  •  Ping team",MINT,13)
-	elif get_node("../..").testing_enabled():
-		text_at(510,464,"Shift-click ping  •  Ctrl+Shift-click travel",DIM,12)
-	else:
-		text_at(548,464,"Shift-click  •  Ping",MINT,13)
+			Art.label(self,rect.get_center(),["×","+","−"][i],GOLD,20)
+	Art.panel(self,Rect2(size.x/2-211,size.y-49,422,36))
+	Art.prompt(self,Vector2(size.x/2,size.y-31),"Wheel  Zoom     Drag  Pan     Shift-click  Ping     V Close",Art.CREAM,13)
+	if map_hint!="":
+		var at := (get_local_mouse_position()-Vector2(0,31)).clamp(Vector2(112,24),size-Vector2(112,24))
+		Art.panel(self,Rect2(at-Vector2(105,15),Vector2(210,30)))
+		Art.label(self,at,map_hint)
 
 func ping_arrow(tip: Vector2,dir: Vector2,mark: Dictionary,k: float) -> void:
 	var center := tip-dir*15*k
@@ -775,7 +805,7 @@ func draw_blessings() -> void:
 	var trials = arena.trials
 	var mid := size*0.5
 	Art.label(self,mid-Vector2(0,152),"Choose an augment",GOLD,26)
-	Art.label(self,mid-Vector2(0,119),"Choose one for this journey. Repeated cards stack. Press L to review.",Art.CREAM,14)
+	Art.prompt(self,mid-Vector2(0,119),"Choose one for this journey. Repeated cards stack. Press L to review.",Art.CREAM,14)
 	for i in 3:
 		var key: String = trials.offers[0][i]
 		var info: Array = trials.GIFTS[key]
@@ -791,7 +821,7 @@ func draw_blessings() -> void:
 		Art.label(self,center-Vector2(0,8),"%d   %s"%[i+1,key],GOLD,17)
 		Art.paragraph(self,center+Vector2(0,22),info[1],186,14)
 		Art.label(self,center+Vector2(0,76),"%s   •   Lv %d"%[trials.TIERS[trials.tier(key)],trials.levels.get(key,0)+1],Color(trials.COLORS[trials.tier(key)]),13)
-	Art.label(self,mid+Vector2(0,136),"Click a card or press 1–3    •    Esc to choose later",Art.CREAM,14)
+	Art.prompt(self,mid+Vector2(0,136),"Click a card    •    1–3 Choose    •    Esc Later",Art.CREAM,14)
 
 func draw_ally() -> void:
 	var planted := inspected is StaticBody2D
@@ -823,7 +853,7 @@ func draw_ally() -> void:
 	else:
 		Art.panel(self,RECALL,11,Color("634633"))
 		Art.label(self,RECALL.get_center(),"Pick up plant" if planted else "Return companion to pack",MINT,15)
-	Art.label(self,Vector2(0,111),status if status!="" else "Keeps current HP   •   Esc to close",GOLD,13)
+	Art.prompt(self,Vector2(0,111),status if status!="" else "Keeps current HP   •   Esc to close",GOLD,13)
 
 func _draw() -> void:
 	if page==0:
@@ -861,8 +891,8 @@ func _draw() -> void:
 		draw_ally()
 		return
 	draw_set_transform(origin())
-	Art.panel(self,Rect2(0,0,780,482))
 	if page==1:
 		draw_map()
 	else:
+		Art.panel(self,Rect2(0,0,780,482))
 		draw_guide()

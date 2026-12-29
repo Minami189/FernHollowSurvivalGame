@@ -99,6 +99,8 @@ func build_banks() -> void:
 		brush.cut(self,Rect2(Atlas.LAIRS[1]+Vector2(x-6,back),Vector2(12,height)),-1,1)
 	brush.apply(self)
 
+var glints := {}
+
 func strip(rect: Rect2,slot: int,tone: int) -> void:
 	if slot>=0:
 		Atlas.shallows[floori(rect.position.y/12)] = rect
@@ -111,6 +113,11 @@ func strip(rect: Rect2,slot: int,tone: int) -> void:
 		body.disabled = slot>=0
 		add_child(body)
 		shapes.append(body)
+	if banks.size()%4==0:
+		var bucket := Vector2i((rect.get_center()/384).floor())
+		if not glints.has(bucket):
+			glints[bucket] = []
+		glints[bucket].append(banks.size())
 	banks.append(rect)
 	tones.append(tone)
 	var zone := rect.grow(96)
@@ -196,10 +203,40 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	var region := Rect2(hero.position-Vector2(760,500),Vector2(1520,1000))
-	for i in range(0,banks.size(),4):
+	var region := (get_canvas_transform().affine_inverse()*get_viewport_rect()).grow(54)
+	var start := Vector2i((region.position/384).floor())
+	var end := Vector2i((region.end/384).floor())
+	for x in range(start.x,end.x+1):
+		for y in range(start.y,end.y+1):
+			ripples(glints.get(Vector2i(x,y),[]),region)
+			# Sample only visible shallow marsh tiles, independent of world size.
+			for n in 14:
+				var seed_id := x*83+y*277+n*47
+				var pt := Vector2(x*384+posmod(seed_id*53,384),y*384+posmod(seed_id*97,384))
+				if region.has_point(pt) and Atlas.flooded(pt):
+					wavelet(pt,seed_id)
+	for fall in FALLS:
+		if region.has_point(fall):
+			waterfall(fall,fall.x<Atlas.bank(0,fall.y))
+
+func wavelet(at_point: Vector2,index: int) -> void:
+	var t := fposmod(shimmer*0.41+index*0.618,1.0)
+	var fade := sin(t*PI)
+	var width := roundf(4+fade*12)
+	var p := (at_point+Vector2(t*14,4*sin(t*PI))).round()
+	draw_rect(Rect2(p,Vector2(width,2)),Color(0.84,0.98,0.80,fade*0.42))
+	draw_rect(Rect2(p+Vector2(-5,3),Vector2(width*0.5,2)),Color(0.69,0.94,0.81,fade*0.32))
+	draw_rect(Rect2(p+Vector2(3,6),Vector2(width,2)),Color(0.09,0.20,0.22,fade*0.24))
+
+func ripples(indices: Array,region: Rect2) -> void:
+	for i: int in indices:
 		var p := banks[i].get_center()
-		if not region.has_point(p) or slots[i]>=0:
+		if not region.has_point(p):
+			continue
+		if tones[i]==0:
+			wavelet(p,i)
+			continue
+		if slots[i]>=0:
 			continue
 		var phase := fposmod(shimmer*0.48+i*0.783,1.0)
 		if phase>0.68:
@@ -213,10 +250,6 @@ func _draw() -> void:
 			var flake := (p+offset-Vector2(0,phase*35)).round()
 			draw_rect(Rect2(flake,Vector2(3,3)),Color(0.8,0.97,1,sparkle*0.84))
 			continue
-		draw_rect(Rect2((p+offset).round(),Vector2(2+roundf(sparkle*11),2)),Color(0.89,1,0.86,sparkle*0.45))
-	for fall in FALLS:
-		if region.has_point(fall):
-			waterfall(fall,fall.x<Atlas.bank(0,fall.y))
 
 func waterfall(p: Vector2,mire: bool) -> void:
 	var foam := Color("ecffca") if mire else Color("e2ffff")

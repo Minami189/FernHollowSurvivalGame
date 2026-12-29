@@ -152,8 +152,8 @@ func stamp(p: Vector2) -> void:
 func ghost(id: String,p: Vector2) -> void:
 	var texture := sprite_for(id)
 	if texture:
-		var dimensions := texture.get_size()*2*zoom
-		var offset := Vector2(dimensions.x/2,dimensions.y*0.8)
+		var dimensions := (Vector2.ONE*Forest.TREE_SIZE if id=="wood" else texture.get_size()*2)*zoom
+		var offset := Forest.TREE_FOOT*zoom if id=="wood" else Vector2(dimensions.x/2,dimensions.y*0.8)
 		draw_texture_rect(texture,Rect2(screen(p)-offset,dimensions),false,Color("ffffffbf"))
 	else:
 		draw_circle(screen(p),maxf(4,zoom*11),GOLD)

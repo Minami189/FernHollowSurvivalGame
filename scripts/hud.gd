@@ -78,6 +78,9 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 func stamp(x: float, y: float, value: String, color := Color.WHITE, width := -1) -> void:
+	if width>0 and Art.has_input(value):
+		Art.prompt(self,Vector2(x+width/2.0,y-5),value,color)
+		return
 	draw_string_outline(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_CENTER if width > 0 else HORIZONTAL_ALIGNMENT_LEFT,width,14,5,Color(INK,color.a))
 	draw_string(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_CENTER if width > 0 else HORIZONTAL_ALIGNMENT_LEFT,width,14,color)
 
@@ -340,20 +343,19 @@ func interaction_marker(target: String) -> void:
 			hint = "F   •   Give boar meat %d/1   +   berries %d/2"%[mini(1,bag.total("boar_meat")),mini(2,bag.total("berries"))]
 		Art.panel(self,Rect2(center-Vector2(174,28),Vector2(348,56)),10)
 		Art.label(self,center-Vector2(0,10),line,Art.CREAM,14)
-		Art.label(self,center+Vector2(0,11),hint,GOLD,13)
+		Art.prompt(self,center+Vector2(0,11),hint,GOLD,13)
 		return
 	if target=="Door":
 		var door_pin := (world*point+Vector2(0,28 if point.y>garden.player.position.y else -55)).round()
 		Art.panel(self,Rect2(door_pin-Vector2(42,12),Vector2(84,24)),8)
-		Art.label(self,door_pin,"F / Click",GOLD,13)
+		Art.prompt(self,door_pin,"F / Click",GOLD,13)
 		return
 	var height: float = {"Stoke fire":79,"Cook meat":79,"Recover core":83,"Deconstructor":60,"Workbench":49,"Chest":30}.get(target,53)
 	var pin := (world*point-Vector2(0,height*world.x.length()+17+sin(Time.get_ticks_msec()*0.005)*2)).round()
 	var width := font.get_string_size(target,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+40
 	var box := Rect2(pin-Vector2(width/2,13).round(),Vector2(width,26))
 	Art.panel(self,box,8)
-	draw_circle(box.position+Vector2(14,13),9,GOLD)
-	draw_string(font,box.position+Vector2(10,18),"F",HORIZONTAL_ALIGNMENT_LEFT,-1,14,INK)
+	Art.prompt(self,box.position+Vector2(16,13),"F",GOLD,13)
 	Art.label(self,pin+Vector2(11,0),target,Art.CREAM,13)
 	draw_colored_polygon(PackedVector2Array([pin+Vector2(-5,12),pin+Vector2(5,12),pin+Vector2(0,18)]),Art.BRASS)
 
@@ -382,7 +384,11 @@ func pickup_banner(mid: float) -> void:
 	for title in recipes:
 		if entry.id!="lab_core" or title!="Deconstructor kit":
 			lines.append("Unlocked  •  "+title)
-	y -= maxf(0,lines.size()-1)*20
+	if lines.size()>2:
+		var rest := lines.size()-1
+		lines.resize(1)
+		lines.append("+%d more recipes in the field book"%rest)
+	y = size.y-166-20*lines.size()+roundf(10*(1-smoothstep(0.0,0.23,t)))
 	Art.panel(self,Rect2(mid-188,y,376,34+20*lines.size()),16,Color(INK,0.9*alpha))
 	stamp(mid-150,y+22,label,Color(MINT,alpha),314)
 	for i in lines.size():

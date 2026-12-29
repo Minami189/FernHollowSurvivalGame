@@ -19,7 +19,20 @@ var choice := 0
 var status := ""
 var timer := 0.0
 
-const PAGE := 11
+const COLS := 5
+const PAGE := COLS*5
+var availability := {}
+var preferred: Array[int] = []
+const BACK := Rect2(16,321,46,32)
+const FORWARD := Rect2(230,321,46,32)
+
+func tile(n: int) -> Rect2:
+	return Rect2(16+n%COLS*53,47+floori(float(n)/COLS)*53,49,49)
+
+func turn(step: int) -> void:
+	first = clampi(first+step*PAGE,0,floori((rows.size()-1)/float(PAGE))*PAGE)
+	choice = rows[first]
+
 var first := 0
 var rows: Array[int] = []
 
@@ -27,7 +40,9 @@ func _ready() -> void:
 	field.recipes_opened.connect(func(station: String) -> void:
 		filters = preload("res://scripts/item_filter.gd").new()
 		filters.crafting = true
-		_filter(station))
+		preferred.clear()
+		choice = -1
+		_filter(station,true))
 	field.materials_changed.connect(_refresh)
 	_filter("")
 
@@ -35,31 +50,48 @@ func _refresh() -> void:
 	if field.crafting_open:
 		_filter(field.active_station)
 
-func _filter(station: String) -> void:
+func _filter(station: String,opening := false) -> void:
 	if field.crafting_open:
 		field.update_guide()
 	guided = -1 if not field.guiding() else field.guide.recipe_index
 	rows.clear()
+	availability.clear()
+	var storage := field.reserve()
+	var stations := field.stations()
 	first = 0
 	for i in Book.RECIPES.size():
 		var recipe: Book.Recipe = Book.RECIPES[i]
-		if recipe.refill or not field.crafting.unlocked(recipe):
+		if recipe.refill or not field.crafting.unlocked(recipe) or (recipe.station!=station and (recipe.station!="Pack" or station=="Deconstructor")):
 			continue
 		var words: String = recipe.title
 		for id in recipe.costs:
 			words += " "+Pack.CATALOG[id].title
-		var ready_now := filters.tab==6 and not field.guided_lock(i) and field.crafting.transact(recipe,field.bag,field.reserve(),field.stations(),field.selected,false)==""
+		var ready_now := not field.guided_lock(i) and field.crafting.transact(recipe,field.bag,storage,stations,field.selected,false)==""
 		if not filters.accepts(recipe.output,words,ready_now):
 			continue
-		if recipe.station == station or (recipe.station == "Pack" and station != "Deconstructor"):
-			rows.append(i)
+		availability[i] = ready_now
+		rows.append(i)
+	# Keep the order stable after crafting, even if a material runs out.
+	if opening:
+		for index in rows:
+			if availability[index]:
+				preferred.append(index)
+	if not preferred.is_empty():
+		var ordered: Array[int] = []
+		for index in preferred:
+			if index in rows:
+				ordered.append(index)
+		for index in rows:
+			if index not in ordered:
+				ordered.append(index)
+		rows = ordered
 	if guided in rows:
 		rows.erase(guided)
 		rows.push_front(guided)
 		choice = guided
 	elif not rows.has(choice):
 		choice = -1 if rows.is_empty() else rows[0]
-	first = maxi(0,rows.find(choice)-PAGE+1)
+	first = maxi(0,floori(rows.find(choice)/float(PAGE))*PAGE)
 	timer = 0
 
 func origin() -> Vector2:
@@ -84,32 +116,40 @@ func _input(event: InputEvent) -> void:
 		return
 	var previous := choice
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-		first = clampi(first+(3 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -3),0,maxi(0,rows.size()-PAGE))
+		if rows.size()>PAGE:
+			turn(1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var p: Vector2 = event.position - origin()
-		if Rect2(16,48,264,mini(PAGE,rows.size())*26).has_point(p):
-			choice = rows[first+floori((p.y-48)/26)]
-		elif ACTION.has_point(p):
+		if ACTION.has_point(p):
 			make()
+		elif rows.size()>PAGE and (BACK.has_point(p) or FORWARD.has_point(p)):
+			turn(-1 if BACK.has_point(p) else 1)
+		else:
+			for n in mini(PAGE,rows.size()-first):
+				if tile(n).has_point(p):
+					choice = rows[first+n]
+					break
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey:
 		match event.keycode:
-			KEY_UP: choice = rows[posmod(rows.find(choice)-1,rows.size())]
-			KEY_DOWN: choice = rows[(rows.find(choice)+1)%rows.size()]
+			KEY_UP: choice = rows[posmod(rows.find(choice)-COLS,rows.size())] if rows.size()>COLS else rows[posmod(rows.find(choice)-1,rows.size())]
+			KEY_DOWN: choice = rows[(rows.find(choice)+(COLS if rows.size()>COLS else 1))%rows.size()]
+			KEY_LEFT: choice = rows[posmod(rows.find(choice)-1,rows.size())]
+			KEY_RIGHT: choice = rows[(rows.find(choice)+1)%rows.size()]
 			KEY_ENTER: make()
 			_: return
 		get_viewport().set_input_as_handled()
 	if previous != choice and choice >= 0:
-		first = clampi(first,maxi(0,rows.find(choice)-PAGE+1),rows.find(choice))
+		first = floori(rows.find(choice)/float(PAGE))*PAGE
 
 func make() -> void:
 	if choice < 0:
 		return
 	var product: String = Book.RECIPES[choice].title
 	var result := field.craft(choice)
-	if filters.tab==6 or field.guiding():
+	if result.is_empty() or filters.tab==6 or field.guiding():
 		if result.is_empty() and field.guiding():
 			filters.tab = 0
 			filters.query = ""
@@ -150,7 +190,7 @@ func guidance() -> void:
 	if text.is_empty():
 		return
 	Art.panel(self,Rect2(20,383,632,30),16,Art.INK)
-	Art.label(self,Vector2(336,398),text,Color("ffdb74"),14)
+	Art.prompt(self,Vector2(336,398),text,Color("ffdb74"),14)
 
 func draw_mixer(recipe: Book.Recipe) -> void:
 	var stock := field.reserve()
@@ -191,7 +231,7 @@ func draw_mixer(recipe: Book.Recipe) -> void:
 	if timer>0 or not ready:
 		Art.label(self,Vector2(middle,303),status if timer>0 else reason,MINT if timer>0 else ALERT,13)
 	Art.panel(self,ACTION,9,MINT if ready else Color("59473b"))
-	draw_string(ThemeDB.fallback_font,ACTION.position+Vector2(0,25),"Mix     /     Enter" if ready else "Mix",HORIZONTAL_ALIGNMENT_CENTER,ACTION.size.x,16,INK if ready else DIM)
+	Art.prompt(self,ACTION.get_center(),"Enter  Mix" if ready else "Mix",Art.CREAM if ready else DIM,16)
 
 func _draw() -> void:
 	if not field.crafting_open or get_tree().paused:
@@ -201,7 +241,7 @@ func _draw() -> void:
 	filters.paint(self,Vector2(40,-35))
 	label(20,31,"HAND CRAFTING" if field.active_station == "" else field.active_station.to_upper(),MINT,17)
 	label(306,30,"Pack + nearby chest" if field.reserve()!=null else "Pack only",GOLD)
-	label(548,30,"C / Esc   Close" if field.active_station == "" else "F / Esc   Close",DIM)
+	Art.prompt(self,Vector2(599,23),"Esc Close",DIM,13)
 	if field.guiding():
 		guidance()
 	if rows.is_empty():
@@ -216,30 +256,40 @@ func _draw() -> void:
 		if timer>0:
 			label(26,305,status,MINT)
 		return
-	label(20,356,"Scroll / arrows    %d–%d of %d" % [first+1,mini(first+PAGE,rows.size()),rows.size()],DIM,13)
+	var mouse := get_local_mouse_position()-origin()
+	var hovered := ""
 	for line in mini(PAGE,rows.size()-first):
 		var i := rows[first+line]
 		var r: Book.Recipe = Book.RECIPES[i]
-		var y := 48+line*26
-		var state := field.crafting.transact(r,field.bag,field.reserve(),field.stations(),field.selected,false)
+		var box := tile(line)
 		var locked := field.guided_lock(i)
-		var ready_now := state.is_empty() and not locked
-		if choice == i:
-			draw_rect(Rect2(16,y,264,25),Color("645035"))
-			draw_rect(Rect2(16,y,3,25),MINT)
+		var ready: bool = availability.get(i,false)
+		var hot := box.has_point(mouse)
+		if hot:
+			hovered = r.title
+		draw_rect(box,Color("796043") if choice==i else Color("604636") if hot else Color("41442b") if ready else Art.INK)
+		draw_rect(box,GOLD if choice==i or hot else MINT if ready else Color("705241"),false,2 if choice==i else 1)
+		draw_set_transform(origin()+box.get_center().floor(),0,Vector2.ONE*1.3)
+		Icons.paint(self,r.output)
+		draw_set_transform(origin())
+		if not ready:
+			draw_rect(box.grow(-2),Color("291b1c70" if locked else "291b1c33"))
+		else:
+			var corner := box.end-Vector2(9,8)
+			draw_polyline(PackedVector2Array([corner+Vector2(-4,0),corner+Vector2(-1,3),corner+Vector2(5,-4)]),MINT,2)
 		if i==guided:
-			highlight(Rect2(16,y,264,24),-1)
-		draw_string(ThemeDB.fallback_font,Vector2(28,y+18),r.title,HORIZONTAL_ALIGNMENT_LEFT,188,13,DIM if locked else MINT if ready_now else Color.WHITE)
-		if locked:
-			label(219,y+19,"Locked",DIM,12)
-			continue
-		label(219,y+19,"Ready" if ready_now else ("Short" if state.begins_with("Need more") else "Check"),MINT if ready_now else GOLD,12)
+			highlight(box,-1)
+	if rows.size()>PAGE:
+		for btn in [BACK,FORWARD]:
+			Art.panel(self,btn,7,Art.INK)
+			Art.label(self,btn.get_center(),"<" if btn==BACK else ">",GOLD)
+	Art.label(self,Vector2(146,337),hovered if hovered!="" else "%d / %d"%[1+floori(first/float(PAGE)),ceili(rows.size()/float(PAGE))] if rows.size()>PAGE else "✓  Ready to craft" if true in availability.values() else "Select a recipe",DIM,12)
 	draw_rect(Rect2(290,47,1,308),Color("715741"))
 	var recipe: Book.Recipe = Book.RECIPES[choice]
 	if field.active_station=="Deconstructor":
 		draw_mixer(recipe)
 		return
-	draw_set_transform(origin()+Vector2(328,72))
+	draw_set_transform(origin()+Vector2(328,72),0,Vector2.ONE*1.5)
 	Icons.paint(self,recipe.output)
 	draw_set_transform(origin())
 	var product: String = Pack.CATALOG[recipe.output].title
@@ -254,11 +304,9 @@ func _draw() -> void:
 		if remaining > 0 and remaining < recipe.amount:
 			title = product+"  +%d" % remaining
 	label(356,78,title,MINT,18)
-	var available := recipe.station == "Pack" or field.stations().has(recipe.station)
-	label(308,106,Pack.purpose(recipe.output),Art.CREAM,12)
-	label(308,128,recipe.station + ("   /   In reach" if available else "   /   Out of reach"),GOLD if available else ALERT,12)
-	label(308,151,"MATERIALS",DIM,12)
-	label(541,151,"HAVE / NEED",DIM,12)
+	Art.paragraph(self,Vector2(476,95),Pack.purpose(recipe.output),334,13)
+	label(308,151,"Ingredients",DIM,13)
+	label(553,151,"Have / need",DIM,13)
 	var row := 181
 	for id in recipe.costs:
 		var count := field.bag.total(id)
@@ -275,6 +323,5 @@ func _draw() -> void:
 		label(308,307,status,MINT)
 	elif reason != "":
 		label(308,307,reason,ALERT)
-	draw_rect(ACTION,MINT if reason.is_empty() else Color("715741"))
-	$"../../Effects".bubbles(self,Vector2(610,291))
-	label(410,344,"Craft    /    Enter" if reason.is_empty() else "Unavailable",INK if reason.is_empty() else DIM,16)
+	Art.panel(self,ACTION,9,MINT if reason.is_empty() else Color("59473b"))
+	Art.prompt(self,ACTION.get_center(),"Enter  Craft" if reason.is_empty() else "Unavailable",Art.CREAM if reason.is_empty() else DIM,16)

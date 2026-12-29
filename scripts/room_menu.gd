@@ -134,7 +134,7 @@ func _draw() -> void:
 		var rect := Rect2(size.x-119,122,109,29)
 		buttons.menu = rect
 		Art.panel(self,rect,10)
-		Art.label(self,rect.get_center(),"Esc   Room",Art.CREAM,13)
+		Art.prompt(self,rect.get_center(),"Esc Room",Art.CREAM,13)
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("1d1412bb"))
 	var hosting: bool = net.playing_host and net.ready_to_play
@@ -180,5 +180,5 @@ func _draw() -> void:
 		button("discard","Quit without saving",43,119+offset,196)
 	else:
 		button("quit","Save & quit" if net.ready_to_play else "Quit game",43,119+offset,196)
-	Art.label(self,mid+Vector2(0,178+offset),"Esc    Back",Art.BRASS,14)
+	Art.prompt(self,mid+Vector2(0,178+offset),"Esc Back",Art.BRASS,14)
 	buttons.back = Rect2(mid+Vector2(-80,160+offset),Vector2(160,35))

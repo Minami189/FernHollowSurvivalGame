@@ -98,7 +98,7 @@ func draw_compass() -> void:
 				var cost: String = field.recovery_text(remaining_track()) if kind==id else "1 "+Pack.CATALOG[part].title
 				Art.label(self,box.get_center()+Vector2(15,8),cost,MINT if kind==id or field.bag.total(part)>0 else Color("ffa589"),11)
 			i += 1
-		Art.label(self,plant_row(i).get_center(),"X   Close",GOLD,13)
+		Art.prompt(self,plant_row(i).get_center(),"X Close",GOLD,13)
 		return
 	var label := "X / Click   Choose a plant"
 	if id in Pack.Atlas.FLORA:
@@ -119,7 +119,7 @@ func draw_compass() -> void:
 			draw_arc(p,16,0,TAU,32,GOLD,2)
 			if offset.length()>1:
 				draw_colored_polygon(arrow,MINT)
-	Art.label(self,Vector2(size.x/2,98),label,GOLD,14)
+	Art.prompt(self,Vector2(size.x/2,98),label,GOLD,14)
 
 func announce(stack: Dictionary) -> void:
 	if not stack.is_empty():
@@ -129,7 +129,7 @@ func announce(stack: Dictionary) -> void:
 var filters := preload("res://scripts/item_filter.gd").new()
 
 func filter_origin() -> Vector2:
-	return size*0.5-Vector2(261,188)
+	return size*0.5-Vector2(261,188 if field.storing else 123)
 
 func excluded(stack: Dictionary) -> bool:
 	return field.opened and not field.crafting_open and not stack.is_empty() and not filters.accepts(stack.id)
@@ -230,7 +230,9 @@ func box(i: int, storage: bool) -> Rect2:
 		return Rect2(p,Vector2(50,50))
 	elif i >= Pack.BAR:
 		i -= Pack.BAR
-		p = size*0.5+Vector2(-333 if field.storing else -160,-114)+Vector2(i%6,floori(i/6.0))*54
+		var columns := 6 if field.storing else 9
+		p = size*0.5+Vector2(-333,-114) if field.storing else size*0.5-Vector2(241,70)
+		p += Vector2(i%columns,floori(float(i)/columns))*54
 		return Rect2(p,Vector2(50,50))
 	return Rect2(p+Vector2(i*54,0),Vector2(50,50))
 
@@ -354,13 +356,14 @@ func slots(bag: Pack, count: int) -> void:
 		var active := bag==field.bag and field.selected==i
 		var picked := source==bag and index==i
 		var hotbar := not storage and i<Pack.BAR
+		var columns := 6 if field.storing else 9
 		var offset := i if storage or hotbar else i-Pack.BAR
 		if offset==0:
-			var rows := 1 if hotbar else ceili(float(count-(0 if storage else Pack.BAR))/6)
-			var cells := 8 if hotbar else 6
+			var cells := 8 if hotbar else columns
+			var rows := 1 if hotbar else ceili(float(count-(0 if storage else Pack.BAR))/cells)
 			Art.panel(self,Rect2(rect.position-Vector2(5,3),Vector2(cells*54+6,54*rows)),10,Color("38261deb"))
-		elif not hotbar and offset%6==0:
-			draw_line(rect.position+Vector2(4,-2),rect.position+Vector2(316,-2),Color("77513c"),1)
+		elif not hotbar and offset%columns==0:
+			draw_line(rect.position+Vector2(4,-2),rect.position+Vector2(54*columns-8,-2),Color("77513c"),1)
 		else:
 			draw_line(rect.position+Vector2(-2,10),rect.position+Vector2(-2,40),Color("856044"),1)
 		if active or picked:
@@ -432,7 +435,7 @@ func tooltip() -> void:
 		var item: Resource = Pack.CATALOG[stack.id]
 		var title: String = item.title
 		if item.damage>0:
-			title += "   Lv %d   •   RMB"%Implants.level(stack)
+			title += "   Lv %d"%Implants.level(stack)
 		if stack.id=="pick":
 			title += "   Lv %d"%Pack.level(stack)
 		if item.ammo_capacity>0:
@@ -446,7 +449,9 @@ func tooltip() -> void:
 			title += "    %d / %d durability"%[stack.durability,Pack.max_durability(stack)]
 		var pos := (point+Vector2(14,-75)).clamp(Vector2(5,5),size-Vector2(356,78))
 		Art.panel(self,Rect2(pos,Vector2(350,63)),8,Art.INK)
-		draw_string(ThemeDB.fallback_font,pos+Vector2(12,24),title,HORIZONTAL_ALIGNMENT_LEFT,326,15,GOLD)
+		if item.damage>0:
+			Art.prompt(self,pos+Vector2(330,19),"Right-click")
+		draw_string(ThemeDB.fallback_font,pos+Vector2(12,24),title,HORIZONTAL_ALIGNMENT_LEFT,300 if item.damage>0 else 326,14,GOLD)
 		draw_string(ThemeDB.fallback_font,pos+Vector2(12,47),Pack.description(stack.id,$"../../Combat".trials.attack_rate()),HORIZONTAL_ALIGNMENT_LEFT,326,13,Art.CREAM)
 		return
 
@@ -455,7 +460,7 @@ func slot_scale(id: String) -> Vector2:
 
 func pack_panel() -> Rect2:
 	var width := 716 if field.storing else 582
-	return Rect2(size.x/2-width/2.0,size.y/2-204,width,366)
+	return Rect2(size.x/2-width/2.0,size.y/2-(204 if field.storing else 139),width,366 if field.storing else 238)
 
 func draw_pack() -> void:
 	var mid := size.y/2
@@ -465,19 +470,18 @@ func draw_pack() -> void:
 	if field.opened:
 		Art.panel(self,pack_panel())
 		filters.paint(self,filter_origin())
-		Art.label(self,Vector2(size.x/2-(173 if field.storing else 0),mid-135),"PACK   /   26 INCLUDING HOTBAR",MINT,14)
+		if field.storing:
+			Art.label(self,Vector2(size.x/2-173,mid-135),"Backpack",MINT,14)
 		slots(field.bag,Pack.CAPACITY)
 		if field.storing:
-			Art.label(self,Vector2(size.x/2+173,mid-135),"CHEST    /    30",MINT,14)
+			Art.label(self,Vector2(size.x/2+173,mid-135),"Chest",MINT,14)
 			slots(field.chest,Pack.STORAGE)
-			Art.label(self,Vector2(size.x/2-173,mid+78),"Shift-click to transfer",GOLD,13)
+			Art.prompt(self,Vector2(size.x/2-173,mid+78),"Shift-click  Transfer",GOLD,13)
 		else:
-			caption(mid+91,"X   Use      Q   Drop one      Shift + Q   Drop stack",Art.CREAM)
+			Art.prompt(self,Vector2(size.x/2,mid+68),"X Use     Q Drop     Shift + Q Stack     Right-click Split     R Repair     Esc Close",Art.CREAM,13)
 		if field.storing:
-			Art.label(self,Vector2(size.x/2-173,mid+102),"Drag to move  •  Right-click splits",Art.CREAM,13)
-			Art.label(self,Vector2(size.x/2-173,mid+126),"R repairs  •  Esc closes",Art.CREAM,13)
-		else:
-			caption(mid+140,"Drag to move     •     Right-click splits     •     R repairs     •     Esc closes",GOLD)
+			Art.prompt(self,Vector2(size.x/2-173,mid+102),"Drag to move  •  Right-click Split",Art.CREAM,13)
+			Art.prompt(self,Vector2(size.x/2-173,mid+126),"R Repair     Esc Close",Art.CREAM,13)
 		return
 	slots(field.bag,8)
 	shortcut("V","map","Map")
@@ -529,4 +533,4 @@ func draw_pack() -> void:
 		hint = "X   Remove armor"
 	if not hint.is_empty():
 		var width := ThemeDB.fallback_font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
-		Art.label(self,Vector2(maxf(120,width*0.5+24),size.y-107),hint)
+		Art.prompt(self,Vector2(maxf(120,width*0.5+34),size.y-107),hint)

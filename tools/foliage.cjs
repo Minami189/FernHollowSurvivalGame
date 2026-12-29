@@ -1,4 +1,8 @@
-// Run with Node from any directory. One texture pixel represents two world units.
+// Run with Node from any directory. Use --trees to regenerate only trees.
+// Retain the 88-unit design grid and sample the original shapes at 96 pixels.
+const treeSize=96
+let density=1
+const grid=v=>Math.round(v*density)
 process.chdir(require('path').resolve(__dirname,'..'))
 const fs=require('fs'),z=require('zlib')
 fs.mkdirSync('assets',{recursive:true})
@@ -11,6 +15,10 @@ function save(name){
  fs.writeFileSync('assets/'+name+'.png',Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([u(w),u(h),Buffer.from([8,6,0,0,0])])),chunk('IDAT',z.deflateSync(b)),chunk('IEND',Buffer.alloc(0))]))
 }
 function rect(x,y,a,d,c,t=1){
+ const u=grid(x),v=grid(y)
+ fill(u,v,grid(x+a)-u,grid(y+d)-v,c,t)
+}
+function fill(x,y,a,d,c,t=1){
  x=Math.round(x);y=Math.round(y)
  let v=parseInt(c,16)
  for(let j=Math.max(0,y);j<Math.min(h,y+d);j++)for(let i=Math.max(0,x);i<Math.min(w,x+a);i++){
@@ -18,7 +26,13 @@ function rect(x,y,a,d,c,t=1){
  for(let l=0;l<3;l++)b[k+l]=Math.round(b[k+l]*(1-t)+((v>>(16-l*8))&255)*t)
  b[k+3]=255
  }}
-function oval(x,y,a,d,c,t=1){for(let j=-d;j<=d;j++){let q=Math.round(a*Math.sqrt(1-(j/d)**2));rect(x-q,y+j,q*2+1,1,c,t)}}
+function oval(x,y,a,d,c,t=1){
+ const rx=a*density,ry=d*density
+ for(let j=-Math.floor(ry);j<=ry;j++){
+  const q=Math.round(rx*Math.sqrt(1-(j/ry)**2))
+  fill(grid(x)-q,grid(y)+j,2*q+1,1,c,t)
+ }
+}
 function line(x,y,X,Y,c,n=1){let d=Math.max(1,Math.abs(X-x),Math.abs(Y-y));for(let j=0;j<=d;j++)rect(x+(X-x)*j/d,y+(Y-y)*j/d,n,n,c)}
 
 // Rebuild the harvestable silhouettes independently of terrain and world seeds.
@@ -122,7 +136,7 @@ function frond(x,y,a,b){
  }
 }
 function tree(i,v){
- start(88,88);palette(i,v)
+ start(treeSize,treeSize);palette(i,v)
  let lean=r(7)-3, x=44+lean
  const palm=i===1 && v%3===1
  const pine=i===2 && v!==3
@@ -156,10 +170,14 @@ function tree(i,v){
  if(v%2)for(let k=0;k<14;k++)rand()
  if(v%3===2)for(let k=0;k<10;k++)rand()
 }
+density=treeSize/88
 for(let i=0;i<4;i++)for(let v=0;v<6;v++){
  tree(i,v)
  save(['crown','swamp','fir','cinder'][i]+v)
 }
+
+if(process.argv.includes('--trees'))process.exit(0)
+density=1
 
 // Interlocking leaf lobes with a continuous highlight across the top.
 function stamp(rows,inks){
