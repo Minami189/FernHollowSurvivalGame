@@ -115,6 +115,8 @@ func sync(c: Node2D) -> void:
 	var p: Vector2 = c.player.position
 	var was_below := underground
 	underground = Atlas.in_cave(p)
+	# The cave floor must render below the pickup layer, even on a late join.
+	z_index = -2 if underground else -1
 	if underground!=was_below:
 		var camera: Camera2D = c.player.get_node("Camera")
 		camera.limit_top = -13000 if underground else -8000

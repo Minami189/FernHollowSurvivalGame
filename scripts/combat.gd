@@ -34,7 +34,7 @@ func weapon_hit(foe: CharacterBody2D,amount: float,weapon: Dictionary) -> void:
 
 func shot_weapon(uid: int) -> Dictionary:
 	if uid!=0:
-		for bag in [field.bag,field.chest]:
+		for bag in [field.bag]+field.storage.values():
 			for w in bag.slots:
 				if w.get("serial",0)==uid:
 					return w
@@ -44,8 +44,41 @@ func shot_weapon(uid: int) -> Dictionary:
 	return {}
 
 var spores: Array[Dictionary] = []
+var charge := 0.0
+var charging := {}
+var flame_left := 0.0
+const CHARGE_TIME := 1.5
 var grid := AStarGrid2D.new()
 var dirty := true
+var panel_lanes := {}
+
+# Search outwards from the player so a sealed room only explores its interior.
+func open_route(start: Vector2,end: Vector2) -> PackedVector2Array:
+	if Atlas.in_cave(start) or Atlas.in_cave(end):
+		return path(start,end,false)
+	update_grid()
+	var a := Vector2i((start/CELL).floor())
+	var b := Vector2i((end/CELL).floor())
+	if not grid.is_in_boundsv(a) or not grid.is_in_boundsv(b):
+		return PackedVector2Array()
+	var start_blocked := grid.is_point_solid(a)
+	grid.set_point_solid(a,false)
+	var blocked := grid.is_point_solid(b)
+	grid.set_point_solid(b,false)
+	var points := grid.get_point_path(b,a,false)
+	grid.set_point_solid(b,blocked)
+	grid.set_point_solid(a,start_blocked)
+	points.reverse()
+	var result := PackedVector2Array()
+	for i in range(1,points.size()):
+		var p := points[i]
+		# Navigation cells are half a build tile. Center bodies in narrow gaps.
+		var center := p.snapped(Vector2(40,40))
+		if panel_lanes.has(center):
+			p = center
+		if result.is_empty() or result[-1]!=p:
+			result.append(p)
+	return result
 var held := false
 var requested := false
 var recovery := 0.0
@@ -121,7 +154,7 @@ func snapshot() -> Dictionary:
 			actors[str(creature.name)].launch_point = creature.launch_point
 	var shots := []
 	for shot in spores:
-		shots.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"id":shot.item.id,"weapon":shot.get("weapon",0)})
+		shots.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"id":shot.item.id,"weapon":shot.get("weapon",0),"power":shot.get("power",shot.item.damage),"split":shot.get("split",false)})
 	var data := {"wild":$"../Wilderness".snapshot(),"waves":$"../Waves".snapshot(),"actors":actors,"shots":shots,"recovery":recovery}
 	if not barrage.fans.is_empty():
 		data.fans = barrage.fans.duplicate(true)
@@ -195,9 +228,12 @@ func restore(data: Dictionary) -> void:
 	player.get_node("Avatar").material = null
 	bursts.clear()
 	spores.clear()
+	charging = {}
+	charge = 0
+	flame_left = 0
 	implants = preload("res://scripts/implants.gd").new()
 	for shot in data.shots:
-		spores.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"item":Pack.CATALOG[shot.id],"weapon":shot.get("weapon",0)})
+		spores.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"item":Pack.CATALOG[shot.id],"weapon":shot.get("weapon",0),"power":shot.get("power",Pack.CATALOG[shot.id].damage),"split":shot.get("split",false)})
 	attack_time = 0.0
 	recovery = data.recovery
 	held = false
@@ -228,9 +264,16 @@ func update_grid() -> void:
 					if grid.is_in_boundsv(cell) and grid.get_point_position(cell).distance_to(site.pos) < site.radius+16:
 						grid.set_point_solid(cell)
 		walls.clear()
+		panel_lanes.clear()
 		for plant in garden.plants:
+			if plant.collision_layer==0:
+				continue
+			if plant.kind in Atlas.PANELS:
+				for x in range(-1,2):
+					for y in range(-1,2):
+						panel_lanes[plant.position+Vector2(x,y)*40] = true
 			var corner := Vector2i(plant.position / CELL) - Vector2i.ONE
-			if garden.breakable(plant):
+			if garden.breakable(plant) or plant.kind in Atlas.PANELS:
 				for step in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
 					if not grid.is_point_solid(corner+step):
 						walls.append(corner+step)
@@ -336,6 +379,7 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 	var before_hit: float = enemy.life.current
 	if not enemy.life.hit(Vitality.Team.PLAYER,amount):
 		return
+	$"../Effects".world_sound("defeat" if enemy.life.current<=0 else "enemy_hit",enemy.position)
 	if enemy.boss:
 		halls.wake(enemy,self)
 		if enemy.boss.damage_roll(enemy,before_hit-enemy.life.current):
@@ -386,7 +430,7 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 			# Each unique boss supplies one hybrid recipe.
 			count = 3
 		if enemy.boss or enemy.species in Atlas.GAME or enemy.wander_rng.randf()<0.40:
-			field.spawn_drop(Pack.make(enemy.stats.loot,count),enemy.position)
+			field.spawn_drop(Pack.make(enemy.stats.loot,count),enemy.position,enemy.boss!=null)
 		enemy.collision_layer = 0
 		enemies.erase(enemy)
 		if enemy.species=="axolotl":
@@ -428,7 +472,38 @@ func hit_volcano(point: Vector2,power: float,source: Vector2) -> void:
 			$"../Effects".world_sound("stone" if ghost.hp>0 else "thunder",point)
 			return
 
-func attack() -> void:
+func burn(item: Item,slot: Dictionary) -> void:
+	flame_left = 0.51
+	blade = item.id
+	angle = player.aim.angle()
+	spread = deg_to_rad(item.arc_degrees)*0.5
+	reach = item.reach
+	for target in enemies.duplicate():
+		if in_melee(target.position,18) and clear_path(player.position,target.position):
+			weapon_hit(target,item.damage,slot)
+	for plant in garden.plants.duplicate():
+		if plant.wild and in_melee(plant.position,12) and garden.visible_target(player,plant):
+			garden.damage(plant,trials.damage(item.damage))
+	for j in wild.dens.size():
+		if in_melee(wild.dens[j].pos,24) and clear_path(player.position,wild.dens[j].pos):
+			wild.Den.damage(wild,j,trials.damage(item.damage))
+	for ghost in volcanoes():
+		if ghost.hp>0 and in_melee(ghost.base,34) and clear_path(player.position,ghost.base):
+			hit_volcano(ghost.base,trials.damage(item.damage),player.position)
+
+func shatter(shot: Dictionary,at: Vector2,origin = null) -> void:
+	if not shot.get("split",false):
+		return
+	for i in 10:
+		var dir: Vector2 = shot.direction.rotated(i*TAU/10.0)
+		spores.append({"point":at+dir*6,"direction":dir,"left":132.0,"item":shot.item,"weapon":shot.weapon,"power":6.0,"origin":origin})
+
+const SHOT_CUES := {
+	"caster":"spore", "seed_shot":"seed_cast", "sling":"sling_cast",
+	"splinter":"splinter_cast", "ice_blaster":"ice_cast", "flare_gun":"flame_cast"
+}
+
+func attack(strength := 0.0) -> void:
 	if player.immobilized or field.use_left>0 or player.stun_time>0 or player.grass_time>0 or garden.active or recovery > 0 or field.opened or survival.health <= 0:
 		return
 	var slot: Dictionary = field.bag.slots[field.selected]
@@ -448,8 +523,15 @@ func attack() -> void:
 		if not slot.has("serial"):
 			slot.serial = Time.get_ticks_usec()+randi()
 		var double: bool = slot.get("implant")=="pulp" and randf()<implants.odds(slot,0.2)
-		for i in (2 if double else 1):
-			spores.append({"point":player.position,"direction":player.aim.rotated(0.035*i),"left":item.reach,"item":item,"weapon":slot.serial})
+		if item.id=="flare_gun":
+			burn(item,slot)
+		else:
+			var pellets := 7 if item.id=="splinter" else 1
+			for i in (2 if double else 1):
+				for j in pellets:
+					var arc := 0.035*i+(j-3)*0.115 if pellets>1 else 0.035*i
+					var ice := item.id=="ice_blaster"
+					spores.append({"point":player.position,"direction":player.aim.rotated(arc),"left":item.reach,"item":item,"weapon":slot.serial,"power":item.damage+roundf(26*strength) if ice else item.damage,"split":ice and strength>=1.0})
 	else:
 		if item.durability>0:
 			field.wear_tool()
@@ -458,6 +540,8 @@ func attack() -> void:
 		reach = item.reach
 		slash = 0.24
 		blade = item.id
+		if blade in Pack.SWORDS:
+			field.sweep_grass(player.position,player.aim,blade)
 		for plant in garden.plants.duplicate():
 			if plant.wild and in_melee(plant.position,12.0,false) and garden.visible_target(player,plant):
 				var prev: float = plant.hp
@@ -483,9 +567,9 @@ func attack() -> void:
 		for i in wild.dens.size():
 			if wild.dens[i].species!="leech" and in_melee(wild.dens[i].pos,30.0) and clear_path(player.position,wild.dens[i].pos):
 				wild.Den.damage(wild,i,trials.damage(item.damage))
-	recovery = Pack.attack_interval(item,trials.attack_rate())
+	recovery = 0.5 if item.id=="flare_gun" else Pack.attack_interval(item,trials.attack_rate())
 	attack_time = minf(0.24,recovery)
-	attacked.emit("spore" if item.ammo_capacity>0 else "swing")
+	attacked.emit(SHOT_CUES.get(item.id,"spore") if item.ammo_capacity>0 else "swing")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if survival.health<=0 or $"../Overlay/Guide".page!=0:
@@ -518,7 +602,7 @@ func weapon_ray(query: PhysicsRayQueryParameters2D) -> Dictionary:
 	var ignore := query.exclude
 	var target := {}
 	for actor in get_tree().get_nodes_in_group("guardian_bodies"):
-		if actor.get_parent()!=self or actor.is_queued_for_deletion():
+		if actor.get_parent()!=self or actor.is_queued_for_deletion() or actor.get_rid() in ignore:
 			continue
 		ignore.append(actor.get_rid())
 		if actor.life.current<=0 or actor.position.distance_to(query.from)>260+query.from.distance_to(query.to):
@@ -543,11 +627,24 @@ func _physics_process(delta: float) -> void:
 	slash = maxf(0,slash-delta)
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or field.opened:
 		held = false
-	if held or requested:
+	flame_left = maxf(0,flame_left-delta)
+	var current: Dictionary = field.bag.slots[field.selected]
+	if not charging.is_empty() and (not is_same(current,charging) or field.opened or field.use_left>0 or player.immobilized or player.stun_time>0 or survival.health<=0 or player.grass_time>0):
+		charging = {}
+		charge = 0.0
+	if current.get("id")=="ice_blaster" and current.ammo>0 and (held or requested) and recovery<=0 and not field.opened and field.use_left<=0 and player.stun_time<=0 and not player.immobilized and player.grass_time<=0 and survival.health>0:
+		charging = current
+		charge = minf(CHARGE_TIME,charge+delta)
+	elif not charging.is_empty():
+		attack(charge/CHARGE_TIME)
+		charging = {}
+		charge = 0
+	elif held or requested:
 		attack()
 	requested = false
 	for i in range(spores.size()-1,-1,-1):
 		var shot := spores[i]
+		var power: float = shot.get("power",shot.item.damage)
 		var step := minf(shot.left,shot.item.travel_speed*delta)
 		var end: Vector2 = shot.point+shot.direction*step
 		var query := PhysicsRayQueryParameters2D.create(shot.point,end,5)
@@ -560,36 +657,47 @@ func _physics_process(delta: float) -> void:
 				query.exclude = [$"../Waters".get_rid()]
 				break
 		query.hit_from_inside = true
+		# Shards travel past the original target.
+		var origin = shot.get("origin")
+		if origin is RID:
+			var excluded := query.exclude
+			excluded.append(origin)
+			query.exclude = excluded
 		var hit := weapon_ray(query)
 		var struck := false
 		for ghost in volcanoes():
 			var contact := Geometry2D.get_closest_point_to_segment(ghost.base,shot.point,hit.get("position",end))
-			if ghost.hp>0 and contact.distance_to(ghost.base)<=34:
-				hit_volcano(ghost.base,trials.damage(shot.item.damage),player.position)
+			if ghost.hp>0 and contact.distance_to(ghost.base)<=34 and (not origin is Vector2 or origin!=ghost.base):
+				origin = ghost.base
+				hit_volcano(ghost.base,trials.damage(power),player.position)
 				struck = true
 				break
 		if struck:
+			shatter(shot,end,origin)
 			spores.remove_at(i)
 			continue
 		for j in wild.dens.size():
 			var den: Dictionary = wild.dens[j]
 			var closest := Geometry2D.get_closest_point_to_segment(den.pos,shot.point,hit.get("position",end))
-			if den.hp>0 and den.species!="axolotl" and closest.distance_to(den.pos)<29:
-				wild.Den.damage(wild,j,trials.damage(shot.item.damage))
+			if den.hp>0 and den.species!="axolotl" and closest.distance_to(den.pos)<29 and (not origin is Vector2 or origin!=den.pos):
+				origin = den.pos
+				wild.Den.damage(wild,j,trials.damage(power))
 				struck = true
 				break
 		if struck:
+			shatter(shot,end,origin)
 			spores.remove_at(i)
 			continue
 		if not hit.is_empty() and hit.collider is CharacterBody2D and hit.collider in enemies:
-			weapon_hit(hit.collider,shot.item.damage,shot_weapon(shot.get("weapon",0)))
+			weapon_hit(hit.collider,power,shot_weapon(shot.get("weapon",0)))
 		if not hit.is_empty() and hit.collider is Plant and hit.collider.wild:
 			var prev: float = hit.collider.hp
-			garden.damage(hit.collider,trials.damage(shot.item.damage))
+			garden.damage(hit.collider,trials.damage(power))
 			implants.hit(self,shot_weapon(shot.get("weapon",0)),hit.collider.position,prev-maxf(0,hit.collider.hp),hit.collider)
 		shot.left -= step
 		shot.point = end
 		if not hit.is_empty() or shot.left <= 0:
+			shatter(shot,hit.get("position",end),hit.collider.get_rid() if not hit.is_empty() else null)
 			spores.remove_at(i)
 	for creature in enemies.duplicate():
 		if coop!=null and not coop.host:
@@ -620,7 +728,7 @@ func _physics_process(delta: float) -> void:
 				if coop!=null:
 					player = coop.hero
 				continue
-		if creature.boss or creature.stunned>0 or creature.grass_time>0 or creature.origin in ["wave","retreat","founder","keeper","resident_den"] or creature.position.distance_squared_to(player.position)<1100000 or creature.alerted:
+		if creature.boss or creature.stunned>0 or creature.grass_time>0 or creature.origin in ["wave","retreat","founder","pioneer","keeper","resident_den"] or creature.position.distance_squared_to(player.position)<1100000 or creature.alerted:
 			creature.advance(delta,self)
 		if coop!=null:
 			player = coop.hero
@@ -630,6 +738,30 @@ func _physics_process(delta: float) -> void:
 		burst.time -= delta
 		if burst.time<=0:
 			bursts.erase(burst)
+
+static func draw_fire(view: Node2D,p: Vector2,dir: Vector2,left: float) -> void:
+	var t := Time.get_ticks_msec()*0.003
+	for i in 56:
+		var u := fposmod(t+i*0.173,1.0)
+		var hue := Color("ffe586") if u<0.33 else Color("ff922e") if u<0.72 else Color("eb4625")
+		hue.a = minf(1.0,left*9)*(1.0-u*0.6)
+		var center := p+dir.rotated(sin(i*39.7)*0.44)*(14+u*162)
+		var extent := Vector2.ONE*(5+roundf(6*sin(i*7.1)*sin(i*7.1)))
+		view.draw_rect(Rect2((center-extent).round(),extent*2),hue)
+
+static func draw_shot(view: Node2D,p: Vector2,dir: Vector2,id: String) -> void:
+	match id:
+		"sling":
+			view.draw_circle(p,5,Color("564335"))
+			view.draw_circle(p-Vector2.ONE,3,Color("c8b497"))
+		"splinter","ice_blaster":
+			var ice := id=="ice_blaster"
+			view.draw_line(p-dir*15,p,Color("428cbc") if ice else Color("633c26"),6)
+			view.draw_line(p-dir*12,p+dir*3,Color("bdfaff") if ice else Color("ffcd75"),3)
+		_:
+			view.draw_line(p-dir*12,p,Color("85e395"),4)
+			view.draw_circle(p,6,Color("326a58"))
+			view.draw_circle(p,4,Color("ecff97"))
 
 func _draw() -> void:
 	weather.draw(self)
@@ -647,10 +779,12 @@ func _draw() -> void:
 	for burst in bursts:
 		var t: float = burst.time/0.36
 		draw_arc(burst.pos,90*(1-t*t),0,TAU,36,Color(1,0.48,0.12,t),14*t)
+	if charge>0:
+		draw_arc(player.position+Vector2(0,-53),11,-PI/2,-PI/2+TAU*charge/CHARGE_TIME,28,Color("98faff"),3)
+	if flame_left>0:
+		draw_fire(self,player.position,Vector2.RIGHT.rotated(angle),flame_left)
 	for shot in spores:
-		draw_line(shot.point-shot.direction*12,shot.point,Color("85e395"),4)
-		draw_circle(shot.point,6,Color("326a58"))
-		draw_circle(shot.point,4,Color("ecff97"))
+		draw_shot(self,shot.point,shot.direction,shot.item.id)
 	if slash > 0:
 		var tint := Color({"sword":"ffe496","thorn":"a5ee66","ice_sabre":"7be9ff","pike":"ffc383","axe":"e3bd9c"}.get(blade,"e9ebe3"))
 		var t := 1.0-slash/0.24

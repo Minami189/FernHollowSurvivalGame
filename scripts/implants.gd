@@ -167,7 +167,7 @@ func activate(c: Node) -> void:
 				transform_enemies(c,p,power)
 		"barb":
 			roll_left = 7
-			roll_damage = 18*power
+			roll_damage = 9*power
 			contact.clear()
 		"ember":
 			for i in 9:

@@ -41,11 +41,11 @@ func _initialize() -> void:
 
 func run() -> void:
 	var pack := Pack.new()
-	check(pack.slots.size()==20 and pack.insert(Pack.make("wood",640)), "20 capped stacks")
+	check(pack.slots.size()==26 and pack.insert(Pack.make("wood",832)), "26 capped stacks")
 	var before := pack.snapshot()
 	check(not pack.insert(Pack.make("wood")) and pack.snapshot()==before,"capacity rollback")
 	pack.take(0,5)
-	check(not pack.insert(Pack.make("wood",6)) and pack.total("wood")==635,"partial stack overflow rejected")
+	check(not pack.insert(Pack.make("wood",6)) and pack.total("wood")==827,"partial stack overflow rejected")
 	pack = Pack.new()
 	pack.insert(Pack.make("vine",9))
 	check(pack.move(0,pack,8,true) and pack.slots[8].count==5 and pack.slots[0].count==4,"odd split")
@@ -107,10 +107,10 @@ func run() -> void:
 	check(f.sites[tree].wait==1,"depleted node unavailable")
 	f.player.position = trunk
 	f.tick(1)
-	check(f.sites[tree].wait>0,"regrowth waits for player to leave")
+	check(not f.scatter.protected(f,f.sites[tree].pos) and f.sites[tree].pos!=trunk,"regrowth avoids player chunks")
 	f.player.position = trunk + Vector2(48,0)
 	f.tick(1)
-	check(f.sites[tree].wait==0 and f.player.test_move(f.player.transform,Vector2(-48,0)),"regeneration restores collision")
+	check(f.sites[tree].wait==0 and not f.get_parent().obstacles[tree].disabled and f.get_parent().obstacles[tree].position==f.sites[tree].pos,"regeneration restores collision")
 	press(KEY_Q)
 	check(pack.total("axe")==0 and f.drops.size()==1,"drop")
 	mouse(MOUSE_BUTTON_LEFT,f.get_canvas_transform()*Vector2(f.drops.values()[0].pos))
@@ -182,6 +182,9 @@ func run() -> void:
 		for i in Pack.CATALOG[id].strikes:
 			f.cooldown = 0
 			mouse(MOUSE_BUTTON_LEFT,f.get_canvas_transform()*Vector2(f.sites[key].pos))
+		if id=="vine":
+			check(pack.total(id)==old+1 and f.drops.is_empty() and f.sites[key].wait==600.0,"grass grants one fiber directly")
+			continue
 		check(pack.total(id)==old and f.drops.size()==1,id+" spawned on ground")
 		if id in ["vine","berries"]:
 			check(f.sites[key].wait == 600.0,id+" one-day timer")
@@ -197,6 +200,7 @@ func run() -> void:
 			check(world.obstacles[key].disabled,"restore syncs collision")
 		mouse(MOUSE_BUTTON_LEFT,f.get_canvas_transform()*Vector2(f.drops.values()[0].pos))
 		check(pack.total(id)==old+Pack.CATALOG[id].yield_count,id+" yield")
+	pack.insert(Pack.make("cord"))
 	check(pack.repair(0) and pack.slots[0].durability==108 and pack.total("stick")==0 and pack.total("flint")==1,"repair cost")
 	f.selected = 2
 	f.drop(false)

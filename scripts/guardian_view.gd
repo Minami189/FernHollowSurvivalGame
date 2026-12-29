@@ -288,7 +288,8 @@ static func paint_cast(v: Node2D,actor: CharacterBody2D,b: Guardian,clock: float
 	var wet: bool = actor.species=="stag" and Atlas.wading(actor.position)
 	v.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*Guardian.BODY_SCALE)
 	var shadow := 43.0 if b.rolling() else 32.0
-	v.draw_circle(Vector2.ZERO,shadow,Color("20203938"))
+	if not Atlas.wading(actor.position):
+		v.draw_circle(Vector2.ZERO,shadow,Color("20203938"))
 	var opacity := 0.32*smoothstep(0.33,0.5,actor.flash)
 	var stun_center := Vector2(0,-radius-17)
 	var sway := 0.055*sin(clock*13)*smoothstep(0,0.16,actor.stunned)

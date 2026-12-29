@@ -13,7 +13,7 @@ const SOURCES := {
 	"stone":"Break large boulders with a pick and gather the stones.",
 	"wood":"Chop a tree with an axe and collect the logs. Press F beside a fire to add fuel.",
 	"berries":"Gather from berry bushes in the wild. Eat directly or preserve as a ration.",
-	"vine":"Harvest leafy vine clumps growing in the grass.",
+	"vine":"Gather tall grass by hand or sweep a sword through several clumps. Each gives 1 Plant Fiber.",
 	"lab_core":"Search the abandoned lab northeast of the starting clearing. Press F near the ruins to recover the core."
 }
 const CLOSE := Rect2(716,16,46,32)
@@ -29,6 +29,7 @@ var dragging := -1
 var recipes := []
 
 func start(field: Node) -> void:
+	dish = ""
 	catalog.clear()
 	for known in [true,false]:
 		for id in Pack.CATALOG:
@@ -73,6 +74,8 @@ func source(id: String) -> String:
 		return SOURCES[id]
 	if id in Atlas.FLORA:
 		return "Wild plant • "+Atlas.habitat(id)+". Defeat the wild plant and collect its drop."
+	if id in Pack.Gourmet.DISHES:
+		return "Cook at a Cooking Station. See Gourmet for ingredients."
 	if id in Pack.ROAST.values():
 		return "Press F at a lit fire while holding the raw meat."
 	for plant in Atlas.FLORA:
@@ -123,6 +126,102 @@ const PAPER := Color("f2deb0")
 const RUST := Color("864523")
 const OLIVE := Color("475333")
 var tab := 0
+var dish := ""
+var variation := 0
+const COOK := Rect2(405,396,331,44)
+const PREV := Rect2(405,337,56,32)
+const NEXT := Rect2(680,337,56,32)
+
+func tab_box(i: int,unlocked: bool) -> Rect2:
+	var width := 80 if unlocked else 106
+	return Rect2(30+i*width,73,width-5,30)
+
+func meal_row(i: int) -> Rect2:
+	return Rect2(29,115+i*42,315,38)
+
+func select_dish(field: Node,id: String) -> void:
+	dish = id
+	var pot = field.crafting.gourmet
+	var rows: Array = pot.options(id)
+	variation = 0
+	for i in rows.size():
+		if pot.can_pay(field.bag,rows[i]):
+			variation = i
+			break
+
+func gourmet_input(ui: Control,p: Vector2) -> void:
+	var pot = ui.field.crafting.gourmet
+	var i := 0
+	for id in Pack.Gourmet.DISHES:
+		if not pot.known.has(id):
+			continue
+		if meal_row(i).has_point(p):
+			select_dish(ui.field,id)
+			return
+		i += 1
+	if dish=="":
+		return
+	var rows: Array = pot.options(dish)
+	if rows.is_empty():
+		return
+	variation = posmod(variation+int(NEXT.has_point(p))-int(PREV.has_point(p)),rows.size())
+	if COOK.has_point(p) and pot.start(ui.field,dish,rows[variation]):
+		ui.show_page(0)
+
+func gourmet_page(ui: Control,mouse: Vector2) -> void:
+	var field = ui.field
+	var pot = field.crafting.gourmet
+	var i := 0
+	for id in Pack.Gourmet.DISHES:
+		if not pot.known.has(id):
+			continue
+		if dish=="":
+			select_dish(field,id)
+		var box := meal_row(i)
+		ui.draw_rect(box,Color("885333" if id==dish else "66422f" if box.has_point(mouse) else "51392c"))
+		icon(ui,id,box.position+Vector2(23,19),1.15,true)
+		text(ui,78,140+i*42,Pack.CATALOG[id].title,15,Art.CREAM)
+		i += 1
+	if dish=="":
+		paragraph(ui,182,"No dishes discovered yet. Gather berries and plant fiber to learn your first recipe.")
+		paragraph(ui,279,"Once one player has found every ingredient, the whole party learns the dish.")
+		return
+	var rows: Array = pot.options(dish)
+	if rows.is_empty():
+		return
+	variation %= rows.size()
+	var price: Dictionary = rows[variation]
+	icon(ui,dish,Vector2(430,68),2.0,true)
+	text(ui,477,56,Pack.CATALOG[dish].title,19,Art.INK,260)
+	text(ui,477,82,Pack.description(dish),15,OLIVE)
+	ui.draw_line(Vector2(401,104),Vector2(742,104),Color("bb8950"),1)
+	text(ui,406,132,"INGREDIENTS                                     IN PACK",13,RUST)
+	i = 0
+	for key in price:
+		var y := 163+40*i
+		var count: int = field.bag.total(key)
+		icon(ui,key,Vector2(419,y),1.1,true)
+		text(ui,446,y+5,"%d × %s"%[price[key],Pack.CATALOG[key].title],15)
+		text(ui,680,y+5,str(count),16,OLIVE if count>=price[key] else RUST)
+		i += 1
+	var note := "Cook at the station for 5 seconds."
+	if dish=="gumbo":
+		note = "Crab + raw meat + another raw meat, berries or plant fiber. Crab counts as meat."
+	elif dish=="mash":
+		note = "Add a second berry or plant fiber to the mix."
+	paragraph(ui,289,note)
+	if rows.size()>1:
+		button(ui,PREV,"<")
+		button(ui,NEXT,">")
+		text(ui,483,358,"Combination  %d / %d"%[variation+1,rows.size()],14,OLIVE)
+	var label := "Cook meal   •   5 sec"
+	if pot.left>0:
+		label = "Already cooking"
+	elif field.player.position.distance_to(field.nearest_station("kitchen_kit"))>field.station_reach:
+		label = "Visit a Cooking Station"
+	elif not pot.can_pay(field.bag,price):
+		label = "Missing ingredients"
+	button(ui,COOK,label,label.begins_with("Cook meal"))
 
 func filter(field: Node,which: int) -> void:
 	tab = which
@@ -152,11 +251,15 @@ func draw_book(ui: Control) -> void:
 	text(ui,232,44,"%d / %d found"%[known.size(),catalog.size()],13,Art.SAGE)
 	ui.draw_rect(Rect2(30,59,313,4),Color("675040"))
 	ui.draw_rect(Rect2(30,59,313.0*known.size()/catalog.size(),4),Art.SAGE)
-	for i in 3:
-		var r := Rect2(30+i*106,73,101,30)
+	var unlocked: bool = field.crafting.gourmet.found
+	for i in (4 if unlocked else 3):
+		var r := tab_box(i,unlocked)
 		if tab==i or r.has_point(mouse):
 			ui.draw_rect(r,Color("724931"))
-		Art.label(ui,r.get_center(),["All","Found","Unread"][i],Art.CREAM if tab==i else Art.BRASS,13)
+		Art.label(ui,r.get_center(),["All","Found","Unread","Gourmet"][i],Art.CREAM if tab==i else Art.BRASS,13)
+	if tab==3 and unlocked:
+		gourmet_page(ui,mouse)
+		return
 	var caption := ""
 	for i in mini(PAGE,ids.size()-first):
 		var id: String = ids[first+i]
@@ -276,9 +379,14 @@ func input(ui: Control,e: InputEvent) -> void:
 				if Rect2(195,156+i*88,390,38).has_point(p):
 					dragging = i
 		else:
-			for i in 3:
-				if Rect2(30+i*106,73,101,30).has_point(p):
+			var unlocked: bool = ui.field.crafting.gourmet.found
+			for i in (4 if unlocked else 3):
+				if tab_box(i,unlocked).has_point(p):
 					filter(ui.field,i)
+					return
+			if tab==3:
+				gourmet_input(ui,p)
+				return
 			for i in mini(PAGE,ids.size()-first):
 				if cell(i).has_point(p):
 					choose(ui.field,ids[first+i])

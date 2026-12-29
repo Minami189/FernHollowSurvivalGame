@@ -21,6 +21,7 @@ var page := 0
 var sockets := preload("res://scripts/socket_panel.gd").new()
 var inspected: Node2D
 const RECALL := Rect2(-180,51,360,36)
+const RIDE := Rect2(-180,51,164,36)
 var status := ""
 var rng := RandomNumberGenerator.new()
 
@@ -178,7 +179,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if page==3:
-		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and RECALL.has_point(event.position-size*0.5):
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and RIDE.has_point(event.position-size*0.5) and inspected in garden.allies and inspected.kind=="light_plant":
+			garden.ride(inspected)
+			show_page(0)
+		elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and RECALL.has_point(event.position-size*0.5):
 			if garden.recall(inspected):
 				show_page(0)
 			else:
@@ -609,7 +613,7 @@ func draw_guide() -> void:
 			text_at(307,169,"%d HP    •    %d damage    •    %d reach"%[f[3],f[5],f[6]])
 		if id in Atlas.GAME:
 			text_at(307,201,"F at a lit fire cooks the meat. X eats it.")
-			text_at(307,230,"Drops 1 chicken meat" if id=="chicken" else "Fights back • drops 2–3 boar meat",MINT)
+			text_at(307,230,"Drops 1 crab" if id=="crab" else "Drops 1 chicken meat" if id=="chicken" else "Fights back • drops 2–3 boar meat",MINT)
 		else:
 			text_at(307,201,"Mix "+Pack.CATALOG[item].title+" directly with plant matter")
 		var notes := {
@@ -656,7 +660,7 @@ func draw_guide() -> void:
 		var tips := {"pumpkin_armor":"X equips • 35% less combat damage",
 			"patch":"X restores 25 HP","tonic":"X restores 45 HP",
 			"seed_shot":"50 shots • R with Pulp reloads 25",
-			"flare_gun":"18 shots • R with Fire Gill reloads 9"}
+			"sling":"R loads up to 8 stones","splinter":"R with Wood • 7 pellets per shot","ice_blaster":"Hold to charge • R with Frost Cell","frost_cell":"Reloads the Ice Blaster","flare_gun":"50 fuel • R with Fire Gill reloads 25"}
 		Art.paragraph(self,Vector2(530,305),tips.get(id,Pack.purpose(id)),430,13)
 	for i in 5:
 		draw_rect(Rect2(302+i*90,364,86,38),Color("645035"))
@@ -696,6 +700,9 @@ func draw_ally() -> void:
 	var item := id if planted else Atlas.hybrid(id)
 	var maximum: float = inspected.maximum
 	var heading: String = "Planted ally" if planted else "Mobile ally   •   "+Atlas.ROLES[id]
+	if planted:
+		var seconds := ceili(maxf(0,inspected.decay_at-field.world_seconds()))
+		heading += "   •   Wilts in %d:%02d"%[seconds/60,seconds%60]
 	var center := (size*0.5).round()
 	draw_set_transform(center)
 	Art.panel(self,Rect2(-210,-138,420,276),18)
@@ -708,8 +715,15 @@ func draw_ally() -> void:
 	text_at(-103,-51,"%d / %d HP"%[ceili(inspected.hp),maximum],MINT,14)
 	draw_line(Vector2(-182,-31),Vector2(182,-31),Art.BRASS)
 	Art.paragraph(self,Vector2(0,-12),Atlas.PLANTED[id] if planted else Atlas.SKILLS[id],362,15)
-	Art.panel(self,RECALL,11,Color("634633"))
-	Art.label(self,RECALL.get_center(),"Pick up plant" if planted else "Return companion to pack",MINT,15)
+	if not planted and id=="light_plant":
+		var pack_button := Rect2(0,51,180,36)
+		Art.panel(self,RIDE,11,Color("536139"))
+		Art.label(self,RIDE.get_center(),"Dismount" if garden.mount==inspected else "Ride  +10% speed",MINT,14)
+		Art.panel(self,pack_button,11,Color("634633"))
+		Art.label(self,pack_button.get_center(),"Return to pack",MINT,14)
+	else:
+		Art.panel(self,RECALL,11,Color("634633"))
+		Art.label(self,RECALL.get_center(),"Pick up plant" if planted else "Return companion to pack",MINT,15)
 	Art.label(self,Vector2(0,111),status if status!="" else "Keeps current HP   •   Esc to close",GOLD,13)
 
 func _draw() -> void:

@@ -55,8 +55,10 @@ func run() -> void:
 	check(directions.goal.is_finite() and directions.material=="stick" and directions.message.contains("Press F or left-click"),"guide explains first pickup")
 	f.bag.insert(Pack.make("stick",2))
 	directions.refresh(g)
-	check(directions.material=="vine" and directions.message.contains("pull vines"),"guide distinguishes harvesting")
-	f.bag.insert(Pack.make("vine"))
+	check(directions.material=="vine" and directions.message.contains("gather fiber grass"),"guide distinguishes harvesting")
+	f.bag.insert(Pack.make("vine",3))
+	directions.refresh(g)
+	check(directions.recipe_index==0 and f.craft(0)=="","guide braids cord before workbench")
 	directions.refresh(g)
 	check(directions.material=="flint" and directions.message.contains("pick up flint"),"guide explains flint pickup")
 	p.stun_time = 0.1
@@ -80,15 +82,15 @@ func run() -> void:
 	var wild = g.plants.filter(func(plant): return plant.kind=="balm")[0]
 	var old_pos: Vector2 = wild.position
 	g.damage(wild,1000)
-	check(w.regrowth.size()==1 and w.regrowth[0].day==4,"rare plant cooldown")
+	check(w.regrowth.size()==1 and w.regrowth[0].day==3,"rare plant cooldown")
 	var queued: Dictionary = j.snapshot()
 	j.restore(queued)
-	s.day = 3
+	s.day = 2
 	w.regrow()
 	check(w.regrowth.size()==1,"no early rare respawn")
-	s.day = 4
+	s.day = 3
 	w.regrow()
-	check(w.regrowth.is_empty() and g.plants.back().kind=="balm" and g.plants.back().position.distance_to(old_pos)<220,"rare regrowth after load")
+	check(w.regrowth.is_empty() and g.plants.back().kind=="balm" and not f.scatter.protected(f,g.plants.back().position) and f.scatter.region(g.plants.back().position)==f.scatter.region(old_pos),"rare regrowth after load")
 	j.restore(base)
 	for species in ["quiller","frost_maw"]:
 		var ranged = c._spawn("Ranged",start+Vector2.RIGHT*90,species)
@@ -211,7 +213,7 @@ func run() -> void:
 	check(not migrated.is_empty(),"older journey can open")
 	if not migrated.is_empty():
 		j.restore(migrated.resume)
-		check(f.bag.slots.size()==20 and f.chest.slots.size()==30 and f.bag.slots[14].durability==135 and f.chest.slots[7].durability==200,"storage migration preserves slots and blades")
+		check(f.bag.slots.size()==26 and f.chest.slots.size()==30 and f.bag.slots[14].durability==135 and f.chest.slots[7].durability==200,"storage migration preserves slots and blades")
 	j.restore(base)
 	f.bag.slots[0] = Pack.make("sword")
 	for i in 12:

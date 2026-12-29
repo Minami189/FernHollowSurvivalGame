@@ -18,6 +18,8 @@ var immobilized := false
 var chilled := false
 var dash_bars := 7
 var speed_bonus := 0
+var riding := false
+signal dashed
 const DASH_COST := 3
 # Time needed to refill missing segments, stored in the existing save field.
 var cooldown_left := 0.0
@@ -27,6 +29,9 @@ var has_dashed := false
 var _dash_direction := Vector2.ZERO
 
 # Called once per physics tick by the active controller.
+func party_speed_multiplier() -> float:
+	return 1.1 if riding else 1.0
+
 func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> void:
 	hart_cooldown = maxf(0,hart_cooldown-delta)
 	if hart_cooldown<0.000001:
@@ -56,6 +61,7 @@ func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> vo
 	if dash and cooldown_left+cost<=settings.cooldown*dash_bars/7.0+0.00001 and dash_left<=0.00001:
 		_dash_direction = aim if movement.is_zero_approx() else movement.normalized()
 		has_dashed = true
+		dashed.emit()
 		dash_left = settings.dash_duration
 		cooldown_left = minf(settings.cooldown*dash_bars/7.0,cooldown_left+cost)
 	var burst := minf(delta, dash_left)
@@ -64,6 +70,7 @@ func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> vo
 	cooldown_left = move_toward(cooldown_left,reserve,(delta-burst)*(0.055 if cooldown_left<reserve else dash_rate))
 	dash_left = maxf(0.0, dash_left - burst)
 	velocity = movement.limit_length() * (settings.walk_speed+speed_bonus) * (0.9 if Atlas.wading(position) else 1.0)
+	velocity *= party_speed_multiplier()
 	if burst > 0.0:
 		velocity = velocity.lerp(_dash_direction * settings.dash_speed, burst / delta)
 	if frost_slow:

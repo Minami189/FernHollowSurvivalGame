@@ -48,8 +48,11 @@ func _draw() -> void:
 			else:
 				for i in 4:
 					draw_rect(Rect2(-8+i*5,(i%2)*4,3,2),Color("85765b"))
+		elif Atlas.wading(p):
+			draw_set_transform(p)
+			Atlas.waterline(self,25)
 		else:
-			draw_set_transform(p+Vector2(-6,6),0,Vector2(42 if tree else 28,15))
+			draw_set_transform(p+Vector2(-4,2 if tree else 6),0,Vector2(29,9) if tree else Vector2(28,15))
 			draw_circle(Vector2.ZERO,1,Color("47462d60"))
 
 

@@ -1,7 +1,7 @@
 extends StaticBody2D
 
 const Atlas = preload("res://scripts/atlas.gd")
-static var HP := {"fire_kit":100.0,"bench_kit":100.0,"lab_kit":100.0,"chest_kit":100.0,"post":60.0}
+static var HP := {"wall_kit":80.0,"door_kit":60.0,"wood_floor":40.0,"stone_floor":80.0,"kitchen_kit":100.0,"fire_kit":100.0,"bench_kit":100.0,"lab_kit":100.0,"chest_kit":100.0,"post":60.0}
 var traits: Dictionary = {}
 
 static func _static_init() -> void:
@@ -13,8 +13,12 @@ var wild := false
 var maximum: float
 var hp: float
 var fuel := 0.0
+var chest_id := ""
+var post_on := true
 const PRODUCTION_INTERVAL := 120.0
+var combat_left := 0.0
 var production_left := PRODUCTION_INTERVAL
+var decay_at := 0.0
 var cooldown := 0.0
 var warning := 0.0
 var motion := 0.0
@@ -42,6 +46,19 @@ func setup(id: String, hostile: bool) -> void:
 	box.size = Vector2(36,36) if id=="pumpkin" else Vector2(28,28)
 	collider.shape = box
 	add_child(collider)
+	if id in Atlas.FLOORS or id in Atlas.PANELS:
+		configure_piece(false)
+
+func configure_piece(vertical: bool,opened := false) -> void:
+	angle = PI/2 if vertical else 0.0
+	fuel = 1.0 if opened and kind=="door_kit" else 0.0
+	if kind in Atlas.FLOORS:
+		z_index = -1
+		collision_layer = 0
+	elif kind in Atlas.PANELS:
+		get_child(0).shape.size = Vector2(16,40) if vertical else Vector2(40,16)
+		collision_layer = 0 if fuel>0 else 1
+	queue_redraw()
 
 func windup() -> float:
 	if kind=="burr":
@@ -53,7 +70,7 @@ func windup() -> float:
 func animate(delta: float) -> void:
 	motion = fmod(motion+delta,TAU*100.0)
 
-func draw_flower() -> void:
+func draw_flower(wet: bool) -> void:
 	var texture := Art.sprite(kind)
 	var size := texture.get_size()*2
 	var progress := 1.0-warning/windup() if warning>0 else 0.0
@@ -82,7 +99,12 @@ func draw_flower() -> void:
 		while end<height and roundi(lean*(1.0-float(end)/height))==shift:
 			end += 1
 		var source := Rect2(0,start*texture.get_height()/float(height),texture.get_width(),(end-start)*texture.get_height()/float(height))
-		draw_texture_rect_region(texture,Rect2(x+shift,6-height+start-lift,size.x,end-start),source,Color(32,32,32) if flash>0 else tint)
+		var rect := Rect2(x+shift,6-height+start-lift,size.x,end-start)
+		var shade := Color(32,32,32) if flash>0 else tint
+		if wet:
+			Atlas.wet_sprite(self,texture,rect,source,shade)
+		else:
+			draw_texture_rect_region(texture,rect,source,shade)
 		start = end
 	draw_set_transform(Vector2.ZERO)
 
@@ -186,18 +208,25 @@ func production_meter() -> void:
 	draw_set_transform(center,0,Vector2.ONE*0.5)
 	preload("res://scripts/icons.gd").paint(self,Atlas.FLORA[kind][1])
 	draw_set_transform(Vector2.ZERO)
-	if get_local_mouse_position().distance_to(center)<=15:
-		var seconds := ceili(production_left)
-		preload("res://scripts/hud_art.gd").label(self,center+Vector2.UP*22,"%d:%02d"%[floori(seconds/60.0),seconds%60],Color("ffefbd"),13)
+	var seconds := ceili(production_left)
+	preload("res://scripts/hud_art.gd").label(self,center+Vector2.UP*22,"%d:%02d"%[floori(seconds/60.0),seconds%60],Color("ffefbd"),13)
 
 func _draw() -> void:
+	if kind in Atlas.FLOORS or kind in Atlas.PANELS:
+		preload("res://scripts/homestead.gd").paint(self,kind,angle!=0,fuel>0)
+		if hp<maximum:
+			draw_rect(Rect2(-16,10,32,4),Color("392622"))
+			draw_rect(Rect2(-16,10,32*hp/maximum,2),Color("cde67c"))
+		return
 	if kind=="fire_kit":
 		preload("res://scripts/fire.gd").paint(self,fuel,motion)
 		return
 	if heat.left>0:
 		preload("res://scripts/fire_flora.gd").paint(self)
 	var ink := Color("763e31") if wild else Color("374931")
-	draw_rect(Rect2(-17,3,34,7),Color("44332756"))
+	var wet := Atlas.wading(global_position)
+	if not wet:
+		draw_rect(Rect2(-17,3,34,7),Color("44332756"))
 	match kind:
 		_ when kind in Atlas.FLORA:
 			if kind=="burr":
@@ -205,7 +234,9 @@ func _draw() -> void:
 					var tip := burr_offset(i)
 					draw_line(Vector2(0,-9),tip-Vector2(0,8),Color("713f2c"),3)
 					Art.draw(self,"burr",tip+Vector2(0,3),Vector2(1.5,1.5),Color(32,32,32) if flash>0 else Color.WHITE)
-			draw_flower()
+			draw_flower(wet)
+			if wet:
+				Atlas.waterline(self,16)
 			if boosted:
 				draw_rect(Rect2(14,-34,8,2),Color("cbff75"))
 				draw_rect(Rect2(17,-37,2,8),Color("cbff75"))
@@ -213,6 +244,13 @@ func _draw() -> void:
 				for side in [-1,1]:
 					var spark := Vector2(side*20,-28+roundf(sin(motion*7+side)*3))
 					draw_polyline(PackedVector2Array([spark,spark+Vector2(4,-5),spark+Vector2(5,-2),spark+Vector2(9,-7)]),Color("bcffff"),2)
+		"kitchen_kit":
+			draw_set_transform(Vector2(1,-8),0,Vector2(1.25,1.25))
+			preload("res://scripts/icons.gd").paint(self,"kitchen_kit")
+			draw_set_transform(Vector2.ZERO)
+			for i in 3:
+				var t := fposmod(motion*0.65+i/3.0,1.0)
+				draw_rect(Rect2(-7+5*i+sin(t*6)*2,-20-t*13,3,3),Color(1,0.95,0.8,0.6*(1-t)))
 		"bench_kit","lab_kit","chest_kit":
 			var lab := kind=="lab_kit"
 			var chest := kind=="chest_kit"
@@ -259,4 +297,6 @@ func _draw() -> void:
 	if flash>0:
 		draw_arc(Vector2(0,-10),18,0,TAU,20,Color.WHITE,2)
 	if not wild and kind in Atlas.FLORA and hp>0 and collision_layer!=0:
-		production_meter()
+		var height := maxf(48,Art.sprite(kind).get_height()*2+11)
+		if Rect2(-24,-height-14,48,height+26).has_point(get_local_mouse_position()):
+			production_meter()

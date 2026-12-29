@@ -25,8 +25,13 @@ var chest_position := Vector2.INF
 @onready var player: CharacterBody2D = $"../Player"
 @onready var bag: Pack = session.state.bag
 var armor := 0.0
-var chest := Pack.new(Pack.STORAGE)
+var legacy_chest := Pack.new(Pack.STORAGE)
+var storage := {}
+var chest: Pack = legacy_chest
+var opened_chest := ""
 const USE_TIME := 1.0
+const Gourmet = preload("res://scripts/gourmet.gd")
+var use_duration := USE_TIME
 const RELOAD_TIME := 1.5
 var use_left := 0.0
 var reload_recipe: Resource
@@ -93,11 +98,14 @@ var scatter := preload("res://scripts/resource_scatter.gd").new()
 func _ready() -> void:
 	site_changed.connect(track_site)
 	discover()
+	# Keep the vine identifier for existing saves, map edits and network sites.
 	for id in ["berries","vine","flint","stick"]:
 		for i in (6 if id in ["flint","stick"] else 3):
 			sites[id+str(i)] = {"loose":id in ["flint","stick"],"starter":i==0 and id!="berries","id":id,"pos":Vector2.INF,"hits":0,"wait":0.0}
 	sites["branch"] = {"id":"stick","pos":Vector2.INF,"hits":0,"wait":0.0,"loose":true}
 	sites["pebble"] = {"id":"stone","pos":Vector2.INF,"hits":0,"wait":0.0,"loose":true}
+	for i in range(3,9):
+		sites["vine"+str(i)] = sites["vine"+str(i%3)].duplicate()
 
 func scatter_resources() -> void:
 	if layout_seed != 0:
@@ -124,6 +132,8 @@ func nearby(records: Dictionary) -> String:
 	var distance := reach
 	for key in (local_sites(player.position,reach) if is_same(records,sites) else records.keys()):
 		var entry: Dictionary = records[key]
+		if not available(entry):
+			continue
 		var d := player.position.distance_to(entry.pos)
 		if d <= distance and entry.get("wait",0) <= 0:
 			best = key
@@ -140,8 +150,59 @@ func nearest_station(kind: String,base := Vector2.INF) -> Vector2:
 func station_distance(kind: String,base: Vector2) -> float:
 	return player.position.distance_to(nearest_station(kind,base))
 
+func register_storage(key: String) -> void:
+	if not storage.has(key):
+		storage[key] = legacy_chest
+		legacy_chest = Pack.new(Pack.STORAGE)
+
+func storage_snapshot() -> Dictionary:
+	var result := {}
+	for key in storage:
+		var box: Pack = storage[key]
+		if box.slots.any(func(s): return not s.is_empty()):
+			result[key] = box.snapshot()
+	return result
+
+func take_storage(key: String) -> Array:
+	if storing and opened_chest==key:
+		_menu("")
+	var box: Pack = storage.get(key)
+	if box==null:
+		return []
+	storage.erase(key)
+	if chest==box:
+		chest = legacy_chest
+	var contents := box.snapshot()
+	box.slots.clear()
+	return contents
+
+func spill(contents: Array, point: Vector2) -> void:
+	var index := 0
+	for stack in contents:
+		if stack.is_empty():
+			continue
+		var offset := Vector2.RIGHT.rotated(index*2.4)*minf(54,12*sqrt(index+1))
+		var target := point+offset
+		spawn_drop(stack,point if Pack.Atlas.flooded(target) else target)
+		index += 1
+
 func reserve() -> Pack:
-	return chest if station_distance("chest_kit",chest_position) <= storage_reach else null
+	var nearest := storage_reach
+	var key := ""
+	for plant in $"../Garden".plants:
+		if plant.kind!="chest_kit":
+			continue
+		var distance := player.position.distance_to(plant.position)
+		if storing and plant.chest_id!=opened_chest:
+			continue
+		if distance<nearest or (distance==nearest and key==""):
+			nearest = distance
+			key = plant.chest_id
+	if key=="":
+		return null
+	register_storage(key)
+	chest = storage[key]
+	return chest
 
 func stations() -> Array[String]:
 	var result: Array[String] = []
@@ -163,6 +224,7 @@ func discover(pickup_recipes: PackedStringArray = [], picking := false) -> void:
 	if current == materials:
 		return
 	materials = current
+	crafting.gourmet.observe(crafting.discovered)
 	for recipe in Crafting.RECIPES:
 		if recipe.refill or learned.has(recipe.id) or not crafting.unlocked(recipe):
 			continue
@@ -216,6 +278,20 @@ func closest_building(include_world := false) -> String:
 			elif session.state.wood>0 and session.fire_fuel()<session.state.tuning.capacity:
 				best = "Stoke fire"
 				distance = fire_range
+	var kitchen := nearest_station("kitchen_kit")
+	var range_to_pot := player.position.distance_to(kitchen)
+	if range_to_pot<=station_reach and range_to_pot<distance:
+		best = "Cooking Station"
+		distance = range_to_pot
+	var door := nearest_station("door_kit")
+	var door_range := player.position.distance_to(door)
+	if include_world and door_range<=station_reach and door_range<distance:
+		best = "Door"
+		distance = door_range
+	var book_range: float = crafting.gourmet.quest_distance(player.position)
+	if book_range<=station_reach and book_range<distance:
+		best = Gourmet.COOKS
+		distance = book_range
 	var ruin_range := player.position.distance_to(ruin_position)
 	if not core_taken and ruin_range<=station_reach and ruin_range<distance:
 		best = "Recover core"
@@ -226,6 +302,9 @@ func closest_building(include_world := false) -> String:
 
 func interaction_point(target: String) -> Vector2:
 	match target:
+		"Door": return nearest_station("door_kit")
+		"Cooking Station": return nearest_station("kitchen_kit")
+		Gourmet.COOKS: return Gourmet.BOOK
 		"Workbench": return bench_position
 		"Deconstructor": return lab_position
 		"Chest": return nearest_station("chest_kit",chest_position)
@@ -239,7 +318,11 @@ func interaction_point(target: String) -> Vector2:
 
 func _menu(target: String) -> void:
 	active_station = target if target in ["Workbench","Deconstructor"] else ""
-	storing = target == "Chest"
+	storing = false
+	opened_chest = ""
+	if target=="Chest" and reserve()!=null:
+		opened_chest = storage.find_key(chest)
+		storing = true
 	crafting_open = target == "Craft" or active_station != ""
 	opened = target != ""
 	if crafting_open:
@@ -247,6 +330,11 @@ func _menu(target: String) -> void:
 		recipes_opened.emit(active_station)
 
 func near_chest() -> bool:
+	if storing:
+		for plant in $"../Garden".plants:
+			if plant.kind=="chest_kit" and plant.chest_id==opened_chest:
+				return plant.position.distance_to(player.position)<=reach
+		return false
 	return station_distance("chest_kit",chest_position) <= reach
 
 func world_seconds() -> float:
@@ -278,15 +366,19 @@ func collect(stack: Dictionary) -> bool:
 	collected.emit(stack.id,stack.count,fresh,recipes)
 	return true
 
+func available(entry: Dictionary) -> bool:
+	return not entry.has("remaining") or network()==null or network().eligible(entry,network().username)
+
 func pickup(key: String) -> bool:
-	if not drops.has(key) or player.position.distance_to(drops[key].pos) > reach:
+	if not drops.has(key) or not available(drops[key]) or player.position.distance_to(drops[key].pos) > reach:
 		return false
 	if guest():
 		network().request("loot",key)
 		return true
 	if not collect(drops[key].item):
 		return false
-	drops.erase(key)
+	if network()==null or network().claim(drops[key],network().username):
+		drops.erase(key)
 	queue_redraw()
 	return true
 
@@ -302,7 +394,7 @@ func network() -> Node:
 func guest() -> bool:
 	return network()!=null and not network().host
 
-func spawn_drop(stack: Dictionary, point: Vector2) -> void:
+func spawn_drop(stack: Dictionary, point: Vector2,personal := false) -> void:
 	if guest():
 		network().request("drop","",point,0.0,stack)
 		return
@@ -310,7 +402,56 @@ func spawn_drop(stack: Dictionary, point: Vector2) -> void:
 	next_drop += 1
 	drops[key] = {"item":stack,
 		"pos":point if Pack.Atlas.in_cave(point) else point.clamp(Pack.Atlas.BOUNDS.position+Vector2.ONE*14,Pack.Atlas.BOUNDS.end-Vector2.ONE*14),"wait_life":lifetime}
+	if personal and network()!=null:
+		drops[key].remaining = network().recipients()
 	queue_redraw()
+
+# Only planted output can merge. Personal loot and hand-dropped items stay separate.
+func harvest_drop(id: String,point: Vector2) -> void:
+	if guest():
+		return
+	for entry in drops.values():
+		if entry.get("harvest",false) and entry.item.id==id and entry.item.count<Pack.CATALOG[id].stack_limit and entry.pos.distance_to(point)<=64:
+			entry.item.count += 1
+			entry.wait_life = lifetime
+			queue_redraw()
+			return
+	var key := str(next_drop)
+	spawn_drop(Pack.make(id),point)
+	drops[key].harvest = true
+
+func take_grass(key: String) -> Dictionary:
+	var site: Dictionary = sites[key]
+	site.hits = 0
+	site.wait = Pack.CATALOG.vine.regrow_days * session.state.tuning.cycle_seconds
+	struck.emit(key)
+	site_changed.emit(key)
+	queue_redraw()
+	return Pack.make("vine")
+
+func sweep_grass(origin: Vector2,aim: Vector2,weapon: String,peer := 0) -> void:
+	if weapon not in Pack.SWORDS or aim.is_zero_approx():
+		return
+	if guest():
+		network().request("cut_grass",weapon,aim)
+		return
+	var item: Item = Pack.CATALOG[weapon]
+	var radius := item.reach+12.0
+	var half_arc := deg_to_rad(item.arc_degrees)*0.5
+	for key in local_sites(origin,radius):
+		var site: Dictionary = sites[key]
+		if site.id!="vine" or site.wait>0:
+			continue
+		var delta_pos: Vector2 = site.pos-origin
+		if delta_pos.length()>radius or (delta_pos.length()>12 and absf(aim.angle_to(delta_pos))>half_arc):
+			continue
+		if not $"../Combat".clear_path(origin,site.pos):
+			continue
+		var fiber := take_grass(key)
+		if peer!=0:
+			network().grant.rpc_id(peer,fiber)
+		elif not collect(fiber):
+			spawn_drop(fiber,site.pos)
 
 func gather(key: String) -> void:
 	if cooldown > 0 or not sites.has(key):
@@ -337,6 +478,11 @@ func gather(key: String) -> void:
 			struck.emit(key)
 			if item.tool!="":
 				wear_tool(true)
+		return
+	if item.id=="vine":
+		cooldown = strike_delay
+		if not collect(take_grass(key)):
+			spawn_drop(Pack.make("vine"),site.pos)
 		return
 	if loose and not collect(Pack.make(item.id,amount)):
 		return
@@ -385,16 +531,19 @@ func cook() -> bool:
 	var raw: String = bag.slots[selected].get("id","")
 	if raw not in Pack.ROAST or player.position.distance_to(session.fire_point())>session.state.tuning.reach or session.fire_fuel()<=0:
 		return false
-	var before := bag.snapshot()
-	bag.take(selected,1)
-	var meal := Pack.make(Pack.ROAST[raw])
-	if not collect(meal):
-		bag.slots.assign(before)
-		tell("Make room for cooked meat")
-		return false
-	$"../Garden".plant_effect.emit("fire",session.fire_point(),Color("ffc765"))
-	tell(Pack.CATALOG[meal.id].title+" • +10 HP")
-	return true
+	return crafting.gourmet.start(self,Pack.ROAST[raw],{raw:1})
+
+func unlock_cookbook() -> void:
+	if crafting.gourmet.found:
+		return
+	crafting.gourmet.found = true
+	crafting.gourmet.known[Gourmet.SPECIAL] = 1
+	crafting.gourmet.observe(crafting.discovered)
+	materials.clear()
+	discover()
+	processed.emit("discover")
+	tell("Cookbook received • Gourmet unlocked • Craft a Cooking Station at the workbench")
+	queue_redraw()
 
 func eat(finish := false) -> void:
 	if use_left>0 or player.stun_time>0 or session.state.health<=0:
@@ -423,7 +572,8 @@ func eat(finish := false) -> void:
 		tell("No effect right now")
 		return
 	if not finish:
-		use_left = USE_TIME
+		use_duration = Gourmet.EAT_TIME if slot.id in Gourmet.DISHES else USE_TIME
+		use_left = use_duration
 		using_stack = slot
 		player.dash_left = 0
 		return
@@ -453,8 +603,9 @@ func advance_use(delta: float) -> void:
 		var slot := bag.slots[selected]
 		var cap: int = Pack.CATALOG[slot.id].ammo_capacity
 		var material: String = recipe.costs.keys()[0]
-		if slot.ammo<cap and bag.spend(material,recipe.costs[material]):
-			slot.ammo = mini(cap,slot.ammo+recipe.amount)
+		var units: int = mini(cap-slot.ammo,bag.total(material)) if slot.id=="sling" else 1
+		if units>0 and slot.ammo<cap and bag.spend(material,recipe.costs[material]*units):
+			slot.ammo = mini(cap,slot.ammo+recipe.amount*units)
 			tell("Reloaded   %d / %d"%[slot.ammo,cap])
 
 func tick(seconds: float) -> void:
@@ -462,14 +613,9 @@ func tick(seconds: float) -> void:
 	for key in (sites.keys() if seconds>=1.0 else pending_growth.keys()):
 		var site: Dictionary = sites[key]
 		if site.wait > 0:
-			if seconds >= site.wait and site.get("fixed",false) and site.has("radius"):
-				var clearance: float = site.radius + player.get_node("Body").shape.radius + 2
-				if player.position.distance_to(site.pos) <= clearance or _creature_at(site):
-					site.wait = 0.1
-					continue
 			site.wait = maxf(0,site.wait-seconds)
 			if site.wait == 0:
-				if not site.get("fixed",false) and not scatter.place(self,key):
+				if not scatter.regrow(self,key):
 					site.wait = 1.0
 					continue
 				site_changed.emit(key)
@@ -482,21 +628,9 @@ func tick(seconds: float) -> void:
 			drops.erase(key)
 			queue_redraw()
 
-func _creature_at(site: Dictionary) -> bool:
-	if network()!=null and network().host:
-		for peer in network().roster.values():
-			if peer.pos.distance_to(site.pos)<site.radius+22:
-				return true
-	for ally in $"../Garden".allies:
-		if ally.position.distance_to(site.pos)<=site.radius+10:
-			return true
-	for creature in get_tree().get_nodes_in_group("briars"):
-		if creature.get_parent().get_parent() == get_parent() and creature.position.distance_to(site.pos) <= site.radius + creature.get_node("Shape").shape.radius + 2:
-			return true
-	return false
-
 func _physics_process(delta: float) -> void:
 	advance_use(delta)
+	crafting.gourmet.advance(self,delta)
 	if not guest():
 		tick(delta * session.speed)
 	discover()
@@ -507,6 +641,11 @@ func _physics_process(delta: float) -> void:
 
 func collect_nearest() -> void:
 	var drop_key := nearby(drops)
+	if drop_key!="" and drops[drop_key].get("harvest",false):
+		for key in drops.keys():
+			if drops[key].get("harvest",false):
+				pickup(key)
+		return
 	var site_key := ""
 	var distance: float = player.position.distance_to(drops[drop_key].pos) if drop_key!="" else reach
 	for key in local_sites(player.position,reach):
@@ -558,7 +697,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					return
 			elif combat.trials.progress.search(combat):
 				return
-		if not opened and guest() and $"../Combat".trials.drops.any(func(entry): return player.position.distance_to(entry.point)<=95):
+		if not opened and guest() and $"../Combat".trials.drops.any(func(entry): return available(entry) and player.position.distance_to(entry.point)<=95):
 			network().request("augment")
 			return
 		if not opened and not guest() and $"../Combat".trials.pickup(player.position):
@@ -566,7 +705,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			tell("Augment collected   •   Press Y")
 			return
 		var target := closest_building(true)
-		if target=="Cook meat":
+		if target=="Door":
+			$"../Garden".toggle_door(interaction_point(target))
+		elif target==Gourmet.COOKS:
+			crafting.gourmet.talk(self)
+		elif target=="Cooking Station":
+			_menu("")
+			var ui := $"../Overlay/Guide"
+			ui.book.start(self)
+			ui.book.tab = 3
+			ui.show_page(7)
+		elif target=="Cook meat":
 			cook()
 		elif target=="Stoke fire":
 			if session.stoke():
@@ -636,6 +785,8 @@ func clicked_resource(point: Vector2) -> bool:
 			recover_core()
 		return true
 	for key in drops:
+		if not available(drops[key]):
+			continue
 		if point.distance_to(drops[key].pos + Vector2(0,-5)) <= 20:
 			if player.position.distance_to(drops[key].pos) > reach:
 				tell("Move closer")
@@ -666,10 +817,13 @@ func clicked_resource(point: Vector2) -> bool:
 	return true
 
 func snapshot() -> Dictionary:
-	return {"wilting":$"../Garden".wilting.duplicate(true),"read_items":read_items.duplicate(),"planted_once":planted_once,"summoned_once":summoned_once,"armor":armor,"core_taken":core_taken,"learned":learned.duplicate(),"bridges":$"../Waters".opened.duplicate(),"bosses":$"../Waters".trophies.duplicate(),"party":$"../Garden".party_snapshot(),"garden":$"../Garden".snapshot(),"scatter_state":scatter.rng.state,"discovery":crafting.discovered.duplicate(),"sites":sites.duplicate(true),"drops":drops.duplicate(true),"next":next_drop,
-		"selected":selected,"chest":chest.snapshot(),"cooldown":cooldown}
+	return {"gourmet":crafting.gourmet.snapshot(),"wilting":$"../Garden".wilting.duplicate(true),"read_items":read_items.duplicate(),"planted_once":planted_once,"summoned_once":summoned_once,"armor":armor,"core_taken":core_taken,"learned":learned.duplicate(),"bridges":$"../Waters".opened.duplicate(),"bosses":$"../Waters".trophies.duplicate(),"party":$"../Garden".party_snapshot(),"garden":$"../Garden".snapshot(),"scatter_state":scatter.rng.state,"discovery":crafting.discovered.duplicate(),"sites":sites.duplicate(true),"drops":drops.duplicate(true),"next":next_drop,
+		"selected":selected,"chest":legacy_chest.snapshot(),"containers":storage_snapshot(),"cooldown":cooldown}
 
 func restore(data: Dictionary) -> void:
+	crafting.gourmet.pending = ""
+	crafting.gourmet.left = 0
+	crafting.gourmet.sync(data.get("gourmet",{}))
 	read_items = data.get("read_items",{}).duplicate()
 	guide.checked.clear()
 	cancel_use()
@@ -689,12 +843,36 @@ func restore(data: Dictionary) -> void:
 	learned = data.get("learned",{}).duplicate()
 	materials.clear()
 	crafting.discovered = data.discovery.duplicate()
+	var previous := sites
 	sites = data.sites.duplicate(true)
+	# Older journeys only had three starter clumps.
+	for i in range(3,9):
+		var key := "vine"+str(i)
+		if not sites.has(key):
+			sites[key] = previous[key].duplicate()
+			sites[key].wait = 0.0 if scatter.place(self,key) else 1.0
 	pending_growth.clear()
 	chunks.rebuild(sites)
 	drops = data.drops.duplicate(true)
 	$"../Garden".wilting = data.get("wilting",[]).duplicate(true)
-	chest.restore_slots(data.chest)
+	var previous_boxes := storage
+	storage = {}
+	legacy_chest.restore_slots(data.chest)
+	chest = legacy_chest
+	for plant in $"../Garden".plants:
+		if plant.kind!="chest_kit":
+			continue
+		var key: String = plant.chest_id
+		var box: Pack = previous_boxes.get(key,Pack.new(Pack.STORAGE))
+		if storage.is_empty():
+			chest = box
+			box.restore_slots(legacy_chest.snapshot())
+			legacy_chest = Pack.new(Pack.STORAGE)
+		else:
+			box.restore_slots(Pack.new(Pack.STORAGE).slots)
+		if data.get("containers",{}).has(key):
+			box.restore_slots(data.containers[key])
+		storage[key] = box
 	selected = data.selected
 	next_drop = data.next
 	cooldown = data.cooldown
@@ -711,17 +889,50 @@ func _draw() -> void:
 		
 		if site.wait <= 0:
 			if not site.has("radius"):
-				_shadow()
+				var wet := Pack.Atlas.wading(site.pos)
+				if not wet and site.get("loose",false):
+					_shadow()
+				elif not wet:
+					draw_set_transform(site.pos+Vector2(0,4),0,Vector2(19 if site.id=="vine" else 24,6))
+					draw_circle(Vector2.ZERO,1,Color("413a2370"))
+					draw_set_transform(site.pos+$"../Effects".shift(key))
 				if site.get("loose",false):
-					Icons.paint(self,site.id)
+					Icons.paint(self,site.id,false,Color.WHITE,wet)
 				else:
-					draw_texture_rect(PLANTS[site.id],Rect2(-32,-38,64,52),false)
+					var texture: Texture2D = PLANTS[site.id]
+					var rect := Rect2(-32,-38,64,52)
+					var variant := hash(key)
+					var height := 46+4*(variant%4)
+					if site.id=="vine":
+						rect = Rect2(-32,12-height,64,height)
+						if variant&4:
+							draw_set_transform(site.pos+$"../Effects".shift(key),0,Vector2(-1,1))
+					if wet:
+						Pack.Atlas.wet_sprite(self,texture,rect,Rect2(Vector2.ZERO,texture.get_size()))
+					else:
+						draw_texture_rect(texture,rect,false)
+					draw_set_transform(site.pos+$"../Effects".shift(key))
+				if wet:
+					Pack.Atlas.waterline(self,12 if site.get("loose",false) else 20)
 			for i in site.hits:
 				draw_rect(Rect2(-9+i*7,-21,5,3),Color("ffe199"))
 	for entry in drops.values():
+		if not available(entry):
+			continue
+		if entry.get("harvest",false):
+			draw_set_transform(entry.pos+Vector2(0,-5),0,Vector2.ONE*0.68)
+			Icons.paint(self,entry.item.id)
+			if entry.item.count>1:
+				draw_set_transform(entry.pos)
+				preload("res://scripts/hud_art.gd").label(self,Vector2(9,1),str(entry.item.count),Color("ffedaf"),10)
+			continue
 		draw_set_transform(entry.pos + Vector2(0,-5))
-		_shadow()
-		Icons.paint(self,entry.item.id)
+		var wet := Pack.Atlas.wading(entry.pos)
+		if not wet:
+			_shadow()
+		if entry.item.id in ["crab_meat","spines","leech_sac","frost_eye"]:
+			draw_set_transform(entry.pos + Vector2(0,-5),0,Vector2.ONE*0.65)
+		Icons.paint(self,entry.item.id,false,Color.WHITE,wet)
 
 
 func _shadow() -> void:

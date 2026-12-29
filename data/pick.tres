@@ -13,4 +13,4 @@ tool = ""
 strikes = 1
 yield_count = 1
 
-repair = {"stick":1,"vine":1,"flint":2}
+repair = {"stick":1,"cord":1,"flint":2}

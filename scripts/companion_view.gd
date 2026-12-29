@@ -18,12 +18,14 @@ static func light_halo() -> GradientTexture2D:
 static func paint(pet: CharacterBody2D) -> void:
 	var t: float = pet.clock
 	var id: String = pet.kind
-	var flying := id in ["melon","bell","flare","reed","balm","witch","ghost"]
+	var flying: bool = id in ["melon","bell","flare","reed","balm","witch","ghost"]
 	var bob := roundf(sin(t*(6 if flying else 16 if pet.velocity.length()>1 else 3))*(2 if flying else 1))
 	var foot := Vector2(0,bob+(-5 if flying else 5))
 	var center := foot-Vector2(0,13)
 	var hue := Color(pet.Atlas.HYBRIDS[id].color if id in pet.Atlas.HYBRIDS else pet.Atlas.FLORA[id][5])
-	pet.draw_rect(Rect2(-12,1,24,5),Color("40292766"))
+	var wet: bool = pet.Atlas.wading(pet.position)
+	if not wet:
+		pet.draw_rect(Rect2(-12,1,24,5),Color("40292766"))
 	if id=="pumpkin" and pet.garden.order!=2:
 		for enemy in pet.garden.arena.enemies:
 			if enemy.boss or enemy.position.distance_to(pet.position)>160 or not enemy.alerted:
@@ -45,7 +47,7 @@ static func paint(pet: CharacterBody2D) -> void:
 		pet.draw_arc(target,11,-PI/2,-PI/2+TAU*pet.remaining/2,18,Color.WHITE,2)
 		pet.draw_arc(pet.mark-pet.position,110,0,TAU,48,Color("ffdb7577"),2)
 	if id=="witch" and pet.remaining>0:
-		var end: Vector2 = pet.mark-pet.position-Vector2(0,10)
+		var end: Vector2 = pet.beam_end()-pet.position-Vector2(0,10)
 		pet.draw_line(center,end,Color("b351ee77"),10)
 		pet.draw_line(center,end,Color("fabc4b"),5)
 		pet.draw_line(center,end,Color("fff8c1"),2)
@@ -81,7 +83,14 @@ static func paint(pet: CharacterBody2D) -> void:
 		for i in 6:
 			pet.draw_rect(Rect2(center+Vector2(sin(i*2+t*8)*11,5-fmod(t*42+i*7,23)),Vector2(3,4)),Color("ff8c29") if i%2 else Color("ffeb67"))
 	pet.draw_set_transform(center,turn,Vector2(pet.facing,1))
-	Art.draw(pet,"ally_"+id,Vector2(0,13))
+	if wet and not flying:
+		var sprite := Art.sprite("ally_"+id)
+		var extent := sprite.get_size()
+		pet.Atlas.wet_sprite(pet,sprite,Rect2(-extent.x,13-2*extent.y,2*extent.x,2*extent.y),Rect2(Vector2.ZERO,extent),Color.WHITE,8)
+		pet.draw_set_transform(Vector2.ZERO)
+		pet.Atlas.waterline(pet,12)
+	else:
+		Art.draw(pet,"ally_"+id,Vector2(0,13))
 	pet.draw_set_transform(Vector2.ZERO)
 	if pet.hp<pet.maximum:
 		pet.draw_rect(Rect2(-13,-46,26,5),Color("3b2434"))

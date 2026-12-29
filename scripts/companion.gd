@@ -9,6 +9,7 @@ var route := PackedVector2Array()
 var repath := 0.0
 var guard := Vector2.ZERO
 var hp := 48.0
+var combat_left := 0.0
 var cooldown := 0.0
 var tracer := 0.0
 var goal := Vector2.ZERO
@@ -27,6 +28,8 @@ var last_order := -1
 var evading := false
 var bolts := PackedVector2Array()
 const BEAM_RANGE := 265.0
+const BEAM_LENGTH := 1.3
+const BEAM_RADIUS := 14.0
 const BEAM_LEASH := 2.5
 const BELL_RADIUS := 370.0
 const BELL_RUSH := 0.32
@@ -66,14 +69,15 @@ func travel(destination: Vector2,delta: float,speed := 205.0) -> void:
 	else:
 		route.clear()
 		repath = 0.0
-	velocity = (point-position).limit_length(speed*delta)/delta
+	velocity = (point-position).limit_length(speed*garden.player.party_speed_multiplier()*delta)/delta
 	move_and_slide()
 
 func skill_snapshot() -> Dictionary:
-	return {"regroup":regroup,"focus":focus,"remaining":remaining,"pulse":pulse,"mark":mark,
+	return {"combat_left":combat_left,"regroup":regroup,"focus":focus,"remaining":remaining,"pulse":pulse,"mark":mark,
 		"offset":offset_goal,"decision":decision,"step":step_index,"order":last_order,"evading":evading}
 
 func restore_skill(data: Dictionary) -> void:
+	combat_left = data.get("combat_left",0.0)
 	regroup = data.get("regroup",false)
 	focus = data.focus
 	remaining = data.remaining
@@ -94,6 +98,7 @@ func lights() -> Array[Vector2]:
 func slam() -> void:
 	if garden.session.state.health<=0:
 		return
+	combat_left = garden.REGEN_DELAY
 	flash = 0.36
 	garden.companion_effect("thump",position,Color("ffb44f"))
 	for enemy in garden.targets(self,position,84):
@@ -154,6 +159,7 @@ func ring(loss: float) -> void:
 			focus = tag(enemy)
 			mark = enemy.position
 			pulse = loss
+			combat_left = garden.REGEN_DELAY
 			remaining = BELL_RUSH
 			regroup = false
 			repath = 0
@@ -174,6 +180,7 @@ func counter(delta: float) -> void:
 	regroup = true
 	repath = 0
 	mark = position
+	combat_left = garden.REGEN_DELAY
 	flash = 0.36
 	garden.companion_effect("bell_ghost",position,Color("7aeaff"))
 	for enemy in garden.targets(self,position,BELL_RADIUS):
@@ -181,6 +188,10 @@ func counter(delta: float) -> void:
 			fixed_hit(enemy,pulse)
 	pulse = 0
 	travel(garden.player.position,delta,900)
+
+# Keep mark on the tracked enemy for the leash and co-op snapshots.
+func beam_end() -> Vector2:
+	return position+(mark-position)*BEAM_LENGTH
 
 func beam(foe: Node2D,delta: float) -> void:
 	if not foe or position.distance_to(foe.position)>BEAM_RANGE*BEAM_LEASH or not garden.visible_target(self,foe):
@@ -194,16 +205,20 @@ func beam(foe: Node2D,delta: float) -> void:
 	remaining = maxf(0,remaining-delta)
 	while pulse<=0.00001:
 		pulse += 0.5
-		for enemy in garden.targets(self,position,position.distance_to(mark)+14):
+		var tip := beam_end()
+		if remaining>0.00001:
+			garden.companion_effect("witch_beam",position,Color("de97ff"))
+		for enemy in garden.targets(self,position,position.distance_to(tip)+BEAM_RADIUS):
 			if not garden.boss_engaged(enemy):
 				continue
-			var contact := Geometry2D.get_closest_point_to_segment(enemy.position,position,mark)
-			if contact.distance_to(enemy.position)<=14:
+			var contact := Geometry2D.get_closest_point_to_segment(enemy.position,position,tip)
+			if contact.distance_to(enemy.position)<=BEAM_RADIUS:
 				fixed_hit(enemy,2.5)
 	if remaining<0.00001:
 		remaining = 0
 
 func channel(delta: float) -> bool:
+	combat_left = garden.REGEN_DELAY
 	var foe := find_focus()
 	if kind=="witch":
 		beam(foe,delta)
@@ -223,7 +238,8 @@ func channel(delta: float) -> bool:
 	var offset := mark-position
 	if kind=="burr":
 		if offset.length()<32:
-			garden.hurt_foe(foe,9,position)
+			# Roll strikes use the full base value before ally augments.
+			garden.arena.strike(foe,15.0,false,position)
 			if foe is CharacterBody2D and not foe.boss:
 				foe.stunned = 1.6
 				foe.windup = 0
@@ -231,7 +247,7 @@ func channel(delta: float) -> bool:
 			remaining = 0
 			flash = 0.24
 		else:
-			velocity = offset.limit_length(390*delta)/delta
+			velocity = offset.limit_length(560*garden.player.party_speed_multiplier()*delta)/delta
 			move_and_slide()
 	elif kind=="coal":
 		travel(mark+mark.direction_to(position)*16,delta)
@@ -325,7 +341,27 @@ func follow_point(hero: Vector2,delta: float,index: int,reach: float) -> Vector2
 			offset_goal = candidate-hero
 	return hero+offset_goal
 
+# Keep the small terrain collider for narrow paths. Separate the wider
+# sprites after steering, including stationary and channeling companions.
+func separate(others: Array,delta: float) -> void:
+	for other in others:
+		if other==self or not is_instance_valid(other) or other.is_queued_for_deletion():
+			continue
+		var gap: Vector2 = position-other.position
+		var distance := gap.length()
+		if distance>=32.0:
+			continue
+		var direction := gap/distance if distance>0.001 else (Vector2.LEFT if get_instance_id()<other.get_instance_id() else Vector2.RIGHT)
+		move_and_collide(direction*minf(260.0*delta,32.0-distance))
+
 func _physics_process(delta: float) -> void:
+	advance_party(delta)
+	if garden.mount!=self and garden.session.state.health>0:
+		separate(garden.allies,delta)
+		if garden.arena.coop!=null:
+			separate(garden.arena.coop.remote_pets(),delta)
+
+func advance_party(delta: float) -> void:
 	clock += delta
 	cooldown -= delta
 	tracer -= delta
@@ -333,6 +369,13 @@ func _physics_process(delta: float) -> void:
 	if absf(velocity.x)>2:
 		facing = signf(velocity.x)
 	queue_redraw()
+	if garden.mount==self:
+		if garden.session.state.health<=0:
+			garden.ride(null)
+		else:
+			position = garden.player.position+Vector2(0,9)
+			velocity = garden.player.velocity
+			return
 	if garden.session.state.health<=0:
 		remaining = 0
 		tracer = 0
@@ -368,6 +411,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if remaining>0 and channel(delta):
 		return
+	if kind=="burr" and cooldown>0:
+		focus = ""
+		travel(anchor,delta,245.0 if position.distance_to(hero)>90 else 90.0)
+		return
 	var locked := find_focus() if focus!="" else null
 	if not locked:
 		focus = ""
@@ -393,6 +440,7 @@ func _physics_process(delta: float) -> void:
 			if kind=="coal" and distance>36:
 				travel(goal,delta)
 				return
+			combat_left = garden.REGEN_DELAY
 			cooldown = 1.1
 			match kind:
 				"witch":
@@ -400,7 +448,7 @@ func _physics_process(delta: float) -> void:
 					remaining = 10.0
 					cooldown = 25.0
 					pulse = 0.5
-					garden.companion_effect("bud_charge",position,Color("de97ff"))
+					garden.companion_effect("witch_beam",position,Color("de97ff"))
 				"bell":
 					chain(foe)
 				"coal","burr","flare":
@@ -409,10 +457,16 @@ func _physics_process(delta: float) -> void:
 					remaining = {"coal":3.0,"burr":0.7,"flare":2.0}[kind]
 					cooldown = {"coal":4.0,"burr":10.0,"flare":5.0}[kind]
 					pulse = 0.5
+					if kind=="burr":
+						garden.companion_effect("hound_roll",position,Color("edb670"))
+						channel(delta)
+						return
 					if kind=="coal":
 						garden.hurt_foe(foe,7,position)
-					garden.companion_effect("bud_charge",position,Color.WHITE)
+					garden.companion_effect("coal_bite" if kind=="coal" else "sun_cast",position,Color.WHITE)
 				_:
+					var cue: String = {"melon":"seed_pop","pumpkin":"shell_hit","loom":"entangle","hazel":"grass_spell"}.get(kind,"burr_snap")
+					garden.companion_effect(cue,position,Color("ffdc89"))
 					tracer = 0.16
 					if kind=="melon":
 						cooldown = 0.9

@@ -30,7 +30,7 @@ func run() -> void:
 		field.bag.slots[0] = Pack.make(item.id)
 		arena.recovery = 0
 		arena.attack()
-		assert(is_equal_approx(arena.recovery,item.interval/1.3),item.id)
+		assert(is_equal_approx(arena.recovery,0.5 if item.id=="flare_gun" else item.interval/1.3),item.id)
 	assert(Pack.CATALOG.thorn.damage==10)
 	for id in ["wood","vine","flint","stone","stick"]:
 		assert(Pack.CATALOG[id].stack_limit==32)
@@ -140,8 +140,15 @@ func run() -> void:
 	var restored = garden.plants.back()
 	assert(restored.production_left==30.0)
 	garden.produce(restored,150.0)
-	assert(field.drops.size()==2)
-	records.back().pop_back()
+	assert(field.drops.size()==1 and field.drops.values()[0].item.count==2)
+	field.player.position = restored.position+Vector2.DOWN*32
+	var product: String = Atlas.FLORA.balm[1]
+	var before_harvest: int = field.bag.total(product)
+	field.harvest_drop("glow",field.player.position+Vector2.RIGHT*14)
+	var before_glow: int = field.bag.total("glow")
+	field.collect_nearest()
+	assert(field.drops.is_empty() and field.bag.total(product)==before_harvest+2 and field.bag.total("glow")==before_glow+1)
+	records.back().resize(11) # Before production timers and decay deadlines.
 	garden.restore(records)
 	assert(garden.plants.back().production_left==120.0)
 	print("PASS planted ally production, exclusions, save timers and legacy rows")

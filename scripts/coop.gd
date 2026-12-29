@@ -202,6 +202,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	dedicated = host and not playing_host
 	c.coop = self
+	c.trials.network = self
 	if host:
 		c.barrage.changed.connect(send_bullets)
 	journal.process_mode = Node.PROCESS_MODE_DISABLED
@@ -353,6 +354,7 @@ func register_name(value: String,ticket: String) -> void:
 	var data: Dictionary = journal.snapshot()
 	var base: Dictionary = journal.check.initial
 	data.field.read_items = {}
+	data.field.containers = {}
 	for field in Profiles.FIELD:
 		data.field[field] = base.field[field]
 	for stat in Profiles.LIFE:
@@ -392,6 +394,7 @@ func make_body(id: int) -> void:
 	bodies[id] = body
 
 func left(id: int) -> void:
+	pending_spills.erase(id)
 	fire_origins.erase(id)
 	waiting_for.erase(id)
 	identifying.erase(id)
@@ -409,6 +412,7 @@ func left(id: int) -> void:
 		get_tree().paused = true
 
 func reset_local() -> void:
+	pending_spills.clear()
 	pings.clear()
 	$"../Overlay/Guide".queue_redraw()
 	fire_origins.clear()
@@ -425,7 +429,7 @@ func reset_local() -> void:
 	c.player = hero
 	c.halls.rollback(c)
 	hero.stun_time = 0
-	c.survival.health = 20.0
+	c.survival.cause = ""
 	f.tell("Team down   •   Back at dawn")
 
 @rpc("authority","call_remote","reliable")
@@ -459,6 +463,7 @@ func submit(epoch: int,state: Dictionary,final_save: bool,reply := false) -> voi
 		return
 	var key: String = roster[id].username.to_lower()
 	profiles.accounts[key].state = state
+	f.crafting.gourmet.observe(state.field.discovery)
 	if reply:
 		waiting_for.erase(id)
 	if final_save:
@@ -491,7 +496,7 @@ func local_state() -> Dictionary:
 	for pet in garden.allies:
 		pets.append([pet.kind,pet.position,pet.facing,pet.remaining,pet.mark,pet.flash,pet.tracer,pet.goal,pet.bolts,pet.hp,pet.maximum])
 	var effects := Vector3(hero.shield_time,hero.grass_time,c.implants.roll_left)
-	return {"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
+	return {"flame":c.flame_left,"riding":hero.riding,"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func update_player(epoch: int,data: Dictionary) -> void:
@@ -524,6 +529,8 @@ func update_player(epoch: int,data: Dictionary) -> void:
 	if not effects is Vector3 or not effects.is_finite():
 		return
 	roster[id].effects = effects.clamp(Vector3.ZERO,Vector3(5,2,7))
+	roster[id].riding = data.get("riding",false)==true
+	roster[id].flame = clampf(data.flame,0,0.51) if data.get("flame") is float else 0.0
 	for k in ["tick","pos","hp","aim","held","help","gear","swing","pets","shots"]:
 		roster[id][k] = data[k]
 	bodies[id].position = data.pos
@@ -612,9 +619,15 @@ func team(delta: float) -> void:
 		previous_plants.clear()
 		previous_drops.clear()
 		for id in roster:
-			roster[id].hp = 20.0
-			if id!=1:
-				rewind.rpc_id(id,revision,checkpoint.field.garden,checkpoint.field.drops)
+			var member: Dictionary = roster[id]
+			member.revive = 0.0
+			member.help = false
+			if id==1:
+				member.hp = c.survival.health
+			else:
+				var saved_state: Dictionary = profiles.accounts[member.username.to_lower()].state
+				member.hp = saved_state.get("life",journal.check.initial.life).health
+				rewind.rpc_id(id,revision,checkpoint.field.garden,checkpoint.field.drops,member.hp)
 		send_bullets()
 
 @rpc("authority","call_remote","reliable")
@@ -625,7 +638,8 @@ func raise_player() -> void:
 	c.survival.exposure = 0.0
 
 @rpc("authority","call_remote","reliable")
-func rewind(epoch: int,plants: Array,drops: Dictionary) -> void:
+func rewind(epoch: int,plants: Array,drops: Dictionary,restored_health: float) -> void:
+	checkpoint.life.health = restored_health
 	checkpoint.field.garden = plants
 	checkpoint.field.drops = drops
 	revision = epoch
@@ -782,7 +796,7 @@ func relay_companion_effect(epoch: int,cue: String,point: Vector2,tint: Color) -
 	var sender := multiplayer.get_remote_sender_id()
 	if epoch!=revision or not roster.has(sender) or not point.is_finite() or not Vector4(tint.r,tint.g,tint.b,tint.a).is_finite() or point.distance_to(roster[sender].pos)>650:
 		return
-	if cue not in ["thump","thunder","fire","burr_snap","bud_charge","grass_spell","heal_balm","heal_reed","bell_ghost"]:
+	if cue not in ["witch_beam","hound_roll","coal_bite","sun_cast","shell_hit","entangle","thump","thunder","fire","seed_pop","burr_snap","bud_charge","grass_spell","heal_balm","heal_reed","bell_ghost"]:
 		return
 	show_companion_effect(epoch,cue,point,tint)
 	send_companion_effect(sender,cue,point,tint)
@@ -844,8 +858,9 @@ func _draw() -> void:
 				draw_rect(Rect2(p+Vector2(-36,33),Vector2(36*a.revive,3)),tint)
 		elif id!=multiplayer.get_unique_id():
 			for point in a.get("shots",PackedVector2Array()):
-				draw_circle(point,6,Color("326a58"))
-				draw_circle(point,4,Color("ecff97"))
+				c.draw_shot(self,point,(point-p).normalized(),a.held)
+			if a.get("flame",0.0)>0:
+				c.draw_fire(self,p,a.aim,a.flame)
 			draw_colored_polygon(PackedVector2Array([p+Vector2(-5,-47),p+Vector2(5,-47),p+Vector2(0,-41)]),tint)
 
 func display() -> void:
@@ -980,6 +995,64 @@ func state(packet: Array) -> void:
 var previous_plants := {}
 var previous_drops := {}
 
+func recipients() -> Array:
+	var names := []
+	for member in roster.values():
+		names.append(member.username.to_lower())
+	return names
+
+func eligible(entry: Dictionary,who: String) -> bool:
+	return not entry.has("remaining") or who.to_lower() in entry.remaining
+
+func claim(entry: Dictionary,who: String) -> bool:
+	if not entry.has("remaining"):
+		return true
+	entry.remaining.erase(who.to_lower())
+	return entry.remaining.is_empty()
+
+# Storage stays personal, as in existing rooms. Ask connected owners for
+# their latest slots before spilling, including transfers since the last save.
+var pending_spills := {}
+
+func spill_guests(key: String,point: Vector2) -> void:
+	var online := {}
+	for id in roster:
+		if id==1:
+			continue
+		online[roster[id].username.to_lower()] = true
+		if not pending_spills.has(id):
+			pending_spills[id] = {}
+		pending_spills[id][key] = point
+		empty_storage.rpc_id(id,revision,key)
+	for name_key in profiles.accounts:
+		if online.has(name_key):
+			continue
+		var state: Dictionary = profiles.accounts[name_key].state
+		var boxes: Dictionary = state.get("field",{}).get("containers",{})
+		if boxes.has(key):
+			f.spill(boxes[key],point)
+			boxes.erase(key)
+
+@rpc("authority","call_remote","reliable")
+func empty_storage(epoch: int,key: String) -> void:
+	if epoch==revision:
+		var items: Array = f.take_storage(key)
+		return_storage.rpc_id(1,revision,key,items,Profiles.capture(self))
+
+@rpc("any_peer","call_remote","reliable")
+func return_storage(epoch: int,key: String,items: Array,state: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not host or epoch!=revision or not roster.has(id) or not pending_spills.get(id,{}).has(key):
+		return
+	if items.size()>Pack.STORAGE or not Profiles.acceptable(state,journal.check):
+		return
+	for item in items:
+		if item!={} and not journal.check.item(item):
+			return
+	profiles.accounts[roster[id].username.to_lower()].state = state
+	f.spill(items,pending_spills[id][key])
+	pending_spills[id].erase(key)
+
 func sync_world() -> void:
 	var sites := {}
 	# Reliable changes keep off-screen harvests and relocated colliders coherent.
@@ -992,6 +1065,13 @@ func sync_world() -> void:
 		plants[plant.position] = [plant.kind,plant.wild,plant.hp,ceili(plant.fuel)]
 		if not plant.wild and plant.kind in Atlas.FLORA:
 			plants[plant.position].append(ceili(plant.production_left))
+			plants[plant.position].append(plant.decay_at)
+		if garden.piece(plant.kind):
+			plants[plant.position].append(plant.angle!=0)
+		if plant.kind=="post":
+			plants[plant.position].append(plant.post_on)
+		if plant.kind=="chest_kit":
+			plants[plant.position].append(plant.chest_id)
 		if plants[plant.position]!=previous_plants.get(plant.position):
 			changes[plant.position] = plants[plant.position]
 	for p in previous_plants:
@@ -1000,13 +1080,15 @@ func sync_world() -> void:
 	previous_plants = plants
 	var drops := {}
 	for key in f.drops:
-		if not previous_drops.has(key):
+		if not previous_drops.has(key) or previous_drops[key]!=[f.drops[key].get("remaining",[]),f.drops[key].item.count]:
 			drops[key] = f.drops[key]
 	for key in previous_drops:
 		if not f.drops.has(key):
 			drops[key] = {}
-	previous_drops = f.drops.duplicate()
-	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity,c.wild.awakened,c.wild.looted,c.trials.progress.state,f.session.fire.position,f.session.fire.visible,c.weather.cracks,c.weather.storm_left,garden.wilting])
+	previous_drops.clear()
+	for key in f.drops:
+		previous_drops[key] = [f.drops[key].get("remaining",[]).duplicate(),f.drops[key].item.count]
+	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity,c.wild.awakened,c.wild.looted,c.trials.progress.state,f.session.fire.position,f.session.fire.visible,c.weather.cracks,c.weather.storm_left,garden.wilting,f.crafting.gourmet.snapshot()])
 	var data := payload.compress(FileAccess.COMPRESSION_FASTLZ)
 	for id in roster:
 		if id!=1:
@@ -1033,17 +1115,30 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 			plant = null
 		if not info.is_empty():
 			if not plant:
-				plant = garden.spawn(info[0],p,info[1])
+				plant = garden.spawn(info[0],p,info[1],info[4] if info[0]=="chest_kit" else "")
+			if plant.kind in Atlas.FLORA and not plant.wild and info[2]>plant.hp:
+				garden.healed.emit(plant)
 			plant.hp = info[2]
 			plant.fuel = info[3]
-			if info.size()>4:
+			if plant.kind=="chest_kit":
+				plant.chest_id = info[4]
+				f.register_storage(plant.chest_id)
+			elif info.size()>4 and garden.piece(plant.kind):
+				plant.configure_piece(info[4],plant.fuel>0)
+				garden.changed()
+			elif info.size()>4 and plant.kind=="post":
+				plant.post_on = info[4]
+			elif info.size()>4:
 				plant.production_left = info[4]
+				if info.size()>5:
+					plant.decay_at = info[5]
 				plant.queue_redraw()
 	for key in rows[2]:
 		if rows[2][key].is_empty():
 			f.drops.erase(key)
 		else:
 			f.drops[key] = rows[2][key]
+			f.next_drop = maxi(f.next_drop,int(key)+1)
 	if not rows[0].is_empty() or not rows[2].is_empty():
 		f.queue_redraw()
 	c.wild.dens.assign(rows[3])
@@ -1073,6 +1168,13 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 		if not garden.wilting.is_empty() or not rows[19].is_empty():
 			garden.queue_redraw()
 		garden.wilting = rows[19]
+	if rows.size()>20:
+		if rows[20].found:
+			f.unlock_cookbook()
+		var changed_menu: bool = f.crafting.gourmet.known!=rows[20].known
+		f.crafting.gourmet.sync(rows[20])
+		if changed_menu and $"../Overlay/Guide".page==7:
+			$"../Overlay/Guide".queue_redraw()
 	c.wild.queue_redraw()
 
 func ping(point: Vector2) -> void:
@@ -1126,10 +1228,51 @@ func request_hex() -> void:
 func request(action: String,key := "",point := Vector2.ZERO,amount := 0.0,stack := {}) -> void:
 	command.rpc_id(1,revision,action,key,point,float(amount),stack)
 
+func cook_request(id: int,action: String,payment: Dictionary) -> void:
+	var pot = f.crafting.gourmet
+	var accepted: bool = roster[id].hp>0 and pot.quest_distance(roster[id].pos)<=f.station_reach+12
+	if action=="deliver":
+		accepted = accepted and pot.asked and pot.simmer<0 and Profiles.acceptable(payment,journal.check)
+		if accepted:
+			var bag := Pack.new()
+			bag.restore_slots(payment.life.items)
+			var price: Dictionary = pot.price_of_special()
+			accepted = pot.can_pay(bag,price)
+			if accepted:
+				for ingredient in price:
+					bag.spend(ingredient,price[ingredient])
+				payment.life.items = bag.snapshot()
+				profiles.accounts[roster[id].username.to_lower()].state = payment
+	elif action=="collect":
+		accepted = accepted and pot.simmer==0
+	elif action!="talk":
+		return
+	if accepted:
+		pot.respond(f,action,id)
+	cook_reply.rpc_id(id,revision,action,accepted)
+
+@rpc("authority","call_remote","reliable")
+func cook_reply(epoch: int,action: String,accepted: bool) -> void:
+	var pot = f.crafting.gourmet
+	if epoch!=revision or pot.pending!=action:
+		return
+	pot.pending = ""
+	if not accepted and action=="deliver":
+		# A second delivery can arrive after another player starts the pot.
+		var price: Dictionary = pot.price_of_special()
+		for ingredient in price:
+			grant(Pack.make(ingredient,price[ingredient]))
+		f.tell("Order not taken • Ingredients returned")
+
 @rpc("any_peer","call_remote","reliable")
 func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stack: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not host or revision!=epoch or not roster.has(id) or roster[id].hp<=0 or not p.is_finite() or not is_finite(amount):
+	if not host or revision!=epoch or not roster.has(id) or not p.is_finite() or not is_finite(amount):
+		return
+	if action=="cookbook":
+		cook_request(id,key,stack)
+		return
+	if roster[id].hp<=0:
 		return
 	var pos: Vector2 = roster[id].pos
 	match action:
@@ -1149,15 +1292,19 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 		"ping":
 			share_ping(id,p)
 		"loot":
-			if f.drops.has(key) and pos.distance_to(f.drops[key].pos)<=f.reach+30:
+			if f.drops.has(key) and eligible(f.drops[key],roster[id].username) and pos.distance_to(f.drops[key].pos)<=f.reach+30:
 				grant.rpc_id(id,f.drops[key].item)
-				f.drops.erase(key)
+				if claim(f.drops[key],roster[id].username):
+					f.drops.erase(key)
 				f.queue_redraw()
 		"drop":
 			if not stack.is_empty() and journal.check.item(stack):
 				# Guest pets simulate on their owner's peer and can fall away from the hero.
 				var pet_drop: bool = stack.has("pet_ready_at") and stack.id.begins_with("ally_")
 				f.spawn_drop(stack,p if pet_drop and pos.distance_to(p)<=600 else pos)
+		"cut_grass":
+			if key==roster[id].held and key in Pack.SWORDS:
+				f.sweep_grass(pos,p,key,id)
 		"gather":
 			if not f.sites.has(key):
 				return
@@ -1165,6 +1312,9 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 			if site.wait>0 or pos.distance_to(site.pos)>f.reach+30:
 				return
 			var item = Pack.CATALOG[site.id]
+			if site.id=="vine":
+				grant.rpc_id(id,f.take_grass(key))
+				return
 			var loose: bool = site.get("loose",false)
 			if not loose and item.tool!="" and item.tool!=roster[id].held:
 				return
@@ -1189,11 +1339,18 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 				fire_origins.clear()
 				garden.set_fire_position(p)
 				sync_world()
+		"door":
+			if pos.distance_to(p)<=f.station_reach+12:
+				garden.toggle_door(p)
 		"shift_hearth":
 			if not stack.get("from") is Vector2 or pos.distance_to(stack.from)>235 or pos.distance_to(p)>230 or not garden.valid(p):
 				return
 			for plant in garden.plants:
-				if plant.kind=="fire_kit" and plant.position==stack.from:
+				if plant.position!=stack.from or plant.wild:
+					continue
+				if garden.breakable(plant) or ((garden.piece(plant.kind) or plant.kind in ["fire_kit","post","chest_kit"]) and not Atlas.flooded(p)):
+					if garden.piece(plant.kind):
+						plant.configure_piece(amount!=0,plant.fuel>0)
 					plant.position = p
 					garden.changed()
 					sync_world()
@@ -1229,29 +1386,40 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 				if c.wild.dens[i].pos==p and pos.distance_to(p)<1000:
 					c.wild.Den.damage(c.wild,i,clampf(amount,0,1000))
 					break
-		"plant","remove","repair","fuel":
+		"plant","remove","repair","fuel","toggle_post":
 			for plant in garden.plants:
 				if plant.position==p and pos.distance_to(p)<1000:
 					if action=="plant" and plant.wild:
 						garden.damage(plant,clampf(amount,0,1000))
 					elif not plant.wild and pos.distance_to(p)<250:
 						if action=="remove":
-							garden.remove(plant)
+							if plant.kind=="chest_kit":
+								garden.destroy_chest(plant)
+							else:
+								garden.remove(plant)
 						elif action=="repair":
 							garden.heal_ally(plant,40)
+						elif action=="toggle_post" and plant.kind=="post":
+							plant.post_on = not plant.post_on
 						elif action=="fuel" and plant.kind=="post" and plant.fuel<=60:
 							plant.fuel += 60
 					break
 		"place":
 			if key in garden.TYPES and pos.distance_to(p)<250:
-				if garden.valid(p):
-					garden.spawn(key,p,false)
+				if not stack.is_empty() and (not journal.check.item(stack) or stack.id!=key or stack.count!=1):
+					return
+				if garden.valid(p) and (key in Atlas.FLORA or not Atlas.flooded(p)):
+					var placed = garden.spawn(key,p,false)
+					if garden.piece(key):
+						placed.configure_piece(amount!=0)
+					if key in Atlas.FLORA:
+						garden.restore_ally(placed,stack)
 				else:
-					placement_failed.rpc_id(id,key,p)
+					placement_failed.rpc_id(id,key,p,stack)
 		"camp":
 			c.trials.progress.search(c,pos)
 		"augment":
-			var entry: Dictionary = c.trials.take_drop(pos)
+			var entry: Dictionary = c.trials.take_drop(pos,roster[id].username)
 			if not entry.is_empty():
 				receive_augment.rpc_id(id,entry.cards)
 		"vault":
@@ -1275,12 +1443,12 @@ func receive_augment(cards: Array) -> void:
 	f.tell("Augment collected   •   Press Y")
 
 @rpc("authority","call_remote","reliable")
-func placement_failed(key: String,p: Vector2) -> void:
+func placement_failed(key: String,p: Vector2,stack: Dictionary) -> void:
 	for plant in garden.plants:
 		if not plant.wild and plant.position==p and plant.kind==key:
 			garden.remove(plant)
 			break
-	grant(Pack.make(key))
+	grant(stack if not stack.is_empty() else Pack.make(key))
 	f.tell("Area occupied • Item returned")
 
 @rpc("authority","call_remote","reliable")

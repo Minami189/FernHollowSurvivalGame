@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION := 16
+const VERSION := 17
 var map_template := {}
 var legacy_bank: Callable
 const MAGIC := 0x46535231
@@ -94,7 +94,7 @@ func read(path: String) -> Dictionary:
 			var flags: Variant = state.field.get("bridges")
 			if flags is Array and flags.size()==6:
 				state.field.bridges = [flags[0],flags[2],flags[4]]
-	if version in [9,10,11,12,13,14,15] and not map_template.is_empty():
+	if version>=9 and version<17 and not map_template.is_empty():
 		for state in [data.dawn,data.resume]:
 			if not state is Dictionary or not state.get("field") is Dictionary or not state.field.get("sites") is Dictionary:
 				return {}
@@ -133,6 +133,16 @@ func read(path: String) -> Dictionary:
 				for guest in state.get("guest_dawn",{}).values():
 					if guest is Dictionary:
 						upgrade_guest(guest,version<13)
+	if version<17:
+		for state in [data.dawn,data.resume]:
+			if not state is Dictionary:
+				return {}
+			expand_pack(state)
+			for account in state.get("guests",{}).values():
+				if account is Dictionary:
+					expand_pack(account.get("state",{}))
+			for guest in state.get("guest_dawn",{}).values():
+				expand_pack(guest)
 	if not validate.call(data.dawn) or not validate.call(data.resume):
 		return {}
 	if version<6:
@@ -153,6 +163,11 @@ func read(path: String) -> Dictionary:
 	if data.dawn.life.night or data.dawn.life.day!=data.resume.life.day:
 		return {}
 	return data
+
+func expand_pack(state: Variant) -> void:
+	if state is Dictionary and state.get("life") is Dictionary and state.life.get("items") is Array and state.life.items.size()==20:
+		for i in 6:
+			state.life.items.append({})
 
 func migrate_v7(state: Dictionary) -> void:
 	const Atlas = preload("res://scripts/atlas.gd")

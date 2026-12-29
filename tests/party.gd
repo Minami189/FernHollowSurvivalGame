@@ -57,7 +57,7 @@ func run() -> void:
 	g.tend_party(1)
 	check(s.health==40,"rose waits two seconds")
 	g.tend_party(1)
-	check(s.health==45 and g.allies[0].hp==30,"rose pulse heals five in darkness")
+	check(s.health==45 and g.allies[0].hp==32,"rose pulse and two seconds of lantern light")
 	s.health = 42
 	g.restore_party(empty)
 	var lantern = g.add_pet("light_plant",p.position)
@@ -150,7 +150,15 @@ func run() -> void:
 		for i in 45:
 			brawler._physics_process(1.0/60)
 		var end_gap: float = brawler.position.distance_to(enemy.position)
-		check(end_gap<start_gap and end_gap<=42.0,kind+" closes into melee range instead of kiting")
+		if kind=="burr":
+			check(brawler.position.distance_to(p.position)<75 and brawler.focus=="","Spine Hound stays near player on cooldown")
+			brawler.position = p.position
+			brawler.cooldown = 0
+			for i in 26:
+				brawler._physics_process(1.0/60)
+			check(enemy.stunned>0 and brawler.cooldown>9 and brawler.focus=="","Spine Hound dashes, stuns and disengages")
+		else:
+			check(end_gap<start_gap and end_gap<=42.0,kind+" closes into melee range instead of kiting")
 		if kind=="pumpkin":
 			check(enemy.life.current<48,"shellback attacks in melee")
 		c.enemies.erase(enemy)

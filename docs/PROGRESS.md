@@ -465,3 +465,11 @@ Empty arenas restore 5% of boss maximum health per second immediately. Each icic
 When all three eligible skills are cooling down after Claw, Rimefang warns and fires a snowball fan instead of stopping in melee range. The cast preserves existing skill cooldowns and the 0.17-second recovery.
 
 Rimefang can start Tail Whip anywhere within its 207.5-unit damage radius. The previous 81-unit trigger could keep him chasing a player already inside the attack. Icicle volleys now roll once at 50% for a normal Frost Maw.
+
+## Homestead
+
+At a workbench craft a timber wall with two wood and one stone or a timber door with three wood and one cord. Craft one floor in the pack from one wood or one stone. Equip a piece, press R to turn it 90 degrees and click to snap to the 40-unit grid within 200 units. Each piece occupies one cell. Use F to open or close a nearby door. Step out of the doorway first. Left-click a damaged wall or door with stone selected. M moves a piece and Delete salvages it.
+
+Manual checks: place neighboring pieces along both axes, cross both floor types and walk through a doorway. Save and reload. Confirm the door stays open. Seal the room, watch a wave breach it, then repair another wall from inside. Check the same changes from a guest. At night check that a distant giant pursues a living player. Automated scenarios are tests/homestead.gd and tests/homestead_party.gd.
+
+Artwork uses original pixel drawing routines. Reference for timber caps, doors and floor patterns: [Meadowkeep Interior](https://yetiancai.itch.io/meadowkeep-interior-588-tiles-autotile-walls-animated-furniture-16x16-godot-4).

@@ -43,7 +43,7 @@ func reserved(p: Vector2, margin := 40.0) -> bool:
 	for dock in fords:
 		if p.distance_to(dock)<180:
 			return true
-	return Atlas.flooded(p) or touches_water(p,margin+8)
+	return touches_water(p,margin+8)
 
 func touches_water(p: Vector2,margin := 0.0) -> bool:
 	var cell := Vector2i((p/128).floor())
@@ -172,7 +172,7 @@ func discover(p: Vector2) -> void:
 
 func objective() -> String:
 	if not field.bench_position.is_finite() and not field.learned.has("lab_kit"):
-		return "C   Craft a workbench with 2 sticks, 1 vine and 1 flint"
+		return "C   Craft a workbench with 2 sticks, 1 cord and 1 flint"
 	if not field.core_taken:
 		return "Follow the flask signs northeast to recover the lab core"
 	for i in 3:

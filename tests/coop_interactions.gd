@@ -22,15 +22,21 @@ func run() -> void:
 	if net.host:
 		net.waters.opened[0] = true
 		arena.wild.awakened[0] = true
-		arena.trials.drops.append({"point":point,"cards":["Vitality","Stride","Edge"]})
+		arena.trials.offers.append(["Vitality","Stride","Edge"])
+		arena.trials.drop(point)
+		net.f.spawn_drop(net.f.Pack.make("frost_eye",3),point,true)
 		await ticks(115)
-		assert(arena.trials.drops.is_empty() and arena.trials.offers.is_empty())
+		assert(arena.trials.drops.size()==1 and arena.trials.offers.is_empty())
+		assert(arena.trials.pickup(point) and not arena.trials.pickup(point))
+		var key: String = net.f.nearby(net.f.drops)
+		assert(net.f.pickup(key) and not net.f.pickup(key))
+		assert(net.f.bag.total("frost_eye")==3 and arena.trials.drops.is_empty())
 		assert(arena.wild.looted[0] and net.f.bag.total("ration")==0)
 		var remote: Array = net.remote_pets()
 		assert(remote.size()==2 and remote[0].kind=="light_plant")
 		assert(remote[1].tracer>0 and remote[1].goal==point)
 		assert(net.garden.in_light(remote[0].position))
-		print("PASS host saw guest lantern, vault, and exclusive augment claim")
+		print("PASS host saw guest lantern, vault and claimed own boss loot and augment")
 		await ticks(110)
 	else:
 		await ticks(35)
@@ -43,6 +49,9 @@ func run() -> void:
 		await ticks(8)
 		net.request("augment")
 		net.request("augment")
+		var key: String = net.f.nearby(net.f.drops)
+		net.request("loot",key)
+		net.request("loot",key)
 		net.request("vault")
 		net.request("vault")
 		await ticks(40)
@@ -54,7 +63,8 @@ func run() -> void:
 		archer.tracer = 0.16
 		arena.survival.health = health
 		assert(net.f.bag.total("ration")==3 and arena.wild.looted[0])
-		assert(arena.trials.drops.is_empty())
-		print("PASS guest claimed one augment and one vault reward")
+		assert(not arena.trials.drops.any(func(d): return arena.trials.available(d)))
+		assert(net.f.bag.total("frost_eye")==3 and net.f.nearby(net.f.drops)=="")
+		print("PASS guest claimed own augment and boss loot exactly once")
 		await ticks(95)
 	quit()

@@ -6,7 +6,7 @@ Each 600-second cycle starts with daylight. Day 1 has seven minutes of daylight 
 
 Ordinary hits cause 0.2 seconds of stun and a 320-unit/s initial shove. Bosses ignore both knockback and stun. Taking a hit never pauses their projectiles. Chickens have 16 HP. The Mottle thrusts along a straight lane. The Skipper commits to its charge at release. With all moves available, Swamp Puppy weights bite, smack and gurgle at 48, 28 and 24. Its 10% double uses a 0.3-second second windup.
 
-The Rose Sprite heals the party for 5 HP every two seconds within 148 units. The Lantern Imp provides light only. Wild Rosebalm, Loomfern, Glass Reed, Stormbell, Honeyhazel and Sunspire regrow after three dawns. Other wild plants return after one. Regrowth waits until the player leaves the immediate area.
+The Rose Sprite heals the party for 5 HP every two seconds within 148 units. The Lantern Imp provides light only. Wild Rosebalm, Loomfern, Glass Reed, Stormbell, Honeyhazel and Sunspire regrow after three dawns. Other wild plants return after one. Regrowth chooses a new location in the same region beyond two chunks of every player and their structures.
 
 Axe and pickaxe now start with 108 uses (doubled from 54). Sword, Thorn Blade and Pike each start with 135 uses (25% more than the axe). Pike thrusts in a straight narrow line (170 reach, 10-unit half-width plus target radius) instead of a slash arc. Each attack costs one use regardless of how many targets it hits. Ice sabre durability is unchanged. Save version 7 migrates older saves by doubling saved tool durability (capped at max) and initializing zero-durability Pikes to 135. Direct player hits within the enemy's pursuit range restart its four-second chase, including during a return home. Den limits still apply. The Lantern Imp lights a 144-unit radius without attacking or providing healing.
 
@@ -41,7 +41,7 @@ Stage 2 uses data/survival.tres. The cycle_seconds setting controls the full cyc
 
 ## Stage 3 defaults
 
-Item resources in data set maximum stacks, strikes, yields, regrowth in game days, nutrition and tool wear capacity. Axes and pickaxes start with 108 uses. Axe repair costs one wood and one flint. Pickaxe repair costs one stone and one vine. Berries restore 18 hunger. The player starts with two berries, both tools and six wood. The chest holds eight stacks. Foraging exports 74 px reach, 0.32 s strike interval and 180 simulated seconds before drop expiry.
+Item resources in data set maximum stacks, strikes, yields, regrowth in game days, nutrition and tool wear capacity. Axes and pickaxes start with 108 uses. Axe and pickaxe repairs use one stick, one cord and one or two flint respectively. Berries restore 10 hunger and Plant Fiber restores 5. The player starts empty. The chest holds 30 stacks. Foraging exports 74 px reach, 0.32 s strike interval and 180 simulated seconds before drop expiry.
 
 ## Stage 4 defaults
 
@@ -55,7 +55,7 @@ Foraging building_clearance defaults to 200 world pixels from the centers of cam
 
 Briar defaults use 65 px home radius, 29 px/s wander speed and 1.8 to 4.5 s pauses. A chase may leave the home radius. Footsteps use 48 px of ordinary movement per step. Moving briars chitter at 2.4 to 5.5 s intervals with distance attenuation. Spore and blade sounds follow accepted attacks.
 
-Regrowth counts complete day/night cycles from harvest. Trees, boulders and flint outcrops wait three cycles. Vines, berry bushes and loose repair supplies wait one. These intervals are 1,800 and 600 simulation seconds. Occupied tree sites and unavailable random positions defer spawning until clear.
+Regrowth counts complete day/night cycles from harvest. Trees, boulders and flint outcrops wait three cycles. Fiber grass, berry bushes and loose repair supplies wait one. These intervals are 1,800 and 600 simulation seconds. Occupied tree sites and unavailable random positions defer spawning until clear.
 
 ## Stage 6
 Hit recoil starts at 180 units/s and loses 1600 units/s². The thump sits 10 dB below ordinary actions. Plants heal 1 HP/s in light. Each repair costs one matching matter for up to 40 HP. Salvage returns one matter or one wood for a post. Light radius is 144, turret range 220, and placement reach 200. One glow adds 60 night seconds, with a 120-second cap. Individual refuelling may become a chore for large bases. Test upkeep before increasing post counts.
@@ -91,3 +91,20 @@ Base stamina refills at 40% of the original rate. Wind multiplies refill by 1.25
 Chance modifiers add percentage points to the base probability. Briar adds 3 points and Leech adds 5. Sunspire marks and lights a target for up to two seconds, then heals 18 HP within 148 units without damaging enemies. Potency multiplies the effect strength. Cooldown reductions add before scaling the base duration. The weapon panel lists the supported materials. Honeyhazel, Burr Crown, Glass Reed and Coalroot recharge in 25, 50, 50 and 25 seconds respectively while carried.
 
 Tempo (uncommon) adds 10% attack speed and Frenzy (rare) adds 20%. Bonuses stack additively. Harvest heals 1 HP per hostile kill per stack.
+
+## Homestead and gourmet balance
+
+Meals take 5 seconds to cook and 1.35 seconds to eat. Healing stays below a Healing Patch (25 HP) and tonic (45 HP).
+
+| Meal | Hunger | HP |
+|---|---:|---:|
+| Fiberry Mash | 40 | 8 |
+| Chicken Afritada | 50 | 12 |
+| Berry Glazed Boar | 55 | 14 |
+| Crab Patties | 55 | 18 |
+| Meaty Stew | 75 | 20 |
+| Janzel Special | 100 | 20 |
+| Seafood Gumbo | 55 | 22 |
+| Friendslee Special | 100 | 22 |
+
+Timber walls have 80 HP and doors have 60 HP. A planted Hardened Pumpkin starts with 192 HP. Repairs cost one stone for up to 40 HP. Floors are walkable and enemies ignore them. Night pursuit overrides the normal four-second chase limit for roaming and den giants on the surface. The existing daytime spawning schedule and den creation remain unchanged.

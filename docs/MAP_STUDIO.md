@@ -8,7 +8,7 @@ The window starts at camp in a paused view of the playable scene. Right-drag to 
 
 1. Select **Paint water**. Hold the left button and drag a winding line for a river. Widen the brush with **]** or **+** and paint over the ends for pools. Use **[** or **−** to narrow the brush. The menu chooses the material automatically at the start of each stroke or lets you choose fresh water, swamp, ice canyon or lava.
 2. **Fill land** cuts back a shoreline or opens a passage. The two ford strips are protected. Under **Layout**, drag the crossing itself if you need to move it.
-3. Select a tree, mineable rock, boulder wall, vine, bush, stick or flint. Click where its base belongs. Drag for a row. Drag the base of one of your stamps with the matching tool to move it. The **Erase objects** brush clears placed objects and ordinary resources. Use **Layout** to edit the continuous mountain ridges.
+3. Select a tree, mineable rock, boulder wall, fiber grass, bush, stick or flint. Click where its base belongs. Drag for a row. Drag the base of one of your stamps with the matching tool to move it. The **Erase objects** brush clears placed objects and ordinary resources. Use **Layout** to edit the continuous mountain ridges.
 4. Press **F5** or **Playtest**. Godot draws the final shoreline and opens a separate game near the center of your view. If that spot is blocked, it looks nearby and falls back to camp. Close the test game before testing again. The test profile is separate from regular journeys.
 
 New water and changed paths use simplified preview graphics. The final bank textures, decoration and terrain effects appear in Playtest and after applying. Random resources, dens and wildlife can vary in a new game. Hand-placed resources stay at their assigned positions.

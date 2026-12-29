@@ -43,6 +43,10 @@ var victim_id := 0
 var attached := false
 var angry := false
 var giant := false
+var breach := false
+
+func night_hunt(arena: Node2D) -> bool:
+	return giant and origin in ["pioneer","founder","keeper"] and arena.survival.night and not Plant.Atlas.in_cave(arena.player.position)
 var drain := 0.0
 var swing := 0.0
 var retreat := 0.0
@@ -64,7 +68,7 @@ func _ready() -> void:
 	idle = wander_rng.randf_range(stats.idle_min,stats.idle_max)
 
 func neutral() -> bool:
-	return species=="chicken" or (species=="boar" and not angry)
+	return species in ["chicken","crab"] or (species=="boar" and not angry)
 
 func enlarge() -> void:
 	giant = true
@@ -80,7 +84,7 @@ func wander(delta: float) -> void:
 	if idle > 0:
 		idle -= delta
 		if idle <= 0:
-			if origin=="founder":
+			if origin in ["founder","pioneer"]:
 				home = position
 			for attempt in 8:
 				var radius: float = 54.0 if species=="chicken" else stats.roam_radius
@@ -120,6 +124,12 @@ var route := PackedVector2Array()
 var repath := 0.0
 
 func disengage(delta: float,arena: Node2D) -> bool:
+	if night_hunt(arena):
+		going_home = false
+		calm = 0
+		chase = 0
+		alerted = true
+		return false
 	calm = maxf(0,calm-delta)
 	if origin=="icefall" or pursuing(arena.player.position):
 		chase = 0
@@ -166,6 +176,9 @@ func disengage(delta: float,arena: Node2D) -> bool:
 	return true
 
 func advance(delta: float, arena: Node2D) -> void:
+	if giant and not boss and (not arena.garden.panels.is_empty() or $Shape.scale.x==1):
+		# Keep the large silhouette but squeeze through a one-tile doorway.
+		$Shape.scale = Vector2.ONE if arena.garden.near_panel(position) else Vector2.ONE*1.55
 	pursuit_left = maxf(0,pursuit_left-delta)
 	swing = maxf(0,swing-delta)
 	flash = maxf(0,flash-delta)
@@ -213,6 +226,20 @@ func advance(delta: float, arena: Node2D) -> void:
 			drain += 1
 			swing = 0.22
 			arena.hurt_player(stats.damage,position,species,false)
+		return
+	if species in ["chicken","crab"] and position.distance_squared_to(arena.player.position)<190*190:
+		var escape: Vector2 = arena.player.position.direction_to(position)
+		if escape==Vector2.ZERO:
+			escape = Vector2.RIGHT
+		for turn in [0.0,0.72,-0.72,1.42,-1.42]:
+			var heading := escape.rotated(turn)
+			if not test_move(transform,heading*8):
+				escape = heading
+				break
+		velocity = escape*arena.player.settings.walk_speed*0.85
+		move_and_slide()
+		home = position
+		idle = 0.45
 		return
 	if not boss and origin!="retreat" and disengage(delta,arena):
 		return
@@ -291,7 +318,7 @@ func advance(delta: float, arena: Node2D) -> void:
 			if barrier:
 				barrier = false
 				for plant in arena.garden.plants:
-					if not plant.wild and plant.position==target and position.distance_to(target)<=stats.reach+4 and arena.garden.visible_target(self,plant):
+					if not plant.wild and plant.collision_layer!=0 and plant.position==target and position.distance_to(target)<=maxf(40,stats.reach)+4 and arena.garden.visible_target(self,plant):
 						arena.garden.damage(plant,stats.damage)
 						break
 			else:
@@ -312,7 +339,7 @@ func advance(delta: float, arena: Node2D) -> void:
 		# Outside camp, roaming packs hear a traveller from farther away.
 		pursuit *= 1.0+0.65*smoothstep(850.0,2300.0,player_pos.distance_to(arena.field.session.fire.position))
 	var room := Plant.Atlas.arena_scale(species)
-	if not boss and pursuing(player_pos):
+	if night_hunt(arena) or (not boss and pursuing(player_pos)):
 		alerted = true
 	elif (boss and not Plant.Atlas.inside(self,player_pos)) or (guardian and not boss and (position.distance_to(home)>240*room or player_pos.distance_to(home)>335*room)):
 		alerted = false
@@ -358,23 +385,32 @@ func advance(delta: float, arena: Node2D) -> void:
 		return
 	if position.distance_to(destination) < 3:
 		return
-	if alerted and rest<=0:
-		var obstruction := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(position,destination,1))
-		if not obstruction.is_empty() and obstruction.collider is Plant:
-			var wall = obstruction.collider
-			if arena.garden.breakable(wall) and position.distance_to(wall.position)<=stats.reach:
-				begin_attack(wall.position,true)
-				return
 	var point := destination
 	if not arena.clear_path(position,destination) or test_move(transform,position.direction_to(destination)*18):
 		if repath <= 0:
-			route = arena.raid_route(position,destination) if origin=="wave" else arena.path(position,destination)
-			repath = 0.35
+			breach = false
+			if alerted and not boss:
+				route = arena.open_route(position,destination)
+				breach = route.is_empty()
+				if breach:
+					route = arena.raid_route(position,destination)
+			else:
+				route = arena.path(position,destination)
+			repath = 1.5 if night_hunt(arena) and distance>800 else 0.35
 		while not route.is_empty() and position.distance_to(route[0]) < 9:
 			route.remove_at(0)
 		if not route.is_empty():
 			point = route[0]
-	if alerted and not boss:
+		if breach and alerted and not boss:
+			var ray := PhysicsRayQueryParameters2D.create(position,destination,1)
+			var obstacle := get_world_2d().direct_space_state.intersect_ray(ray)
+			if not obstacle.is_empty() and obstacle.collider is Plant:
+				var wall = obstacle.collider
+				if (arena.garden.breakable(wall) or wall.kind in Plant.Atlas.PANELS) and position.distance_to(wall.position)<=maxf(stats.reach,40):
+					if rest<=0:
+						begin_attack(wall.position,true)
+					return
+	if alerted and not boss and not night_hunt(arena):
 		chase += delta
 		if chase>=4:
 			disengage(delta,arena)

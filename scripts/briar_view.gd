@@ -63,8 +63,9 @@ func _draw() -> void:
 	var c := creature
 	if c.position.distance_squared_to(c.get_parent().player.position)>(2400000 if c.boss else 1100000):
 		return
+	var wet := Atlas.wading(c.position)
 	if c.grass_time>0:
-		Art.draw(self,"grass",Vector2(0,6))
+		draw_body("grass",6,Color.WHITE,wet)
 		return
 	if c.stunned>0 and not c.boss:
 		for i in 3:
@@ -134,9 +135,10 @@ func _draw() -> void:
 	elif c.species in Art.SHAPES:
 		var bob := roundf(sin(clock*(17 if c.velocity.length()>0 else 4))*(2 if c.species=="frost_maw" else 1))
 		var face: float = c.attack_facing if c.windup>0 or c.swing>0 else (-1.0 if c.velocity.x<0 else 1.0)
-		draw_rect(Rect2(-14,3,28,6),Color("51342b66"))
+		if not wet:
+			draw_rect(Rect2(-14,3,28,6),Color("51342b66"))
 		draw_set_transform(motion,0,Vector2(face,1))
-		Art.draw(self,c.species,Vector2(0,8+bob),Vector2(2,2),Color(32,32,32) if c.flash>0 else Color.WHITE)
+		draw_body(c.species,8+bob,Color(32,32,32) if c.flash>0 else Color.WHITE,wet)
 	else:
 		for side in [-1,1]:
 			if c.species =="skipper":
@@ -147,7 +149,8 @@ func _draw() -> void:
 				var h := 7
 				draw_rect(Rect2(side*11-2,-12-h,5,h+6),Color("ffe6ad"))
 				draw_rect(Rect2(side*14-2,-11-h,5,4),Color("e9b670"))
-		draw_rect(Rect2(-16,4,32,7),Color("51342b77"))
+		if not wet:
+			draw_rect(Rect2(-16,4,32,7),Color("51342b77"))
 		var walking: bool = c.velocity.length()>1
 		var bob := roundf(sin(clock*18)) if walking else roundf(sin(clock*3.8))
 		var blink := not walking and fmod(clock,3.7)<0.13
@@ -161,11 +164,30 @@ func _draw() -> void:
 					var tint := Color(COLORS["b" if blink and key=="y" else key])
 					if c.species!="briar" and key in ["o","h","r","a"]:
 						tint = color.darkened(0.35 if key in ["a","r"] else 0.0)
-					draw_rect(Rect2(x*2-15+shift,y*2-16+rise,2,2),Color.WHITE if c.flash>0 else tint)
+					if c.flash>0:
+						tint = Color.WHITE
+					if wet and y>=9:
+						tint = tint.lerp(Color("70b29c"),0.45)
+						tint.a = 0.68-(y-9)*0.2
+					draw_rect(Rect2(x*2-15+shift,y*2-16+rise,2,2),tint)
+	if wet and not boss:
+		draw_set_transform(motion)
+		var drift := roundf(sin(clock*5)*2)
+		for side in [-1,1]:
+			draw_rect(Rect2(side*(12+drift)-4,2,8,2),Color("bae2b6bb"))
+			draw_rect(Rect2(side*(16-drift)-3,5,5,1),Color("94c6a9aa"))
 	draw_set_transform(Vector2.ZERO)
 	if c.origin=="wave":
 		for side in [-1,1]:
 			draw_line(Vector2(side*21,-23),Vector2(side*18,-19),Color("ffbe70"),2)
+
+func draw_body(id: String,foot: float,tint: Color,wet: bool) -> void:
+	if not wet:
+		Art.draw(self,id,Vector2(0,foot),Vector2(2,2),tint)
+		return
+	var texture := Art.sprite(id)
+	var size := texture.get_size()
+	Atlas.wet_sprite(self,texture,Rect2(-size.x,foot-size.y*2,size.x*2,size.y*2),Rect2(Vector2.ZERO,size),tint,2)
 
 func draw_status() -> void:
 	var c := creature

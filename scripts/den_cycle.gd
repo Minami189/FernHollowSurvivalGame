@@ -87,7 +87,7 @@ static func tick(world: Node2D) -> void:
 			continue
 		var claimed := false
 		for actor in world.arena.enemies:
-			if actor.giant and actor.origin!="icefall" and actor.species==den.species:
+			if actor.giant and actor.origin not in ["icefall","pioneer"] and actor.species==den.species:
 				claimed = true
 				break
 		if not claimed:
@@ -101,6 +101,26 @@ static func tick(world: Node2D) -> void:
 		for actor in world.arena.enemies:
 			if actor.origin=="founder":
 				settle(world,actor,day)
+			elif actor.origin=="pioneer":
+				expand(world,actor,day)
+
+# A roaming giant remembers its last nest even if the players destroy it.
+# Unlike a keeper, it remains free to roam and build again next night.
+static func expand(world: Node2D,actor: CharacterBody2D,day: int) -> void:
+	if actor.den_id>=0 and actor.den_id<world.dens.size() and world.dens[actor.den_id].born>=day:
+		return
+	if world.arena.field.scatter.protected(world.arena.field,actor.position):
+		return
+	for attempt in 6:
+		var p: Vector2 = (actor.position+Vector2.RIGHT.rotated(world.rng.randf()*TAU)*world.rng.randf_range(55,195)).snapped(Vector2.ONE*40)
+		if world.near_den(p,320) or Atlas.travel_lane(p) or p.distance_to(world.arena.field.ruin_position)<800:
+			continue
+		if world.arena.field.scatter.protected(world.arena.field,p) or not world.garden.valid(p) or not world.arena.clear_path(actor.position,p):
+			continue
+		actor.den_id = world.dens.size()
+		world.dens.append(create(p,actor.species,day))
+		world.queue_redraw()
+		return
 
 # The leech nest sits in the water. Its residents use a reachable bank.
 static func bank(world: Node2D,center: Vector2,spacing: float) -> Dictionary:

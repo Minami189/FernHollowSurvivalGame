@@ -41,10 +41,16 @@ var progress := preload("res://scripts/progression.gd").new()
 var levels := {}
 var offers: Array = []
 var drops: Array = []
+var network: Node
+
+func available(entry: Dictionary,who := "") -> bool:
+	return network==null or network.eligible(entry,network.username if who=="" else who)
 var reviewed := false
 
 func drop(at: Vector2) -> void:
 	drops.append({"point":at,"cards":offers.pop_back()})
+	if network!=null and network.host:
+		drops.back().remaining = network.recipients()
 
 func pickup(at: Vector2) -> bool:
 	var entry := take_drop(at)
@@ -53,19 +59,28 @@ func pickup(at: Vector2) -> bool:
 	offers.append(entry.cards)
 	return true
 
-func take_drop(at: Vector2) -> Dictionary:
+func take_drop(at: Vector2,who := "") -> Dictionary:
 	var best := 95.0
 	var selected := -1
 	for i in drops.size():
+		if not available(drops[i],who):
+			continue
 		var d := at.distance_to(drops[i].point)
 		if d<=best:
 			best = d
 			selected = i
-	return {} if selected<0 else drops.pop_at(selected)
+	if selected<0:
+		return {}
+	var entry: Dictionary = drops[selected]
+	if network==null or network.claim(entry,network.username if who=="" else who):
+		drops.remove_at(selected)
+	return entry
 
 func draw_drops(canvas: Node2D) -> void:
 	var clock := Time.get_ticks_msec()*0.004
 	for entry in drops:
+		if not available(entry):
+			continue
 		var p: Vector2 = entry.point-Vector2(0,16+sin(clock)*3)
 		var color := Color(COLORS[tier(entry.cards[0])])
 		for r in range(26,8,-4):
@@ -83,7 +98,7 @@ func teaching(at: Vector2) -> bool:
 	if not levels.is_empty() or not offers.is_empty():
 		return true
 	for entry in drops:
-		if at.distance_to(entry.point)<=680:
+		if available(entry) and at.distance_to(entry.point)<=680:
 			return true
 	return false
 
@@ -97,10 +112,12 @@ func hint(hud: Control,arena: Node2D) -> void:
 		point.y = 153
 		msg = "Press Y to choose your first augment"
 	elif not drops.is_empty():
-		var nearest: Vector2 = drops[0].point
+		var nearest := Vector2.INF
 		for entry in drops:
-			if arena.player.position.distance_to(entry.point)<arena.player.position.distance_to(nearest):
+			if available(entry) and arena.player.position.distance_to(entry.point)<arena.player.position.distance_to(nearest):
 				nearest = entry.point
+		if not nearest.is_finite():
+			return
 		var close: bool = arena.player.position.distance_to(nearest)<=95
 		if not close and (not levels.is_empty() or arena.player.position.distance_to(nearest)>680):
 			return

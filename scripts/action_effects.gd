@@ -34,7 +34,32 @@ static func spirit_bell() -> AudioStreamWAV:
 	sound.data = pcm
 	return sound
 
+# One soft, sweeping pulse per half-second of channeling. Its tail
+# fades before the next pulse so interrupted beams need no loop cleanup.
+static func beam_pulse() -> AudioStreamWAV:
+	var sound := AudioStreamWAV.new()
+	sound.format = AudioStreamWAV.FORMAT_16_BITS
+	sound.mix_rate = 22050
+	var pcm := PackedByteArray()
+	var samples := int(sound.mix_rate*0.48)
+	pcm.resize(samples*2)
+	var phase := 0.0
+	for i in samples:
+		var t := float(i)/sound.mix_rate
+		phase += TAU*(235.0+390.0*exp(-t*22)+13*sin(TAU*9*t))/sound.mix_rate
+		var envelope := smoothstep(0,0.012,t)*(1.0-smoothstep(0.27,0.48,t))
+		var shimmer := sin(phase+0.7*sin(phase*2.03))+0.24*sin(phase*3.94)
+		pcm.encode_s16(i*2,roundi(4900*shimmer*envelope*(0.8+0.2*sin(TAU*32*t))))
+	sound.data = pcm
+	return sound
+
+const ALLY_PITCH := {"hound_roll":0.76,"coal_bite":1.38,"sun_cast":1.24,"shell_hit":0.72}
 static var SOUNDS := {
+	"witch_beam":beam_pulse(),
+	"hound_roll":preload("res://assets/sounds/dash.wav"),
+	"coal_bite":preload("res://assets/sounds/claw.wav"),
+	"sun_cast":preload("res://assets/sounds/bud_charge.wav"),
+	"shell_hit":preload("res://assets/sounds/burr_snap.wav"),
 	"bell_ghost":spirit_bell(),
 	"trumpet":preload("res://assets/sounds/trumpet.wav"),
 	"wolf_rage":preload("res://assets/sounds/wolf_rage.wav"),
@@ -57,6 +82,13 @@ static var SOUNDS := {
 	"entangle": preload("res://assets/sounds/entangle.wav"),
 	"grass_spell": preload("res://assets/sounds/grass_spell.wav"),
 	"thump": preload("res://assets/sounds/thump.wav"),
+	"sling_cast": preload("res://assets/sounds/sling_cast.wav"),
+	"seed_cast": preload("res://assets/sounds/seed_cast.wav"),
+	"splinter_cast": preload("res://assets/sounds/splinter_cast.wav"),
+	"ice_cast": preload("res://assets/sounds/ice_cast.wav"),
+	"flame_cast": preload("res://assets/sounds/flame_cast.wav"),
+	"dash": preload("res://assets/sounds/dash.wav"),
+	"enemy_hit": preload("res://assets/sounds/enemy_hit.wav"),
 	"spore": preload("res://assets/sounds/spore.wav"),
 	"swing": preload("res://assets/sounds/swing.wav"),
 	"grass": preload("res://assets/sounds/grass.wav"),
@@ -68,6 +100,9 @@ static var SOUNDS := {
 	"stone": preload("res://assets/sounds/stone.wav"),
 	"pickup": preload("res://assets/sounds/pickup.wav"),
 	"discover": preload("res://assets/sounds/discover.wav"),
+	"wilt": preload("res://assets/sounds/wilt.wav"),
+	"sprout": preload("res://assets/sounds/sprout.wav"),
+	"puff": preload("res://assets/sounds/puff.wav"),
 	"vine": preload("res://assets/sounds/vine.wav"),
 	"berries": preload("res://assets/sounds/berries.wav")
 }
@@ -115,6 +150,7 @@ func _ready() -> void:
 		_sound("growl",-4)
 		_sound("claw",3))
 	$"../Garden".healed.connect(_heal)
+	$"../Player".dashed.connect(player_sound.bind("dash"))
 	$"../Combat".attacked.connect(player_sound)
 	$"../Garden".plant_effect.connect(_plant_effect)
 	process_physics_priority = 2
@@ -151,7 +187,7 @@ func _plant_effect(cue: String, point: Vector2, tint: Color) -> void:
 	# Group simultaneous area hits into a single sound.
 	if not voice.playing or voice.get_playback_position()>0.08:
 		_sound(cue,linear_to_db(1.0-smoothstep(80.0,620.0,distance)))
-	if cue=="bud_charge":
+	if cue in ["bud_charge","witch_beam","hound_roll","coal_bite","sun_cast"]:
 		return
 	var leaves := cue in ["grass_spell","entangle"]
 	var count := 16 if leaves else 9
@@ -169,7 +205,7 @@ func _plant_effect(cue: String, point: Vector2, tint: Color) -> void:
 func distance_gain(point: Vector2) -> float:
 	return 1.0-smoothstep(80.0,620.0,point.distance_to(field.player.position))
 
-const PLAYER_CUES := ["hurt","grass","dirt","wade","swing","spore","eat","fire","boil","saw","thump"]
+const PLAYER_CUES := ["dash","hurt","grass","dirt","wade","swing","spore","sling_cast","seed_cast","splinter_cast","ice_cast","flame_cast","eat","fire","boil","saw","thump"]
 func player_sound(kind: String) -> void:
 	_sound(kind)
 	var net = field.network()
@@ -184,12 +220,25 @@ func world_sound(kind: String,point: Vector2,broadcast := true) -> void:
 	if broadcast and net!=null and net.host:
 		net.send_world_sound(kind,point)
 	var gain := distance_gain(point)
+	if kind=="defeat":
+		if gain>0:
+			particles.append({"bubble":false,"ghost":true,"start":point,"life":1.18,"time":0.0})
+			set_process(true)
+		kind = "enemy_hit"
 	if gain>0:
 		_sound(kind,linear_to_db(gain),not broadcast and remote_voices.has(kind))
+
+var last_impact_ms := -100
 
 func _sound(kind: String, attenuation := 0.0, remote := false) -> void:
 	if DisplayServer.get_name()=="headless":
 		return
+	if kind=="enemy_hit":
+		# Group shotgun pellets and cleaves after distance filtering on each listener.
+		var now := Time.get_ticks_msec()
+		if now-last_impact_ms<75:
+			return
+		last_impact_ms = now
 	var voice: AudioStreamPlayer = remote_voices[kind] if remote else voices[kind]
 	if kind=="wade":
 		var channel := int(remote)
@@ -203,7 +252,23 @@ func _sound(kind: String, attenuation := 0.0, remote := false) -> void:
 		grass_index = (grass_index + 1) % GRASS_STEPS.size()
 	voice.pitch_scale = 1.0 if kind=="wolf_rage" else rng.randf_range(0.95,1.05)
 	voice.volume_db = volume_db + attenuation - (8.0 if kind in ["hurt","grass","dirt","wade"] else 0.0)
-	if kind in ["wave_call","claw","quill","ice_hit","fire","eat"]:
+	if kind in ["dash","wave_call","claw","quill","ice_hit","fire","eat"]:
+		voice.volume_db -= 5
+	if kind in ["wilt","sprout","puff"]:
+		voice.pitch_scale = 1.0
+		voice.volume_db -= 6
+		if kind=="wilt" and voice.playing:
+			return
+	if kind=="enemy_hit":
+		voice.pitch_scale = rng.randf_range(0.84,1.13)
+		voice.volume_db -= 5
+	elif kind=="flame_cast":
+		voice.pitch_scale = rng.randf_range(0.97,1.0)
+		voice.volume_db -= 7
+	elif kind.ends_with("_cast"):
+		voice.volume_db -= 4
+	if kind in ALLY_PITCH:
+		voice.pitch_scale *= ALLY_PITCH[kind]
 		voice.volume_db -= 5
 	if kind == "thump":
 		voice.volume_db -= 10
@@ -242,7 +307,7 @@ func _physics_process(delta: float) -> void:
 		voices.whisper.stop()
 	last_exposure = exposure
 	var speed: float = field.player.get_real_velocity().length()
-	if speed < 1 or speed > field.player.settings.walk_speed + field.player.speed_bonus + 1:
+	if speed < 1 or speed > (field.player.settings.walk_speed + field.player.speed_bonus)*field.player.party_speed_multiplier() + 1:
 		walked = 0
 		return
 	walked += speed * delta
@@ -368,6 +433,17 @@ func _draw() -> void:
 		if particle.bubble or particle.time<0:
 			continue
 		var t: float = particle.time
+		if particle.has("ghost"):
+			var fade := 0.87*(1.0-smoothstep(0.42,1.18,t))
+			draw_set_transform((particle.start+Vector2(sin(t*7)*5,-12-t*48)).round())
+			var pale := Color("caf8e9",fade)
+			draw_rect(Rect2(-6,-8,12,3),pale)
+			draw_rect(Rect2(-8,-5,16,11),pale)
+			for x in [-6,0,6]:
+				draw_rect(Rect2(x-2,6,4,2+roundf(sin(t*9+x)*1.5)),pale)
+			for x in [-4,2]:
+				draw_rect(Rect2(x,-3,2,4),Color("385152",fade))
+			continue
 		var point: Vector2 = particle.start + particle.velocity*t + Vector2(0,(46 if particle.has("petal") else 370)*t*t)
 		var color: Color = particle.color
 		color.a = 1.0-smoothstep(0.6,1.0,t/particle.life)

@@ -6,6 +6,7 @@ let seed=345,w,h,b
 const rand=()=> (seed=seed*16807%2147483647)/2147483647,r=n=>Math.floor(rand()*n),pick=a=>a[r(a.length)]
 function start(x,y){w=x;h=y;b=Buffer.alloc((w*4+1)*h)}
 function save(name){
+ if(process.argv.includes('--ground-only') && !name.startsWith('land_') && name!=='woodlands')return
  const u=n=>{let a=Buffer.alloc(4);a.writeUInt32BE(n);return a}
  const chunk=(s,d)=>{let a=Buffer.concat([Buffer.from(s),d]);return Buffer.concat([u(d.length),a,u(z.crc32(a))])}
  fs.writeFileSync('outputs/assets/'+name+'.png',Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([u(w),u(h),Buffer.from([8,6,0,0,0])])),chunk('IDAT',z.deflateSync(b)),chunk('IEND',Buffer.alloc(0))]))
@@ -34,61 +35,26 @@ function axis(index,n){
  })
 }
 const mireEdge=axis(0,h),frostEdge=axis(1,w),ashEdge=axis(2,h)
-
-
-for(let x=0;x<w;x++){
-
- for(let y=0;y<h;y++){
- let f=Math.sin(x/37+y/22)+Math.sin(y/12-x/41)+.32*Math.cos(x/9+y/6)+.13*Math.sin(y/2+x/4)+rand()*.14
- rect(x,y,1,1,f<-.75?'899655':f>.96?'a8af67':'99a45e')
- }}
-for(let i=0;i<176000;i++){
- let x=r(w),y=r(h)
- let c=pick(['77864a','858e50','b7b970'])
- for(let j=0;j<3;j++){let d=r(3)+1;line(x+j*2,y,x+j*3-1,y-d,c)}
- if(!r(22)){rect(x+1,y-4,2,2,'efce74');rect(x+1,y-5,2,1,'fff0ae')}
-}
-for(let i=0;i<4320;i++){
- let x=r(w),y=r(h)
- for(let j=0;j<13;j++){
- let X=x+r(17),Y=y+r(6),d=r(7)+3
- let bend=r(9)-4
- line(X,Y,X+bend,Y-d,'677842',3);line(X+1,Y,X+bend+1,Y-d,'b9bd65')
- }}
-
-// Blend biome palettes over several grass patches. Keep the path warm throughout.
+// Continuous fields in world texture space, before slicing into terrain chunks.
 const smooth=v=>{v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)}
-for(let x=0;x<w;x++){
- const X=2*x-3900, divide=frostEdge[x]
- for(let y=0;y<h;y++){
-  const Y=2*y-8000
-  const drift=128*Math.sin(x/105+y/72)+58*Math.sin(x/39+y/23)+21*Math.sin(x/11-y/15)
-  const ash=smooth(.5+(X-ashEdge[y]+drift)/1520)
-  const cold=smooth(.5+(divide-Y+drift)/1610)*smooth(.5+(X-mireEdge[y]-drift)/1280)
-  const east=Math.max(cold,ash)
-  const west=smooth(.5+(mireEdge[y]-X+drift)/1280)
-  if(west){
-   const k=y*(w*4+1)+4*x+1
-   const mire=Math.sin(x/43+y/28)+Math.cos(y/18-x/37)+.23*Math.sin(x*.28+y*.31)
-   const target=mire<-.9?[79,82,45]:mire>1.12?[116,127,57]:[95,112,49]
-   const a=west*.76
-   for(let i=0;i<3;i++)b[k+i]=Math.round(b[k+i]*(1-a)+target[i]*a)
-  }
-  if(!east)continue
-  const south=ash
-  const weight=east
-  const snow=Math.sin(x/34+y/21)+Math.cos(y/15-x/43)+.22*Math.sin(y*.52+x*.34)
-  const driftEdge=snow+.18*Math.cos(y/2+x/4)+.2*Math.sin(y/5-x/6)
-  const cover=.72+.28*smooth((driftEdge+1.68)/1.52)
-  const frost=driftEdge<-.6?[187,208,215]:driftEdge>.87?[242,249,255]:[211,229,240]
-  const k=y*(w*4+1)+4*x+1
-  const blade=![137,168,153].includes(b[k])
-  for(let i=0;i<3;i++){
-   const target=frost[i]*(1-south)+[192,88,43][i]*south
-   b[k+i]=Math.round(b[k+i]+weight*((blade?cover*.76:cover)*(1-south)+.49*south)*(target-b[k+i]))
-  }
+function field(dx,dy){
+ const stride=Math.ceil(w/dx)+2
+ const grid=Float32Array.from({length:stride*(Math.ceil(h/dy)+2)},()=>rand()*2-1)
+ return (x,y)=>{
+  const u=x/dx,v=y/dy,i=u|0,j=v|0,k=i+stride*j
+  const a=smooth(u-i),d=smooth(v-j)
+  return (grid[k]*(1-a)+grid[k+1]*a)*(1-d)+(grid[k+stride]*(1-a)+grid[k+stride+1]*a)*d
  }
 }
+const district=field(241,192), clearing=field(81,57),turf=field(31,21)
+const moss=field(12,9),grain=field(4,3),moisture=field(115,91),bed=field(48,34)
+const colors=[
+ // grass shades, exposed ground, lip shadow, grass rim
+ '798740 89954a 97a450 a7af5b b2b963 97603b a96e44 774a30 c6cd70',
+ '4b5c34 586931 667735 758338 87933e 61462e 705337 463721 a4ae49',
+ '9eb6be bad2de d2e3eb e4f0f3 f7fbfa 879893 9daa99 697f85 f6ffff',
+ '8e523a a3653e b77944 c68a4a d29b54 654037 794537 4a302e ecaa5b'
+].map(row=>row.split(' ').map(s=>[0,2,4].map(i=>parseInt(s.slice(i,i+2),16))))
 // Worn side trails. Accumulate the nearest segment so overlapping bends blend.
 const trails=JSON.parse(fs.readFileSync('outputs/.godot/trails.json'))
 const distance=new Float32Array(w*h).fill(100)
@@ -98,7 +64,8 @@ for(const route of trails){
   const dx=x1-x0,dy=y1-y0,length=Math.hypot(dx,dy)
   for(let t=0;t<=length;t+=2){
    const X=Math.round((x0+dx*t/length+3900)/2),Y=Math.round((y0+dy*t/length+8000)/2)
-   for(let y=Y-23;y<=Y+23;y++)for(let x=X-23;x<=X+23;x++){
+   for(let y=Y-43;y<=Y+43;y++)for(let x=X-43;x<=X+43;x++){
+    if(x<0||x>=w||y<0||y>=h)continue
     const k=y*w+x
     const fade=Math.min(i===1?t:100,i===route.length-1?length-t:100)
     distance[k]=Math.min(distance[k],Math.hypot(x-X,y-Y)+12*Math.max(0,1-fade/85))
@@ -106,6 +73,105 @@ for(const route of trails){
   }
  }
 }
+// Preserve the original noise and decoration sequence beyond the trail shoulders.
+const rawSoil=new Uint8Array(w*h),exposed=new Uint8Array(w*h)
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const crumple=grain(x,y),d=moisture(x,y)
+ const a=bed(x,y)+.55*d+.27*turf(x,y)+.14*moss(x,y)+.08*crumple
+ const k=y*w+x
+ rawSoil[k]=a>.74?1:0
+ if(!rawSoil[k])continue
+ // Paths fade out by pixel 22. Leave an uneven grass verge before the dirt lip.
+ const verge=30+4*turf(x,y)+2*moss(x,y)
+ exposed[k]=distance[k]>verge && a>.74+.42*(1-smooth((distance[k]-verge)/10))?1:0
+}
+function climate(x,y,drift){
+ const X=x*2-3900,Y=y*2-8000
+ const west=smooth(.5+(mireEdge[y]-X+drift)/1280)
+ const ash=smooth(.5+(X-ashEdge[y]+drift)/1520)
+ const cold=smooth(.5+(frostEdge[x]-Y+drift)/1610)
+ return [west,cold,ash]
+}
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const k=y*w+x,idx=4*k+y+1
+ const m=moss(x,y),t=turf(x,y),q=grain(x,y),c=clearing(x,y)
+ const drift=190*c+65*t+18*m
+ const [west,cold,ash]=climate(x,y,drift)
+ const f=.54*district(x,y)+.68*c+.41*t+.18*m+.085*q+.06*rand()
+ let shade=f<-.7?0:f<-.22?1:f<.29?2:f<.76?3:4
+ const edgeNoise=!rawSoil[k]&&(rawSoil[k+w]||rawSoil[k+1]||rawSoil[k-1])?rand():.5
+ if(exposed[k]){
+  shade=exposed[k-w]&&exposed[k-w*2]&&exposed[k-1]&&exposed[k+1]?(m*.4+t>.16?6:5):7
+ }else if((exposed[k+w]||exposed[k+1]||exposed[k-1])&&edgeNoise>.18)shade=8
+ const meadow=colors[0][shade],swamp=colors[1][shade],snow=colors[2][shade],fire=colors[3][shade]
+ for(let i=0;i<3;i++){
+  const base=meadow[i]*(1-cold)+snow[i]*cold
+  const ground=base*(1-west)+swamp[i]*west
+  b[idx+i]=Math.round(ground*(1-ash)+fire[i]*ash)
+ }
+ b[idx+3]=255
+}
+// Group details in colonies, leaving quiet spaces for loot and moving units.
+function region(x,y){
+ const [west,cold,ash]=climate(x,y,190*clearing(x,y)+65*turf(x,y)+18*moss(x,y))
+ return ash>.5?3:west>.5?1:cold>.5?2:0
+}
+const marks=[
+ ['667438','c3c86b','ddab54','ffef9b'],
+ ['414f28','9fa847','c4aa5a','e6dc89'],
+ ['91b2c7','ffffff','78959e','f2ffff'],
+ ['85462d','de9f48','e67c2b','ffce67']
+]
+for(let i=0;i<30000;i++){
+ const u=r(w),v=r(h),zone=region(u,v),[low,high,leaf,tip]=marks[zone]
+ const spread=10+r(46),n=3+r(12),flower=!r(19)
+ for(let j=0;j<n;j++){
+  const x=u+r(spread)-r(spread),y=v+r(spread)-r(spread)
+  if(x<6||x>=w-7||y<6||y>=h-3)continue
+  if(rawSoil[y*w+x]){
+   rect(x,y,2+r(4),1,'422922',.32)
+   rect(x+1,y-1,1+r(3),1,high,.48)
+   if(zone===1 && !r(3))rect(x-4,y+1,7,1,'9ea579',.5)
+   continue
+  }
+  if(zone===2){
+   // A few blades poke through thin drifts. Keep snow glints below pickup contrast.
+   if(turf(x,y)<-.15){
+    for(let l=0;l<3;l++){
+     const length=1+r(3)
+     rect(x+l*2,y-length,1,length,leaf,.47)
+     rect(x+l*2,y-length,1,1,tip,.65)
+    }
+   }else{
+    rect(x,y,2+r(4),1,low,.27)
+    rect(x+1,y-1,1+r(3),1,high,.43)
+    if(!r(7))rect(x+1,y-2,1,1,high,.62)
+   }
+  }else if(zone===3 && r(2)){
+   rect(x,y,3+r(3),2,low,.55)
+   rect(x+1,y-1,2,1,leaf,.85)
+  }else{
+   const tint=r(3)?low:high
+   for(let l=0;l<3;l++){
+    const rise=1+r(3)
+    for(let q=0;q<=rise;q++)rect(x+l*2+(q>1?l-1:0),y-q,1,1,tint,.65)
+   }
+   if(flower){rect(x+1,y-4,2,2,leaf);rect(x+1,y-5,2,1,tip)}
+  }
+ }
+}
+// Retain the old scattered tall grass, tinted by habitat.
+for(let i=0;i<4320;i++){
+ const x=r(w),y=r(h),[low,high]=marks[region(x,y)]
+ if(rawSoil[y*w+x])continue
+ for(let j=0;j<13;j++){
+  const X=x+r(17),Y=y+r(6),d=r(7)+3,bend=r(9)-4
+  line(X,Y,X+bend,Y-d,low,3);line(X+1,Y,X+bend+1,Y-d,high)
+ }
+}
+// Stable trail/shore stream so ground edits don't reshuffle river details.
+seed=1505085084
+
 for(let y=0;y<h;y++)for(let x=0;x<w;x++){
  const d=distance[y*w+x]
  if(d>22)continue

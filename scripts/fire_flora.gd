@@ -8,7 +8,6 @@ static func tick(garden: Node2D,plant: StaticBody2D,delta: float) -> void:
 	var h: Dictionary = plant.heat
 	var stream: bool = plant.kind=="coal"
 	if not plant.wild and garden.illuminated(plant.position):
-		garden.heal_ally(plant,delta)
 		if stream and plant.cooldown<=0:
 			garden.field.spawn_drop(garden.Pack.make(plant.traits.produce),plant.position+Vector2(0,28))
 			plant.cooldown = 55
@@ -45,6 +44,7 @@ static func tick(garden: Node2D,plant: StaticBody2D,delta: float) -> void:
 		h.radius = REACH
 	else:
 		h.radius = minf(MAX_AURA,h.radius+delta*36)
+	plant.combat_left = garden.REGEN_DELAY
 	h.pulse -= delta
 	if h.pulse<=0:
 		h.pulse += 0.5

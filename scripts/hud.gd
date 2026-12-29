@@ -255,7 +255,13 @@ func _draw() -> void:
 				var ally = garden.allies[i]
 				var nameplate := "%s    •    %s    %d / %d" % [garden.Pack.CATALOG[garden.Atlas.hybrid(ally.kind)].title,ally.role,ceili(ally.hp),ally.maximum]
 				stamp(mid-170,66+i*20,nameplate,Art.CREAM,340)
-	if garden.moving_fire:
+	var pot = garden.field.crafting.gourmet
+	if pot.left>0:
+		var center := Vector2(size.x/2,78)
+		Art.panel(self,Rect2(center-Vector2(136,18),Vector2(272,36)),9)
+		Art.label(self,center-Vector2(0,3),"Cooking   •   %s   %.1fs"%[garden.field.Pack.CATALOG[pot.output].title,pot.left],Art.CREAM,14)
+		draw_rect(Rect2(center.x-125,center.y+10,250*(1-pot.left/(pot.TIME if pot.output in pot.DISHES else pot.ROAST_TIME)),3),Art.BRASS)
+	elif garden.moving_fire:
 		stamp(mid-255,73,"Move campfire    •    Click to place    /    Esc to cancel",MINT,510)
 	elif not garden.field.opened and garden.cursor().distance_to(garden.session.fire.position)<40 and garden.session.distance()<=200:
 		stamp(mid-150,73,"M  Move    •    Del  Dismantle",GOLD,300)
@@ -267,10 +273,22 @@ func _draw() -> void:
 			title = "%s    %d HP" % [garden.Pack.CATALOG[target.kind].title,ceili(target.hp)]
 			if target.kind in ["post","fire_kit"]:
 				title += "    %ds fuel" % ceili(target.fuel)
+			if target.kind=="post":
+				title += "   •   On" if target.post_on else "   •   Off"
 		elif garden.moving:
 			title = "Moving "+garden.Pack.CATALOG[id].title
 		stamp(mid-255,73,title,MINT,510)
 		var controls := "M Move     H Repair     U Fuel     Del Salvage     Esc Cancel"
+		if garden.active and not garden.moving_fire and garden.piece(id):
+			controls = "R Rotate    Click to snap    Esc Cancel"
+		elif target and target.kind in garden.Atlas.PANELS:
+			controls = ("F Open / close    " if target.kind=="door_kit" else "")+"Click with stone to mend    M Move    Del Salvage"
+		elif target and target.kind in garden.Atlas.FLOORS:
+			controls = "M Move    Del Salvage"
+		if target and target.kind=="post":
+			controls = "Left-click with Glow to refill   •   Right-click to toggle"
+		if target and target.kind=="kitchen_kit":
+			controls = "F Cook    M Move    H Repair    Del Salvage"
 		if target and target.kind=="fire_kit":
 			controls = "F  Stoke / Cook     M  Move     Del  Dismantle"
 		if target and target.kind in garden.Atlas.FLORA:
@@ -304,6 +322,31 @@ func interaction_marker(target: String) -> void:
 	if not point.is_finite():
 		return
 	var world: Transform2D = garden.get_global_transform_with_canvas()
+	if target==garden.field.Gourmet.COOKS:
+		var pot = garden.field.crafting.gourmet
+		var center := (world*point-Vector2(0,95)).round()
+		center.x = clampf(center.x,178,size.x-178)
+		var line := "Janzel & Friendslee"
+		var hint := "F   •   Talk to the cooks"
+		if pot.simmer>0:
+			line = "Friendslee   •   Let the berries simmer…"
+			hint = "Berry Glazed Boar   •   %.1f s"%pot.simmer
+		elif pot.simmer==0:
+			line = "Friendslee   •   Have our recipe book!"
+			hint = "F   •   Take the meal and cookbook"
+		elif pot.asked:
+			line = "Janzel   •   Help us make Berry Glazed Boar!"
+			var bag = garden.field.bag
+			hint = "F   •   Give boar meat %d/1   +   berries %d/2"%[mini(1,bag.total("boar_meat")),mini(2,bag.total("berries"))]
+		Art.panel(self,Rect2(center-Vector2(174,28),Vector2(348,56)),10)
+		Art.label(self,center-Vector2(0,10),line,Art.CREAM,14)
+		Art.label(self,center+Vector2(0,11),hint,GOLD,13)
+		return
+	if target=="Door":
+		var door_pin := (world*point+Vector2(0,28 if point.y>garden.player.position.y else -55)).round()
+		Art.panel(self,Rect2(door_pin-Vector2(42,12),Vector2(84,24)),8)
+		Art.label(self,door_pin,"F  •  Door",GOLD,13)
+		return
 	var height: float = {"Stoke fire":79,"Cook meat":79,"Recover core":83,"Deconstructor":60,"Workbench":49,"Chest":30}.get(target,53)
 	var pin := (world*point-Vector2(0,height*world.x.length()+17+sin(Time.get_ticks_msec()*0.005)*2)).round()
 	var width := font.get_string_size(target,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+40

@@ -13,7 +13,7 @@ tool = ""
 strikes = 1
 yield_count = 1
 
-repair = {"stick":1,"vine":1,"flint":1}
+repair = {"stick":1,"cord":1,"flint":1}
 
 damage = 2.0
 interval = 0.75

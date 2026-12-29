@@ -82,10 +82,13 @@ func run() -> void:
 		life.hunger = 0
 		life.health = 30
 		bag.slots[0] = Pack.make(id)
-		check(f.cook() and bag.slots[0].id==Pack.ROAST[id],"cook "+id)
+		check(f.cook() and bag.slots[0].id==id,"start cooking "+id)
+		f.crafting.gourmet.advance(f,1.5)
+		check(bag.slots[0].id==Pack.ROAST[id],"cook "+id)
 		f.eat()
 		f.advance_use(1.0)
-		check(life.health==40 and life.hunger==(54 if id=="chicken_meat" else 100),"nutrition and healing "+id)
+		check(life.health==30+Pack.HEAL[Pack.ROAST[id]] and life.hunger==(40 if id=="boar_meat" else 30),"nutrition and healing "+id)
+	life.health = 40
 	bag.slots[0] = Pack.make("patch")
 	f.eat()
 	f.advance_use(1.0)
@@ -232,11 +235,11 @@ func run() -> void:
 	var groups := {}
 	for hen in birds:
 		groups[hen.home] = groups.get(hen.home,0)+1
-	check(birds.size()==22 and groups.values().all(func(n): return n in [2,3]),"22 chickens in flocks of two or three")
-	check(c.enemies.filter(func(a): return a.species=="boar").size()==12,"12 boars")
+	check(birds.size()==44 and groups.values().all(func(n): return n in [2,3]),"44 chickens in flocks of two or three")
+	check(c.enemies.filter(func(a): return a.species=="boar").size()==24,"24 boars")
 	w.hide_actor(birds[0])
 	w.populate_game(true)
-	check(c.enemies.filter(func(a): return a.species=="chicken").size()==22,"chicken replenishment")
+	check(c.enemies.filter(func(a): return a.species=="chicken").size()==44,"chicken replenishment")
 	j.restore(old)
 	var garden := world.get_node("Garden")
 	var pursuer = w.spawn("briar",start+Vector2(115,0),"wild")
@@ -298,12 +301,12 @@ func run() -> void:
 	check(fighter.find_focus()==other,"reacquire closest to player")
 	j.restore(old)
 	f.spawn_drop(Pack.make("stick"),start+Vector2(12,0))
-	f.spawn_drop(Pack.make("vine"),start+Vector2(22,0))
+	f.spawn_drop(Pack.make("cord"),start+Vector2(22,0))
 	press(KEY_F)
-	check(f.bag.total("stick")==1 and f.bag.total("vine")==0,"F nearest loose drop")
+	check(f.bag.total("stick")==1 and f.bag.total("cord")==0,"F nearest loose drop")
 	f.bag.spend("stick",1)
 	press(KEY_F)
-	f.bag.spend("vine",1)
+	f.bag.spend("cord",1)
 	f.collect(Pack.make("flint"))
 	f.summoned_once = true # Test unrestricted recipe search.
 	garden.spawn("bench_kit",start+Vector2(0,60),false)
@@ -324,7 +327,7 @@ func run() -> void:
 	ui._refresh()
 	check(ui.rows.is_empty(),"ready filter excludes short recipe")
 	f.collect(Pack.make("flint"))
-	f.collect(Pack.make("vine"))
+	f.collect(Pack.make("cord"))
 	f.collect(Pack.make("stick"))
 	check(ui.rows==[sword],"ready updates with quantities")
 	if DisplayServer.get_name()!="headless":

@@ -53,7 +53,11 @@ func _process(delta: float) -> void:
 			speed = motion.velocity.length()
 		remote_swing = maxf(0.0,remote_swing-delta)
 		player.aim = player.aim.slerp(peer_state.aim,1.0-exp(-delta*32.0))
-	walking = speed>1.0
+	if peer_state.is_empty():
+		position = Vector2.ZERO
+	if peer_state.get("riding",player.riding):
+		position.y -= 15+roundf(sin(ripple*2))
+	walking = speed>1.0 and not peer_state.get("riding",player.riding)
 	stride += delta * speed / 6.0
 	queue_redraw()
 
@@ -199,7 +203,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 		draw_arc(Vector2(0,-45),7,-PI/2,TAU*progress-PI/2,28,Color("ffe192"),3)
 	elif field.use_left>0 and not slot.is_empty():
-		var t: float = 1.0-field.use_left/field.USE_TIME
+		var t: float = 1.0-field.use_left/field.use_duration
 		var bite := sin(PI*t)
 		draw_set_transform(Vector2(17-13*bite,-9-9*bite+sin(t*TAU*3)*2),-bite*0.5,Vector2.ONE*(0.8-0.35*t))
 		preload("res://scripts/icons.gd").paint(self,slot.id)

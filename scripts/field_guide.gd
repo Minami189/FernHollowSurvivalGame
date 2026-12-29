@@ -84,7 +84,7 @@ func gather(g: Node,id: String,dest: Vector2,missing: int,title: String) -> void
 				if site.pos!=dest or site.wait>0 or site.id!=id or site.get("loose",false):
 					continue
 				if id=="vine":
-					action = "Left-click to pull vines"
+					action = "F or left-click to gather fiber grass"
 				elif id=="stone":
 					action = "Equip the pick and left-click a rock"
 				else:
@@ -106,6 +106,9 @@ func make(g: Node,id: String) -> void:
 				continue
 			if f.reserve()==null and f.chest.total(cost)>=missing and f.nearest_station("chest_kit").is_finite():
 				point("F  •  Take "+Pack.CATALOG[cost].title+" from storage",f.nearest_station("chest_kit",f.chest_position))
+				return
+			if cost=="cord":
+				make(g,"cord")
 				return
 			var dest := locate(g,cost)
 			if not dest.is_finite() and cost=="stone" and f.bag.total("pick")==0:

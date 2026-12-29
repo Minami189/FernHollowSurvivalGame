@@ -265,12 +265,9 @@ func run() -> void:
 		g._physics_process(tower.windup())
 		check(foe.life.current<hp,id+" defends")
 		if id=="burr":
-			var tips := []
-			for j in 4:
-				tips.append(point+tower.burr_offset(j))
 			g.damage(tower,200)
 			g._physics_process(1)
-			check(g.fallen_burrs==tips,"outer burrs stay at death coordinates")
+			check(tower not in g.plants and not g.party_snapshot().has("burrs"),"outer burrs disappear with their crown")
 		else:
 			g.remove(tower)
 	for id in ["bench_kit","lab_kit","chest_kit","post"]:

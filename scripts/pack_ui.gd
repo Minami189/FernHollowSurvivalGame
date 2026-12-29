@@ -22,9 +22,15 @@ func compass_equipped() -> bool:
 func plant_row(i: int) -> Rect2:
 	return Rect2(size*0.5+Vector2(-200+204*(i%2),-110+40*floori(i/2.0)),Vector2(196,36))
 
+func sighted(id: String) -> bool:
+	return field.learned.has("seen_"+id) or field.crafting.discovered.has(id)
+
+func remaining_track() -> int:
+	return maxi(0,ceili(field.bag.slots[field.selected].get("track_until",0.0)-field.world_seconds()))
+
 func known_target() -> String:
 	var id: String = field.bag.slots[field.selected].get("target_plant","")
-	return id if id in Pack.Atlas.FLORA and field.crafting.discovered.has(id) else ""
+	return id if id in Pack.Atlas.FLORA and sighted(id) and remaining_track()>0 else ""
 
 func track_plant() -> void:
 	compass_point = Vector2.INF
@@ -54,9 +60,17 @@ func compass_input(event: InputEvent) -> bool:
 			for i in Pack.Atlas.FLORA.size():
 				if plant_row(i).has_point(event.position):
 					var kind: String = Pack.Atlas.FLORA.keys()[i]
-					if not field.crafting.discovered.has(kind):
+					if not sighted(kind):
+						return true
+					if known_target()==kind:
+						choosing_plant = false
+						return true
+					var cost: String = Pack.Atlas.FLORA[kind][1]
+					if not field.bag.spend(cost,1):
+						field.tell("Need 1 "+Pack.CATALOG[cost].title)
 						return true
 					field.bag.slots[field.selected].target_plant = kind
+					field.bag.slots[field.selected].track_until = field.world_seconds()+field.session.state.tuning.cycle_seconds
 					track_plant()
 					break
 		choosing_plant = false
@@ -67,24 +81,28 @@ func draw_compass() -> void:
 	var id := known_target()
 	if choosing_plant:
 		Art.panel(self,Rect2(size*0.5-Vector2(214,163),Vector2(428,326)))
-		Art.label(self,size*0.5-Vector2(0,137),"Bloom Compass  •  Discovered plants",GOLD,16)
+		Art.label(self,size*0.5-Vector2(0,137),"Bloom Compass  •  One extract per day",GOLD,16)
 		var i := 0
 		for kind in Pack.Atlas.FLORA:
 			var box := plant_row(i)
-			var known := field.crafting.discovered.has(kind)
+			var known := sighted(kind)
 			var hover := known and box.has_point(get_local_mouse_position())
 			draw_rect(box,Art.BRASS if hover else Art.INK)
 			draw_set_transform(box.position+Vector2(21,18))
 			Icons.paint(self,kind,false,Color.WHITE if known else Color.BLACK)
 			draw_set_transform(Vector2.ZERO)
 			var caption: String = Pack.CATALOG[kind].title if known else "Undiscovered"
-			Art.label(self,box.get_center()+Vector2(15,0),caption,(MINT if kind==id else Art.CREAM) if known else Art.BRASS,13)
+			Art.label(self,box.get_center()+Vector2(15,-7 if known else 0),caption,(MINT if kind==id else Art.CREAM) if known else Art.BRASS,13)
+			if known:
+				var part: String = Pack.Atlas.FLORA[kind][1]
+				var cost: String = field.recovery_text(remaining_track()) if kind==id else "1 "+Pack.CATALOG[part].title
+				Art.label(self,box.get_center()+Vector2(15,8),cost,MINT if kind==id or field.bag.total(part)>0 else Color("ffa589"),11)
 			i += 1
 		Art.label(self,plant_row(i).get_center(),"X   Close",GOLD,13)
 		return
 	var label := "X / Click   Choose a plant"
 	if id in Pack.Atlas.FLORA:
-		label = "X / Click   "+Pack.CATALOG[id].title
+		label = "X / Click   "+Pack.CATALOG[id].title+"  •  "+field.recovery_text(remaining_track())
 		if Pack.Atlas.in_cave(field.player.position):
 			label += "  •  Return to surface"
 		elif not compass_point.is_finite():
@@ -145,7 +163,7 @@ func slot_at(bag: Pack, point: Vector2) -> int:
 func update_drag(event: InputEvent) -> bool:
 	if drag_bag==null:
 		return false
-	if field.opened!=drag_open or field.crafting_open or get_tree().paused or (drag_bag==field.chest and not field.storing) or not is_same(drag_bag.slots[drag_from],drag_stack):
+	if field.opened!=drag_open or field.crafting_open or get_tree().paused or (drag_bag!=field.bag and (not field.storing or drag_bag!=field.chest)) or not is_same(drag_bag.slots[drag_from],drag_stack):
 		cancel_drag()
 		return false
 	if event is InputEventMouseMotion:
@@ -200,7 +218,7 @@ func _process(_delta: float) -> void:
 		filters.editing = false
 		filters.query = ""
 		filters.tab = 0
-	if field.crafting_open or not field.opened or (source == field.chest and not field.storing):
+	if field.crafting_open or not field.opened or (source != field.bag and (not field.storing or source != field.chest)):
 		source = null
 	visible = not get_tree().paused
 	queue_redraw()
@@ -208,11 +226,11 @@ func _process(_delta: float) -> void:
 func box(i: int, storage: bool) -> Rect2:
 	var p := Vector2(size.x/2-216,size.y-65)
 	if storage:
-		p = size*0.5+Vector2(-8,-114)+Vector2(i%6,floori(i/6.0))*54
+		p = size*0.5+Vector2(13,-114)+Vector2(i%6,floori(i/6.0))*54
 		return Rect2(p,Vector2(50,50))
 	elif i >= Pack.BAR:
 		i -= Pack.BAR
-		p = size*0.5+Vector2(-286 if field.storing else -106,-114)+Vector2(i%4,floori(i/4.0))*54
+		p = size*0.5+Vector2(-333 if field.storing else -160,-114)+Vector2(i%6,floori(i/6.0))*54
 		return Rect2(p,Vector2(50,50))
 	return Rect2(p+Vector2(i*54,0),Vector2(50,50))
 
@@ -335,9 +353,14 @@ func slots(bag: Pack, count: int) -> void:
 		var rect := box(i,storage)
 		var active := bag==field.bag and field.selected==i
 		var picked := source==bag and index==i
-		if (storage and i%6==0) or (not storage and (i==0 or (i>=Pack.BAR and i%4==0))):
-			var cells := 6 if storage else (8 if i==0 else 4)
-			Art.panel(self,Rect2(rect.position-Vector2(5,3),Vector2(cells*54+6,54)),10,Color("38261deb"))
+		var hotbar := not storage and i<Pack.BAR
+		var offset := i if storage or hotbar else i-Pack.BAR
+		if offset==0:
+			var rows := 1 if hotbar else ceili(float(count-(0 if storage else Pack.BAR))/6)
+			var cells := 8 if hotbar else 6
+			Art.panel(self,Rect2(rect.position-Vector2(5,3),Vector2(cells*54+6,54*rows)),10,Color("38261deb"))
+		elif not hotbar and offset%6==0:
+			draw_line(rect.position+Vector2(4,-2),rect.position+Vector2(316,-2),Color("77513c"),1)
 		else:
 			draw_line(rect.position+Vector2(-2,10),rect.position+Vector2(-2,40),Color("856044"),1)
 		if active or picked:
@@ -428,12 +451,10 @@ func tooltip() -> void:
 		return
 
 func slot_scale(id: String) -> Vector2:
-	if id in Pack.ROAST or id in Pack.ROAST.values():
-		return Vector2.ONE*1.9
 	return Vector2.ONE*({"sword":2.0,"thorn":1.25,"ice_sabre":2.0}.get(id,1.0))
 
 func pack_panel() -> Rect2:
-	var width := 684 if field.storing else 582
+	var width := 716 if field.storing else 582
 	return Rect2(size.x/2-width/2.0,size.y/2-204,width,366)
 
 func draw_pack() -> void:
@@ -444,17 +465,17 @@ func draw_pack() -> void:
 	if field.opened:
 		Art.panel(self,pack_panel())
 		filters.paint(self,filter_origin())
-		Art.label(self,Vector2(size.x/2-(179 if field.storing else 0),mid-135),"PACK   /   20 INCLUDING HOTBAR",MINT,14)
+		Art.label(self,Vector2(size.x/2-(173 if field.storing else 0),mid-135),"PACK   /   26 INCLUDING HOTBAR",MINT,14)
 		slots(field.bag,Pack.CAPACITY)
 		if field.storing:
-			Art.label(self,Vector2(size.x/2+152,mid-135),"CHEST    /    30",MINT,14)
+			Art.label(self,Vector2(size.x/2+173,mid-135),"CHEST    /    30",MINT,14)
 			slots(field.chest,Pack.STORAGE)
-			Art.label(self,Vector2(size.x/2-179,mid+78),"Shift-click to transfer",GOLD,13)
+			Art.label(self,Vector2(size.x/2-173,mid+78),"Shift-click to transfer",GOLD,13)
 		else:
 			caption(mid+91,"X   Use      Q   Drop one      Shift + Q   Drop stack",Art.CREAM)
 		if field.storing:
-			Art.label(self,Vector2(size.x/2-179,mid+102),"Drag to move  •  Right-click splits",Art.CREAM,13)
-			Art.label(self,Vector2(size.x/2-179,mid+126),"R repairs  •  Esc closes",Art.CREAM,13)
+			Art.label(self,Vector2(size.x/2-173,mid+102),"Drag to move  •  Right-click splits",Art.CREAM,13)
+			Art.label(self,Vector2(size.x/2-173,mid+126),"R repairs  •  Esc closes",Art.CREAM,13)
 		else:
 			caption(mid+140,"Drag to move     •     Right-click splits     •     R repairs     •     Esc closes",GOLD)
 		return
@@ -476,8 +497,12 @@ func draw_pack() -> void:
 	var drop := field.nearby(field.drops)
 	if field.notice_left > 0:
 		hint = field.notice
+	elif drop!="" and field.drops[drop].get("harvest",false) and field.closest_building(true)=="":
+		hint = "F   Gather nearby produce    •    Click   Take one stack"
 	elif held.get("id","") in Pack.ROAST:
 		hint = "Click or X   Eat raw   /   F   Cook at lit fire"
+	elif held.get("id","") in Pack.Gourmet.DISHES:
+		hint = "Click or X   Eat   •   "+Pack.description(held.id)
 	elif held.get("id","") in Pack.HEAL:
 		hint = "Click or X   Use   +%d HP"%Pack.HEAL[held.id]
 	elif not held.is_empty() and Pack.CATALOG[held.id].nutrition>0:
@@ -491,7 +516,7 @@ func draw_pack() -> void:
 		if entry.get("loose",false):
 			hint = "Click  Loose " + item.title
 		else:
-			var labels := {"wood":"Chop tree","stone":"Mine rock","berries":"Pick berries","vine":"Pull vines"}
+			var labels := {"wood":"Chop tree","stone":"Mine rock","berries":"Pick berries","vine":"Gather fiber grass"}
 			hint = "Click  %s   %d/%d" % [labels[item.id],entry.hits,item.strikes]
 	elif not held.is_empty():
 		if not Pack.CATALOG[held.id].repair.is_empty() and held.durability<Pack.max_durability(held):

@@ -53,7 +53,7 @@ var original_suffix := Model.Layout.SLOT_SUFFIX
 var base_image: Texture2D = preload("res://assets/woodlands.png")
 
 const PALETTE := ["RIVER","DRY","wood","stone","crag","vine","berries","stick","flint","ERASE"]
-const LABELS := ["Paint water","Fill land","Tree","Mineable rock","Boulder wall","Vines","Berry bush","Stick","Flint","Erase objects"]
+const LABELS := ["Paint water","Fill land","Tree","Mineable rock","Boulder wall","Fiber grass","Berry bush","Stick","Flint","Erase objects"]
 const Forest = preload("res://scripts/forest.gd")
 const Field = preload("res://scripts/foraging.gd")
 var live := preload("res://tools/studio_world.gd").new()

@@ -19,7 +19,7 @@ static func set_xp(stack: Dictionary,value: int) -> void:
 		stack.durability += max_durability(stack)-before
 
 const BAR := 8
-const CAPACITY := 20
+const CAPACITY := 26
 const STORAGE := 30
 const Atlas = preload("res://scripts/atlas.gd")
 static var CATALOG := {
@@ -53,13 +53,15 @@ static func register(id: String,title: String) -> void:
 		item.stack_limit = 12
 		CATALOG[id] = item
 
-const ROAST := {"chicken_meat":"roast_chicken","boar_meat":"roast_boar"}
-const HEAL := {"roast_chicken":10,"roast_boar":10,"patch":25,"tonic":45}
+const Gourmet = preload("res://scripts/gourmet.gd")
+const ROAST := {"crab_meat":"roast_crab","chicken_meat":"roast_chicken","boar_meat":"roast_boar"}
+static var HEAL := {"roast_crab":7,"roast_chicken":2,"roast_boar":5,"patch":25,"tonic":45}
 const WEARING_BLADES := ["sword","thorn","pike","ice_sabre"]
 const SWORDS := ["sword","thorn","ice_sabre"]
 const WEAPONS := {
 	"sword":[8,1.25,98,114,0],"seed_shot":[9,0.25,335,0,50],
-	"pike":[12,1.1,170,0,0],"ice_sabre":[16,0.75,112,125,0],"flare_gun":[24,0.58,410,0,18]
+	"pike":[12,1.1,170,0,0],"ice_sabre":[16,0.75,112,125,0],"flare_gun":[10,0.5,178,54,50],
+	"sling":[8,1.25,350,0,8],"splinter":[7,1.65,255,0,5],"ice_blaster":[10,0.65,475,0,8]
 }
 
 static func _static_init() -> void:
@@ -81,13 +83,24 @@ static func _static_init() -> void:
 			register(info[2],info[2].capitalize())
 	for id in ["patch","tonic","pumpkin_armor","roast_chicken","roast_boar"]+WEAPONS.keys():
 		register(id,id.capitalize())
+	register("frost_cell","Frost Cell")
+	CATALOG.flare_gun.title = "Flamethrower"
 	CATALOG.patch.title = "Healing Patch"
 	CATALOG.tonic.title = "Bloodroot Tonic"
 	CATALOG.pumpkin_armor.stack_limit = 1
 	CATALOG.pumpkin_armor.durability = 120
+	register("roast_crab","Cooked Crab")
+	CATALOG.crab_meat.title = "Crab"
+	CATALOG.vine.nutrition = 5
 	for id in ROAST:
-		CATALOG[id].nutrition = CATALOG.berries.nutrition*(2 if id=="chicken_meat" else 4)
-		CATALOG[ROAST[id]].nutrition = CATALOG[id].nutrition*1.5
+		CATALOG[id].nutrition = 30 if id=="boar_meat" else 20
+		CATALOG[ROAST[id]].nutrition = CATALOG[id].nutrition+10
+	for id in Gourmet.DISHES:
+		var meal: Array = Gourmet.DISHES[id]
+		register(id,meal[0])
+		CATALOG[id].nutrition = meal[1]
+		if meal[2]>0:
+			HEAL[id] = meal[2]
 	for id in WEAPONS:
 		var weapon: Item = CATALOG[id]
 		var stats: Array = WEAPONS[id]
@@ -119,7 +132,7 @@ static func make(id: String, count := 1) -> Dictionary:
 	return {"id": id, "count": count, "ammo": CATALOG[id].ammo_capacity, "durability": CATALOG[id].durability}
 
 static func purpose(id: String) -> String:
-	return {"axe":"Chop trees for wood. Doubles as a weak weapon.","pick":"Break boulders to collect stone.","sword":"Close-range blade. Cleaves groups at 60% damage.","pike":"Long, narrow thrust for keeping enemies back.","ice_sabre":"Sweeps a wide arc with a long blade.","seed_shot":"Fires seeds. Reload with Spittermelon matter.","flare_gun":"Fires heavy shots. Reload with a fire gill.","caster":"Shoots spores. Refill with Spittermelon matter.","thorn":"A quick blade grown from Hardened Pumpkin."}.get(id,description(id))
+	return {"axe":"Chop trees for wood. Doubles as a weak weapon.","pick":"Break boulders to collect stone.","sword":"Close-range blade. Cleaves groups at 60% damage.","pike":"Long, narrow thrust for keeping enemies back.","ice_sabre":"Sweeps a wide arc with a long blade.","seed_shot":"Fires seeds. Reload with Spittermelon matter.","sling":"Launch a stone. Press R with stone to reload.","splinter":"Fires seven wood splinters in a fan. R reloads with wood.","ice_blaster":"Hold to charge, release to fire. Full charge shatters into ice shards. R uses a Frost Cell.","flare_gun":"Hold to spray flames. R reloads with a Fire Gill.","caster":"Shoots spores. Refill with Spittermelon matter.","thorn":"A quick blade grown from Hardened Pumpkin."}.get(id,description(id))
 
 static func attack_interval(item: Item,rate: float) -> float:
 	return (item.interval if item.interval>0 else 0.75)/rate
@@ -140,7 +153,11 @@ static func description(id: String,rate := 1.0) -> String:
 		return Atlas.FLORA[id][2]+" • Drops 1 %s every 2 min when planted." % CATALOG[Atlas.FLORA[id][1]].title
 	if id.begins_with("ally_"):
 		return Atlas.SKILLS[id.trim_prefix("ally_")]
-	return {"compass":"Equip and press X or left-click to track a discovered plant.","wrap":"Carry to prevent snow from draining stamina.","fire_kit":"Place a fire for light and cooking. Press F with wood to stoke.","cord":"Binds tools and biological weapons.","bench_kit":"Place to craft tools, weapons and buildings.","chest_kit":"Place to access 30 shared storage slots.","lab_kit":"Process organisms and mix mobile allies.","post":"Light a safe area at night with wood.","pumpkin_armor":"Absorbs 35% of incoming attack damage.","vine":"Binds tools and can be braided into cord.","flint":"A sharp edge for crafting tools and swords.","wood":"Stoke the campfire or build structures.","stick":"A handle for tools and weapons.","stone":"Build the deconstructor or a light post.","lab_core":"Salvaged power source for a deconstructor."}.get(id,"Material for crafting or mixing organisms.")
+	if id in Atlas.PANELS:
+		return "R rotates. Click with stone to repair 40 HP." + (" F opens or closes." if id=="door_kit" else "")
+	if id in Atlas.FLOORS:
+		return "Walkable floor. Snap to the grid and rotate with R."
+	return {"kitchen_kit":"Place and press F to cook three ingredients into a gourmet meal.","compass":"Press X or click. Spend one matching plant extract to track a sighted plant for a day.","frost_cell":"Reloads 8 Ice Blaster shots with R.","wrap":"Carry to prevent snow from draining stamina.","fire_kit":"Place a fire for light and cooking. Press F with wood to stoke.","cord":"Binds tools and biological weapons.","bench_kit":"Place to craft tools, weapons and buildings.","chest_kit":"Each chest has 30 separate storage slots.","lab_kit":"Process organisms and mix mobile allies.","post":"Left-click with Glow to refuel. Right-click to toggle night lighting.","pumpkin_armor":"Absorbs 35% of incoming attack damage.","vine":"Gather tall grass by hand or with a sword. Braid 3 fibers into 1 cord.","flint":"A sharp edge for crafting tools and swords.","wood":"Stoke the campfire or build structures.","stick":"A handle for tools and weapons.","stone":"Build the deconstructor or a light post.","lab_core":"Salvaged power source for a deconstructor."}.get(id,"Material for crafting or mixing organisms.")
 
 func restore_slots(items: Array) -> void:
 	slots.assign(items.duplicate(true))

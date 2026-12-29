@@ -67,7 +67,7 @@ func run() -> void:
 	f.get_node("../Garden").spawn("chest_kit",Vector2(880,440),false)
 	f.chest.insert(f.Pack.make("vine"))
 	f.discover()
-	check(ui.rows==[0] and not f.craft(0,false).is_empty(),"one vine in storage shows short cord")
+	check(ui.rows==[0] and not f.craft(0,false).is_empty(),"one fiber in storage shows short cord")
 	p.position = Vector2(500,480)
 	f.discover()
 	check(ui.rows==[0],"outside chest range remembers cord")
@@ -84,17 +84,20 @@ func run() -> void:
 	collect(f,"stick3")
 	for i in 4:
 		collect(f,"flint"+str(i))
-	collect(f,"vine0")
-	collect(f,"vine0")
-	check(f.pickup(f.nearby(f.drops)),"hand gather vine")
-	check(hud.finds.any(func(find: Dictionary) -> bool: return find.recipes.has("Make axe")),"last type unlocks axe")
+	for i in 9:
+		collect(f,"vine"+str(i))
+	check(f.bag.total("vine")==9,"hand gather one fiber per clump")
 	press(KEY_C)
+	check(ui.guided==0 and ui.choice==0,"cord comes before workbench")
+	press(KEY_ENTER)
+	check(f.bag.total("cord")==1 and f.bag.total("vine")==6,"braid three fibers")
+	check(f.crafting.unlocked(f.Crafting.RECIPES[1]),"cord unlocks axe")
 	check(ui.rows.has(bench_id) and not ui.rows.has(1),"hand crafting exception")
 	check(ui.choice==bench_id and ui.guided==bench_id,"guide selects workbench")
 	var stock: Array = f.bag.snapshot()
 	ui.choice = 0
 	press(KEY_ENTER)
-	check(f.bag.snapshot()==stock and f.craft(0)!="","guide blocks cord without spending vines")
+	check(f.bag.snapshot()==stock and f.craft(0)!="","guide blocks cord without spending fiber")
 	ui.choice = bench_id
 	press(KEY_ENTER)
 	press(KEY_ESCAPE)
@@ -111,7 +114,7 @@ func run() -> void:
 	await capture("Workbench")
 	press(KEY_ESCAPE)
 	var sword_id: int = f.Crafting.RECIPES.find_custom(func(r: Resource) -> bool: return r.id=="sword")
-	check(f.craft(1)=="" and f.craft(2)!="" and f.craft(sword_id)=="","guide advances from axe to sword and blocks pick")
+	check(f.craft(0)=="" and f.craft(1)=="" and f.craft(2)!="" and f.craft(0)=="" and f.craft(sword_id)=="","guide advances from axe to sword and blocks pick")
 	hud.finds.clear()
 	p.position = Vector2(800,480)
 	for i in f.bag.slots.size():

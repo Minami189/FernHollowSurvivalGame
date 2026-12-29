@@ -88,28 +88,30 @@ module.exports = function shore({w,h,rect,oval,line,rand,r,pick,mireEdge,frostEd
   if(!wet[k]){
    const rock=sin(.027*x+.067*y)+sin(x*.06-y*.012)>0
    if(tone[k]>=3&&dist<22)rect(x,y,1,1,shoal>0?'816546':'97804f',.62*(1-dist/22))
-   if(bank<1.8) rect(x,y,1,1,north?'706144':'685636')
-   else if(bank<5.5)rect(x,y,1,1,rock?'a69064':'84834d')
-   else if(bank<10)rect(x,y,1,1,rock?'d6b276':'939e54',.82)
-   else if(bank<19)rect(x,y,1,1,'788a49',(19-bank)*.05)
+   if(bank<1.8) rect(x,y,1,1,north?'544638':'564733')
+   else if(bank<4.5)rect(x,y,1,1,rock?'856748':'72603e')
+   else if(bank<9)rect(x,y,1,1,rock?'685437':'656338',.76)
+   else if(bank<16)rect(x,y,1,1,'525633',(16-bank)*.06)
    if((tone[k]<4||tone[k]===7)&&dist>3&&dist<10&&rand()<.036)edges.push([x,y,rock])
    continue
   }
   const d=dist+shoal*Math.min(3,dist*.18)+grain
-  const deep=x>2520?'315e72':'306874'
-  let c=d<1.3?'aed5af':d<4?'84bd98':d<10?'5aaa96':d<18?'46988f':d<28?'398287':deep
-  if(north&&dist<4)c=dist<1?'425644':'537e69'
+  // Muted silt at the edge, then pools of blue-green with broken reflections.
+  const pool=sin(x*.059+sin(y*.09))+cos(y*.083+cos(x*.04))+.36*shoal
+  const glint=cos(y*.43+x*.14+2*pool)+sin(x*.34-y*.17+shoal)+grain+pool*.35
+  const deep=pool<-.75?'303f43':pool>.78?'435856':'374a4c'
+  const c=d<1.8?'807255':d<4?'78765f':d<7?'747f70':d<11?'596f68':d<20?'435d5a':deep
   if(tone[k]>=3){
    const shallow=tone[k]>=4
    const drift=sin(x*.027+y*.012+1.8*cos(y*.022))+cos(y*.032-x*.014+sin(x*.061))+.32*shoal+.53*sin(x*.011-y*.009)
    const blend=Math.max(0,Math.min(1,.5+((shallow?1:-1)*lip[k]+drift*7+grain*2)/122))
    const slime=sin(x*.22+y*.04)+cos(y*.27+x*.16)+sin(y*.1-x*.05)
    const ripple=sin(y*.64+x*.093)+cos(y*.81-x*.17)+grain
-   const base=d<2?'bdba68':d<6?'9caa58':d<12?'7d964b':d<19?'5e7c40':'3b582f'
+   const base=d<2?'807255':d<6?'77775b':d<12?'657357':d<19?'506349':pool<-.75?'303e32':'394d3a'
    rect(x,y,1,1,base)
-   const light=drift>1.6?'87a765':drift<-.88?'6e955c':'7d9e60'
+   const light=drift>1.6?'79936c':drift<-.88?'55735d':'648567'
    rect(x,y,1,1,light,Math.min(1,d/14)*blend)
-   if(slime>1.4&&d<26)rect(x,y,1,1,'b4bc4b',.46)
+   if(slime>1.4&&d<26)rect(x,y,1,1,'a1aa64',.23)
    if((ripple>1.91||ripple< -1.62)&&sin(x*.092+y*.013)+cos(y*.116+x*.023)>.42)rect(x,y,1,1,ripple>0?'d6dfa0':'385f48',.1+.13*blend)
    if(tone[k]===5&&lip[k]>11&&d>5){
     const dx=x%13-6,dy=(y+Math.floor(x/13)*7)%19-9
@@ -118,7 +120,7 @@ module.exports = function shore({w,h,rect,oval,line,rand,r,pick,mireEdge,frostEd
    if(tone[k]===7&&drift>1.85&&rand()<.0045)shallows.push([x,y])
    if(tone[k]===7&&dist>20&&drift< -1.85&&rand()<.0013)edges.push([x,y,false])
   }else rect(x,y,1,1,c)
-  if(tone[k]!==7&&(sin(x*.06+y*.37)+sin(x*.16-y*.62)+grain)>1.72)rect(x,y,1,1,'8bdbba',.13)
+  if(glint>1.12||glint< -1.25)rect(x,y,1,1,glint<0?'253836':tone[k]>=3?'8ca883':'679995',Math.abs(glint)*.105)
   if(dist>5&&dist<16&&rand()<.005)shallows.push([x,y])
   if(dist>12&&rand()<(tone[k]===7?.0016:.004))currents.push([x,y])
  }
@@ -134,8 +136,8 @@ module.exports = function shore({w,h,rect,oval,line,rand,r,pick,mireEdge,frostEd
   }
  }
  for(const [x,y] of currents){
-  rect(x,y,3+r(9),1,tone[y*w+x]===3?'c5cd63':'a2e0cd',.18+rand()*.32)
-  if(!r(3))rect(x-2,y+2,3,1,'abdfcb',.36)
+  rect(x,y,2+r(6),1,tone[y*w+x]===3?'c5cd83':'98c4ba',.1+rand()*.19)
+  if(!r(3))rect(x-2,y+2,3,1,'abdfcb',.21)
  }
  function stone(x,y,a){
   const h=Math.max(1,Math.round(a*.62))
@@ -157,6 +159,20 @@ module.exports = function shore({w,h,rect,oval,line,rand,r,pick,mireEdge,frostEd
   }
  }
  for(const [x,y] of shallows){
+  // Submerged, uneven slate clusters. Leave the marked ford stones legible.
+  if(tone[y*w+x]!==5 && sin(x*.032-y*.027)>.42){
+   for(let j=0;j<3;j++){
+    const u=x+Math.round(9*sin(j*4+x)),v=y+Math.round(8*cos(j*5+y))
+    const a=4+Math.round(3*cos(u*v)*cos(u*v))
+    if(depth[v*w+u]<a+1||!wet[v*w+u]||tone[v*w+u]!==tone[y*w+x])continue
+    for(let l=-a;l<=a;l++)for(let k=-a;k<=a;k++){
+     const edge=k*k+l*l*1.7+sin(k+l*2)*3
+     if(edge>a*a)continue
+     const tint=edge>(a-1.2)**2?'293033':l>1?'40464a':l< -1?'777574':'5a5b5b'
+     rect(u+k,v+l,1,1,tint,.69)
+    }
+   }
+  }
   if(sin(x*.038+y*.045)>0.32){
    for(let j=0;j<3;j++){
     const a=x+r(11)-5,b=y+r(7)-3

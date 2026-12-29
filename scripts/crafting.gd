@@ -30,7 +30,7 @@ static func add(output: String,costs: Dictionary,station: String,amount := 1) ->
 	RECIPES.append(r)
 
 static func _static_init() -> void:
-	add("bench_kit",{"stick":2,"vine":1,"flint":1},"Pack")
+	add("bench_kit",{"stick":2,"cord":1,"flint":1},"Pack")
 	add("chest_kit",{"wood":3,"cord":1},"Workbench")
 	add("lab_kit",{"lab_core":1,"stone":4,"stick":2,"flint":2},"Workbench")
 	for id in Atlas.EXTRA:
@@ -50,24 +50,34 @@ static func _static_init() -> void:
 		var alternate: Recipe = RECIPES.back()
 		alternate.id += "_"+part
 		alternate.title += " • "+Pack.CATALOG[part].title
-	add("pumpkin_armor",{"shell":3,"vine":2},"Workbench")
-	add("sword",{"flint":2,"vine":1,"stick":1},"Workbench")
+	add("pumpkin_armor",{"shell":3,"cord":2},"Workbench")
+	add("sword",{"flint":2,"cord":1,"stick":1},"Workbench")
 	add("seed_shot",{"pulp":3,"wood":2,"cord":1},"Workbench")
-	add("patch",{"nectar":1,"vine":1},"Workbench")
+	add("patch",{"nectar":1,"cord":1},"Workbench")
 	add("pike",{"spines":1,"stick":2,"cord":1},"Workbench")
 	add("tonic",{"leech_sac":1,"nectar":2},"Workbench")
 	add("ice_sabre",{"frost_eye":1,"sword":1,"cord":1},"Workbench")
 	add("flare_gun",{"fire_gill":1,"stone":2,"wood":2},"Workbench")
-	for id in ["seed_shot","flare_gun"]:
-		add(id,{"pulp" if id=="seed_shot" else "fire_gill":1},"Pack",25 if id=="seed_shot" else 9)
+	add("sling",{"vine":2,"stick":1,"cord":1},"Workbench")
+	add("splinter",{"burr":1,"wood":5,"cord":2},"Workbench")
+	add("ice_blaster",{"frost_eye":2,"chime":3,"stone":4,"cord":2},"Workbench")
+	add("frost_cell",{"chime":1,"flint":2,"stone":1},"Workbench")
+	var ammo := {"seed_shot":["pulp",25],"flare_gun":["fire_gill",25],"sling":["stone",1],"splinter":["wood",5],"ice_blaster":["frost_cell",8]}
+	for id in ammo:
+		add(id,{ammo[id][0]:1},"Pack",ammo[id][1])
 		var reload_recipe: Recipe = RECIPES.back()
 		reload_recipe.id = "reload_"+id
 		reload_recipe.title = "Reload "+Pack.CATALOG[id].title
 		reload_recipe.refill = true
 		reload_recipe.deconstruct = false
 	add("fire_kit",{"wood":3,"stone":2,"flint":1},"Pack")
-	add("compass",{"stick":3,"flint":2,"vine":2,"glow":1},"Workbench")
-	add("wrap",{"vine":4,"cord":2,"shell":1},"Workbench")
+	add("compass",{"stick":3,"flint":2,"cord":2,"glow":1},"Workbench")
+	add("kitchen_kit",{"stone":5,"wood":4,"cord":1},"Workbench")
+	add("wall_kit",{"wood":2,"stone":1},"Workbench")
+	add("door_kit",{"wood":3,"cord":1},"Workbench")
+	add("wood_floor",{"wood":1},"Pack")
+	add("stone_floor",{"stone":1},"Pack")
+	add("wrap",{"cord":6,"shell":1},"Workbench")
 
 static func result_description(recipe: Recipe) -> String:
 	if not recipe.deconstruct:
@@ -81,6 +91,7 @@ static func result_description(recipe: Recipe) -> String:
 	return "Used to make " + ", ".join(uses) + "." if not uses.is_empty() else Pack.purpose(recipe.output)
 
 var discovered: Dictionary = {}
+var gourmet := Pack.Gourmet.new()
 
 func observe(pack: Pack) -> void:
 	for stack in pack.slots:
@@ -88,7 +99,7 @@ func observe(pack: Pack) -> void:
 			discovered[stack.id] = true
 
 func unlocked(recipe: Recipe) -> bool:
-	return recipe.matches(discovered)
+	return gourmet.found if recipe.output=="kitchen_kit" else recipe.matches(discovered)
 
 # Simulate on detached slots. A failed check cannot alter either live container.
 func transact(recipe: Recipe, bag: Pack, chest: Pack, stations: Array, selected: int, commit: bool) -> String:

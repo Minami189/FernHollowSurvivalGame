@@ -209,7 +209,7 @@ Initial ordinary resources:
 - Wood, also used as firewood.
 - Stone.
 - Flint.
-- Vines.
+- Plant Fiber from tall grass.
 - Food.
 
 Additional biological resources:

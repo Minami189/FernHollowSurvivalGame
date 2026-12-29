@@ -71,6 +71,40 @@ func run() -> void:
 	field.restore(saved)
 	field.tick(1)
 	check(field.sites["cell_10_6"].pos==point,"random state restored")
+	var arena = world.get_node("Combat")
+	var journal = world.get_node("Journal")
+	var old: Dictionary = journal.snapshot()
+	for i in range(3,9):
+		old.field.sites.erase("vine"+str(i))
+	check(journal.check.valid(old),"pre-fiber save still loads")
+	field.restore(old.field)
+	check(field.sites.has("vine8"),"old save gains extra grass")
+	for sword in field.Pack.SWORDS:
+		player.position = Vector2(800,480)
+		player.aim = Vector2.RIGHT
+		field.selected = 0
+		field.bag.slots[0] = field.Pack.make(sword)
+		var before: int = field.bag.total("vine")
+		var durability: int = field.bag.slots[0].durability
+		var offsets = [Vector2(68,-36),Vector2(90,0),Vector2(69,38),Vector2(-55,0),Vector2(160,0)]
+		for i in offsets.size():
+			var key := "vine"+str(i)
+			field.sites[key].pos = player.position+offsets[i]
+			field.sites[key].wait = 0.0
+			field.site_changed.emit(key)
+		arena.recovery = 0
+		arena.attack()
+		check(field.bag.total("vine")==before+3 and field.sites.vine3.wait==0 and field.sites.vine4.wait==0,sword+" harvests all and only clumps in the arc")
+		check(field.bag.slots[0].durability==durability-1,sword+" single wear per sweep")
+		arena.attack()
+		check(field.bag.total("vine")==before+3,"no duplicate fiber")
+	var trunk: Vector2 = field.sites["cell_6_7"].pos
+	player.position = trunk-Vector2(42,0)
+	field.sites.vine0.pos = trunk+Vector2(42,0)
+	field.sites.vine0.wait = 0.0
+	field.site_changed.emit("vine0")
+	field.sweep_grass(player.position,Vector2.RIGHT,"sword")
+	check(field.sites.vine0.wait==0,"trunk blocks sweep")
 	world.queue_free()
 	await create_timer(0.2).timeout
 	quit(1 if failed else 0)

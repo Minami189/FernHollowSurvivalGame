@@ -207,9 +207,9 @@ func _draw() -> void:
 	if rows.is_empty():
 		label(26,96,"No matching recipes yet",GOLD,19)
 		label(26,134,"Discover each material once or try another filter.",DIM)
-		var hint := "Find sticks, flint and vines to make a workbench."
+		var hint := "Gather tall grass. Braid 3 Plant Fiber into a cord."
 		if field.active_station=="Workbench":
-			hint = "Bring sticks, flint and vines for tools."
+			hint = "Bring sticks, flint and braided cord for tools."
 		elif field.active_station=="Deconstructor":
 			hint = "Process plants, then mix their matter with enemy drops."
 		label(26,168,hint)

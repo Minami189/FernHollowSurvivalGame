@@ -27,27 +27,32 @@ func testing_enabled() -> bool:
 
 var obstacles: Dictionary = {}
 var scenery: Dictionary = {}
+var tree_wind := ShaderMaterial.new()
+var wet_tree := ShaderMaterial.new()
+var wet_rock := ShaderMaterial.new()
+var wind_seconds := 0.0
 
 func surface_at(point: Vector2) -> String:
 	if Atlas.wading(point):
 		return "wade"
 	return "dirt" if Atlas.trail_distance(point)<32 else "grass"
 
-var winter_crowns: Array[Texture2D] = []
-
-func frost_crowns() -> void:
-	for crown in TREES:
-		var img: Image = crown.get_image()
-		if img.is_compressed():
-			img.decompress()
-		for y in img.get_height():
-			for x in img.get_width():
-				var c := img.get_pixel(x,y)
-				if c.a<0.5 or c.g<c.b+0.055 or c.r>c.g*1.23:
-					continue
-				var snow := Color("465471") if c.g<0.36 else Color("839cbd") if c.g<0.53 else Color("c2d9ef") if c.g<0.67 else Color("fcffff")
-				img.set_pixel(x,y,snow)
-		winter_crowns.append(ImageTexture.create_from_image(img))
+const FIRS = [
+	preload("res://assets/fir0.png"),
+	preload("res://assets/fir1.png"),
+	preload("res://assets/fir2.png"),
+	preload("res://assets/fir3.png"),
+	preload("res://assets/fir4.png"),
+	preload("res://assets/fir5.png"),
+]
+const CINDERS = [
+	preload("res://assets/cinder0.png"),
+	preload("res://assets/cinder1.png"),
+	preload("res://assets/cinder2.png"),
+	preload("res://assets/cinder3.png"),
+	preload("res://assets/cinder4.png"),
+	preload("res://assets/cinder5.png"),
+]
 
 var online := false
 var editing := false
@@ -63,16 +68,26 @@ func _enter_tree() -> void:
 		$Foraging.layout_seed = 24317
 
 func _ready() -> void:
-	frost_crowns()
+	tree_wind.shader = preload("res://scripts/tree_wind.gdshader")
+	for mat in [wet_tree,wet_rock]:
+		mat.shader = tree_wind.shader
+		mat.set_shader_parameter("submerged",true)
+	wet_rock.set_shader_parameter("rock",true)
 	var ruin := preload("res://scripts/ruined_lab.gd").new()
 	ruin.name = "RuinedLab"
 	ruin.position = $Foraging.ruin_position
 	add_child(ruin)
+	var cooks := preload("res://scripts/cooks.gd").new()
+	cooks.position = $Foraging.Gourmet.BOOK
+	add_child(cooks)
 	$Foraging.site_changed.connect(_sync_obstacle)
 	var solids := StaticBody2D.new()
 	var foundation := RectangleShape2D.new()
 	foundation.size = Vector2(110,38)
 	_add_shape(solids,foundation,ruin.position-Vector2(0,20))
+	var counter := RectangleShape2D.new()
+	counter.size = Vector2(112,28)
+	_add_shape(solids,counter,cooks.position-Vector2(0,10))
 	var bounds := Atlas.BOUNDS
 	add_child(solids)
 	highlands.build(self,solids)
@@ -105,6 +120,8 @@ func _ready() -> void:
 			sprite.offset = Vector2(-44,-71) if mark == "T" else Vector2(-18,-22)
 			sprite.scale = Vector2(2,2)
 			sprite.position = point
+			if mark=="T":
+				sprite.material = tree_wind
 			scenery[key] = sprite
 			add_child(sprite)
 			$Foraging.sites[key] = {"id":"wood" if mark=="T" else "stone",
@@ -139,13 +156,15 @@ func expand(solids: StaticBody2D) -> void:
 			var id: String = ["stone","flint","vine","berries","stick","wood","wood","wood"][rng.randi_range(0,7)]
 			if not Atlas.BOUNDS.grow(-35).has_point(p):
 				continue
-			if Atlas.flooded(p) or replaced(p):
+			if replaced(p) or (Atlas.flooded(p) and p.distance_to(Atlas.LAIRS[0])<640):
 				if id in ["stone","wood"]:
 					rng.randi_range(0,5 if id=="wood" else 2)
 				continue
 			var key := "outer_%d_%d" % [x,y]
 			var site := {"pos":p,"id":id,"wait":0.0,"hits":0,"outer":true,"loose":id in ["stick","flint"],"fixed":id=="wood"}
 			$Foraging.sites[key] = site
+			if id=="vine":
+				grass_patch(key,p)
 			if id not in ["stone","wood"]:
 				continue
 			var tree := id=="wood"
@@ -159,19 +178,36 @@ func expand(solids: StaticBody2D) -> void:
 			var marsh := smoothstep(-590,590,$Waters.axis(0,p.y)-p.x+variation)
 			var snow := smoothstep(-720,720,$Waters.axis(1,p.x)-p.y+variation)
 			var ash := smoothstep(-720,720,p.x-$Waters.axis(2,p.y)+variation)
-			var crowns: Array = SWAMP if mix<marsh else winter_crowns if mix>1.0-snow*(1-ash) else TREES
+			var crowns: Array = SWAMP if Atlas.flooded(p) or mix<marsh else CINDERS if mix<ash else FIRS if mix>1.0-snow*(1-ash) else TREES
 			sprite.texture = crowns[rng.randi_range(0,5)] if tree else STONES[rng.randi_range(0,2)]
 			sprite.centered = false
 			sprite.offset = Vector2(-44,-71) if tree else Vector2(-18,-22)
 			sprite.scale = Vector2(2,2)
 			sprite.position = p
-			sprite.modulate = Color.WHITE.lerp(Color("c6e6ff"),0.0 if tree else snow*(1-marsh)).lerp(Color("ffbe9c"),ash)
+			if Atlas.wading(p):
+				sprite.material = wet_tree if tree else wet_rock
+			elif tree:
+				sprite.material = tree_wind
+			else:
+				sprite.modulate = Color.WHITE.lerp(Color("c6e6ff"),snow*(1-marsh)).lerp(Color("ffbe9c"),ash)
 			scenery[key] = sprite
 			add_child(sprite)
 	# Outer sites already have jittered, validated locations. Only reroll on respawn.
 	$Foraging.queue_redraw()
 	if not editing:
 		$Wilderness.populate()
+
+func grass_patch(key: String,center: Vector2) -> void:
+	# Independent of the terrain seed so clustering never moves trees or rocks.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var phase := rng.randf_range(0,TAU)
+	var count := rng.randi_range(1,4)
+	for i in count:
+		var p := (center+Vector2.RIGHT.rotated(phase+i*TAU/count+rng.randf_range(-0.2,0.2))*rng.randf_range(43,58)).round()
+		if not Atlas.BOUNDS.grow(-35).has_point(p) or Atlas.travel_lane(p) or $Waters.touches_water(p,20) or replaced(p) or highlands.reserved_for_layout(p):
+			continue
+		$Foraging.sites[key+"_grass"+str(i)] = {"id":"vine","outer":true,"pos":p,"hits":0,"wait":0.0,"rooted":true}
 
 func replaced(p: Vector2) -> bool:
 	for cut in Layout.data.CLEAR:
@@ -200,16 +236,22 @@ func install_objects(solids: StaticBody2D) -> void:
 		site.radius = circle.radius
 		obstacles[key] = _add_shape(solids,circle,p)
 		var sprite := Sprite2D.new()
-		var crowns: Array = SWAMP if p.x<$Waters.axis(0,p.y) else winter_crowns if Atlas.region(p)==1 else TREES
+		var crowns: Array = SWAMP if p.x<$Waters.axis(0,p.y) else [TREES,FIRS,CINDERS][Atlas.region(p)]
 		sprite.texture = crowns[i%6] if tree else STONES[i%3]
 		sprite.centered = false
 		sprite.offset = Vector2(-44,-71) if tree else Vector2(-18,-22)
 		sprite.scale = Vector2(2,2)
 		sprite.position = p
+		if tree:
+			sprite.material = tree_wind
 		scenery[key] = sprite
 		add_child(sprite)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not editing and DisplayServer.get_name()!="headless":
+		wind_seconds += delta
+		tree_wind.set_shader_parameter("seconds",wind_seconds)
+		wet_tree.set_shader_parameter("seconds",wind_seconds)
 	refresh_view()
 	highlands.reveal_player($Player.position)
 
@@ -227,6 +269,8 @@ func _sync_obstacle(key: String) -> void:
 		obstacles[key].position = $Foraging.sites[key].pos if $Foraging.sites[key].pos != Vector2.INF else Vector2.ZERO
 		obstacles[key].disabled = $Foraging.sites[key].wait > 0
 		scenery[key].position = obstacles[key].position
+		var tree: bool = $Foraging.sites[key].id=="wood"
+		scenery[key].material = (wet_tree if tree else wet_rock) if Atlas.wading(obstacles[key].position) else (tree_wind if tree else null)
 		scenery[key].visible = not obstacles[key].disabled
 		$Terrain.queue_redraw()
 

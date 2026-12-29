@@ -30,35 +30,39 @@ Each dash costs three of seven bars. Space can dash twice in succession. Right-c
 
 Guided recipes have gold borders and arrows. Until the first mobile ally joins, only the current guide recipe can spend materials. For the Lantern Imp, process two Light Plants and mix five Glow with three Briar husks.
 
-F interacts with the closest available building or fire. With no interaction in reach, F picks up the nearest loose item or gathers a resource if the right tool is equipped. Select raw meat and press F by a lit fire to cook one serving. X eats food, applies medicine or equips armor. X on an empty slot removes armor. R repairs the selected tool before it breaks. Each level multiplies maximum durability by 1.2, rounded from the original value after compounding. Each harvesting strike with an axe or pick grants one XP. Use one flint for a sword, one Shell for a Thorn Blade or one set of spines for a pike.
+F interacts with the closest available building or fire. With no interaction in reach, F picks up the nearest loose item or gathers a resource if the right tool is equipped. Select raw meat and press F by a lit fire to cook one serving. Left-click a light post with Glow to add 60 seconds of fuel. Right-click to switch night lighting on or off. X eats food, applies medicine or equips armor. X on an empty slot removes armor. R repairs the selected tool before it breaks. Each level multiplies maximum durability by 1.2, rounded from the original value after compounding. Each harvesting strike with an axe or pick grants one XP. Use one flint for a sword, one Shell for a Thorn Blade or one set of spines for a pike.
 
-C opens the workbench in range and hand crafting elsewhere. Discover ingredients over separate trips. Hold a gun and press R to reload for 1.5 seconds while moving at 40% speed. Switching items or getting stunned cancels the reload. A completed reload consumes one compatible material from the hotbar or backpack. Pulp restores 15 Caster shots or 25 Seed Shots. Fire Gill restores 9 Flare Gun shots. Click the search box or press / to type. Crafting searches both ingredients and products. Press Enter to finish typing. Use Ready to see affordable recipes. Inventory and chest filters keep existing slot positions so hidden stacks cannot be overwritten.
+C opens the workbench in range and hand crafting elsewhere. Discover ingredients over separate trips. Hold a gun and press R to reload for 1.5 seconds while moving at 40% speed. Switching items or getting stunned cancels the reload. Reloads use materials from the eight hotbar slots or 18 backpack slots. Pulp restores 15 Caster shots or 25 Seed Shots. Fire Gill restores 25 Flamethrower fuel. Click the search box or press / to type. Crafting searches both ingredients and products. Press Enter to finish typing. Use Ready to see affordable recipes. Inventory and chest filters keep existing slot positions so hidden stacks cannot be overwritten.
 
 | Workbench product | Materials | Use |
 | --- | --- | --- |
-| Pumpkin Armor | 3 Shell, 2 Vines | Reduces incoming combat damage by 35%. Absorbs wear from 120 points of incoming attacks. |
-| Sword | 2 Flint, 1 Vine, 1 Stick | 8 damage, 98 reach |
+| Pumpkin Armor | 3 Shell, 2 Braided Cord | Reduces incoming combat damage by 35%. Absorbs wear from 120 points of incoming attacks. |
+| Sword | 2 Flint, 1 Braided Cord, 1 Stick | 8 damage, 98 reach |
 | Seed Shot | 3 Pulp, 2 Wood, 1 Cord | Starts at 50. One Pulp reloads 25. |
-| Healing Patch | 1 Nectar, 1 Vine | Heals 25 HP |
+| Healing Patch | 1 Nectar, 1 Braided Cord | Heals 25 HP |
 | Pike | 1 Spines, 2 Sticks, 1 Cord | 12 damage, 170 reach, linear spear thrust, 135 uses |
 | Bloodroot Tonic | 1 Leech Sac, 2 Nectar | Heals 45 HP |
 | Ice Sabre | 1 Frost Eye, 1 Sword, 1 Cord | 16 damage, 112 reach |
-| Flare Gun | 1 Fire Gill, 2 Stone, 2 Wood | Starts at 18. One Fire Gill reloads 9. |
+| Sling | 2 Plant Fiber, 1 Stick, 1 Cord | 8 damage every 1.25 seconds. Holds eight stones. |
+| Splinter | 1 Burr Crown, 5 Wood, 2 Cord | Seven splinters deal 7 damage each. One Wood reloads five shots. |
+| Ice Blaster | 2 Frost Eyes, 3 Chime, 4 Stone, 2 Cord | Hold for 1.5 seconds and release for 36 damage and ten outward shards. |
+| Frost Cell | 1 Chime, 2 Flint, 1 Stone | Reloads eight Ice Blaster shots. |
+| Flamethrower | 1 Fire Gill, 2 Stone, 2 Wood | Holds 50 fuel. Hold fire for 10 damage per half-second per fuel. |
 
 The normal sword recovers in 1.25 seconds and the pike recovers in 1.1 seconds. Other melee weapons recover in 0.75 seconds. The axe deals 2 damage and the pumpkin-derived Thorn Blade deals 10. Thorn Blade starts with 200 durability and Ice Sabre with 225. Repair an Ice Sabre with one Frost Eye. Tempo and Frenzy add 10% and 20% to the equipped weapon’s attack rate per card. Tools break after their last use.
 
-Vines, sticks, flint, stone and wood stack to 32. The field book reveals a related recipe when you have discovered all its ingredients.
+Plant Fiber, sticks, flint, stone and wood stack to 32. The field book reveals a related recipe when you have discovered all its ingredients.
 
 ## New wildlife and hostiles
 
 An enemy that has already noticed you keeps chasing within 250 units, even beyond its territory. Damage renews the chase at any distance and alerts hostiles within 60 units of the target. The alert stops there.
 
-Ordinary hostiles have a 40% loot chance. Wildlife still supplies meat. A fallen plant shakes for three seconds, then turns to ash or shrinks into a collectible plant (65%). Use F near the drop. Each boss drops three parts for one companion recipe. Solo boss health is 2,970 for Swamp Puppy, 3,510 for Rimefang and 5,670 for Pyretusk. Each additional connected player adds 75% of the solo total. Joining or leaving preserves the boss’s remaining health percentage. Bosses immediately recover 5% of maximum HP per second while no living player is in their arena.
+Ordinary hostiles have a 40% loot chance. Wildlife still supplies meat. A fallen plant shakes for three seconds, then turns to ash or shrinks into a collectible plant (60%). Use F near the drop. Each boss drops three parts for one companion recipe. Solo boss health is 2,970 for Swamp Puppy, 3,510 for Rimefang and 5,670 for Pyretusk. Each additional connected player adds 75% of the solo total. Joining or leaving preserves the boss’s remaining health percentage. Bosses immediately recover 5% of maximum HP per second while no living player is in their arena.
 
 
-- Craft a Bloom Compass at the Workbench with 3 Sticks, 2 Flint, 2 Vines and 1 Glow. Equip it and press X or left-click to select a plant already discovered in your Field Book. Undiscovered plants stay locked, even on a compass with a saved target. The arrow points directly to the nearest living wild specimen, even across obstacles. Repeat to change the target.
+- Craft a Bloom Compass at the Workbench with 3 Sticks, 2 Flint, 2 Braided Cord and 1 Glow. Seeing a wild plant in the light registers it even without a pickup. Equip the compass and press X or left-click. Spend one matching plant extract to track that species for one full day cycle. The arrow points directly to the nearest living wild specimen, even across obstacles. Repeat to change the target.
 - Shift-left-click the ground or the open map to mark a location for 10 seconds of play. In multiplayer everyone sees the ping. Follow the colored arrow to the marker.
-- The world supports 22 chickens in flocks of two or three and 12 boars. Chickens drop one serving worth 36 hunger. Boars retaliate and drop two or three servings worth 72 each. Roasts restore 54 or 108 hunger and 10 HP. The hunger cap is 100.
+- The world supports 22 chickens in flocks of two or three and 12 boars. Up to 24 swamp crabs live in the shallows. Chickens and crabs flee at 85% of base walking speed. Both drop one serving of 20 hunger. Boars retaliate and drop two or three servings of 30 hunger. Campfire cooking takes 1.5 seconds. Cooked chicken and crab give 30 hunger and 2 or 7 HP respectively. Cooked boar gives 40 hunger and 5 HP. The hunger cap is 100.
 - The Quillback fires five traveling quills in one direction at 90 ms intervals, then rests five seconds. Combine three sets of spines and five Pulp for a Pip Archer.
 - Mirewood leeches latch on for 5 HP per second. Strike them while attached. Shoot their 150 HP nests from shore. Three Leech Sacs and five Nectar make a Rose Sprite at the lab.
 - Frost Maws immediately mark a fixed spot and cast a slowing ice field there after 1.73 seconds for 25 damage. Three Frost Eyes and five Chime make a Bell Ghost.
@@ -77,16 +81,16 @@ F5 opens the three slots during play. S saves and Q saves and quits from this me
 
 Press F to interact with the nearest available station, chest, fire, lab core or vault. Only one interaction fires per press. E toggles inventory and C toggles hand crafting. The health and hunger dials display current points out of 100.
 
-Wake up with an empty pack. Space skips the opening. Release it, then press Space while moving to dash out of an attack. Follow the arrow and use F or left-click to pick up sticks and loose flint. Left-click a vine twice, then pick up the drop. When F is assigned to a nearby building, click the item directly. Press C and use 2 sticks, 1 vine and 1 flint to craft the first workbench. Equip the kit and place it on a green tile. The first pickup of a material shows any recipes it unlocks. Cross Willow Ford for the green marshes and mossy trees of Mirewood.
+Wake up with an empty pack. Space skips the opening. Release it, then press Space while moving to dash out of an attack. Follow the arrow and use F or left-click to pick up sticks and loose flint. Use F or left-click to gather tall grass for 1 Plant Fiber each. Braid 3 into a cord in the pack. A sword gathers every clump in its swing. When F is assigned to a nearby building, click the item directly. Press C and use 2 sticks, 1 cord and 1 flint to craft the first workbench. Equip the kit and place it on a green tile. The first pickup of a material shows any recipes it unlocks. Cross Willow Ford for the green marshes and mossy trees of Mirewood.
 
 Select an item in hotbar slots 1–8 to equip it. Drag between visible pack, hotbar and chest slots to move, swap or merge items. Drag from the backpack or hotbar into the world to drop the whole stack. Releasing in the margin of the panel cancels. In the inventory, click an item and then a hotbar slot to move it. A construction item or an intact plant automatically shows a grid. Left click an open green tile within 200 units to use one item. Switch slots to leave. Hover over the campfire within 200 units and press M. Walk to the new spot and click a valid grid tile. Esc cancels. The original fire stays lit until placed and keeps its remaining fuel.
 
 | Item | Where | Cost |
 |---|---|---|
-| Axe | Workbench | 1 stick, 1 vine and 1 flint |
-| Pickaxe | Workbench | 1 stick, 1 vine and 2 flint |
-| Braided Cord | Pack or workbench | 2 vines |
-| Workbench kit | Pack | 2 sticks, 1 vine and 1 flint |
+| Axe | Workbench | 1 stick, 1 cord and 1 flint |
+| Pickaxe | Workbench | 1 stick, 1 cord and 2 flint |
+| Braided Cord | Pack or workbench | 3 Plant Fiber |
+| Workbench kit | Pack | 2 sticks, 1 cord and 1 flint |
 | Chest kit | Workbench | 3 wood and 1 cord |
 | Deconstructor kit | Workbench | 1 Deconstructor Core, 4 stone, 2 sticks and 2 flint |
 | Light post | Workbench | 3 wood and 1 glow |
@@ -107,13 +111,13 @@ Press V for the map. Fog hides terrain and markers until you travel nearby. Expl
 | Honeyfen, northeast | Glass Reed and Stormbell | Rimefang |
 | Cinder Vale, southeast | Coalroot and Sunspire | Pyretusk |
 
-Each grove hosts one of the local plants. See [Stage 7](STAGE_7.md) for den and wave rules. The initial basin has only widespread species. In the wilderness the base roll is 74% common, 24% local and 2% foreign. Rolls from a later region revert to common species. This keeps rare finds possible without introducing advanced material early. Briars, Skippers and Mottles roam all three regions. Wild plants regrow near their former locations after one or three dawns. Bosses remain unique. Procedural encounters and regional resource scatter supplement the authored starting clearing.
+Each grove hosts one of the local plants. See [Stage 7](STAGE_7.md) for den and wave rules. The initial basin has only widespread species. In the wilderness the base roll is 74% common, 24% local and 2% foreign. Rolls from a later region revert to common species. This keeps rare finds possible without introducing advanced material early. Briars, Skippers and Mottles roam all three regions. Wild plants regrow after one or three dawns. Regrowth moves to a random spot in the same region, outside the two-chunk buffer around players and their structures. Bosses remain unique. Procedural encounters and regional resource scatter supplement the authored starting clearing.
 
 ## Flooded Mirewood
 
 Pale green water is walkable at 90% speed. Dark pools stop walking and dashes. The flooded basin surrounds Swamp Puppy and two reward islands. Follow the northwest trail into the reeds. The southern island has a gold tent. From the tent, head northwest to the plant grove, then north to the guardian. Listen for splashes as your boots enter the shallows. Press F to search it for an uncommon augment and two healing patches. Collect the drops separately. This unlocks the two wooden ferry landings for the whole party. Stand on a landing and press F to travel instantly.
 
-Carry a Woolleaf Wrap to preserve stamina in Honeyfen. Craft one at a workbench with 4 vines, 2 braided cords and 1 shell. Without it, cold gradually reserves three stamina segments. Leave the snow or carry a wrap to recover them.
+Carry a Woolleaf Wrap to preserve stamina in Honeyfen. Craft one at a workbench with 6 braided cords and 1 shell. Without it, cold gradually reserves three stamina segments. Leave the snow or carry a wrap to recover them.
 
 In Cinder Vale, move outside the glowing ring before the ground erupts after 1.35 seconds. A direct hit deals 16 base damage. Each quake targets the players in the region. Close teammates share a warning zone. Ordinary wild, guard and den enemies farther from the starting clearing have up to a 45% chance to drop an extra material.
 
@@ -155,7 +159,7 @@ Each mobile form uses its own sprite in the world, inventory and hotbar. F6 show
 
 | Companion | Skill |
 |---|---|
-| Lantern Imp | A mobile light source that shelters the player from darkness. It does not attack or heal. |
+| Lantern Imp | Right-click and select Ride for 30% faster movement. The Imp still lights your way. It does not attack or heal. |
 | Shellback | 96 HP, 40% armor. Closes into melee to attack (8 damage) and draws ordinary enemies within 160 units, retaliating when hit with a 5 damage slam within 84 units. |
 | Pip Archer | A winged melon archer shoots black seeds at up to 235 units. |
 | Rose Sprite | Heals nearby party members for 5 HP every two seconds. |
@@ -184,7 +188,22 @@ Honeyhazel turns visible ordinary enemies within 180 units into grass for four s
 
 Close menus and press F6 in a debug run. The field lab pauses play. Select a row with a click, wheel or arrows. Tab moves to the next category. Enter spawns a specimen or structure, or grants the selected inventory item. I grants an item or enemy drop directly. Find the Bloom Compass under Gear. Press P in the lab to preview a local ten-second ping in your aim direction. R provides the listed recipe materials. A gives a compatible ally item. X clears deployed allies for testing. Press F6 or Escape to resume. Debug actions affect the current run. V opens the map.
 
-Try Rosebalm and a Briar first. Process both drops, craft Rose Sprite, equip it and click to deploy. Try J beside a hostile creature. Next, grant a workbench kit, equip it, place it away from camp and open it with F. Check that crafting Braided Cord consumes exactly two vines. Visit each diamond and skull to compare difficulty.
+Try Rosebalm and a Briar first. Process both drops, craft Rose Sprite, equip it and click to deploy. Try J beside a hostile creature. Next, grant a workbench kit, equip it, place it away from camp and open it with F. Check that crafting Braided Cord consumes exactly three Plant Fiber. Visit each diamond and skull to compare difficulty.
+
+## Gourmet cooking
+
+Read the cookbook with F on the trail just northeast of camp. The party can now build a Cooking Station at a workbench for 5 Stone, 4 Wood and 1 Braided Cord. Press F beside it or open Gourmet in the Field book. A dish appears when any one player has discovered its ingredients, including on separate trips. Choose a combination with the arrows. Stay near the pot for five seconds. A finished dish takes 1.35 seconds to eat.
+
+| Dish | Ingredients | Hunger | HP |
+|---|---|---:|---:|
+| Seafood Gumbo | Crab, raw meat, raw meat or berries or fiber | 45 | 30 |
+| Chicken Afritada | Chicken, two berries | 45 | 5 |
+| Berry Glazed Boar | Boar, two berries | 50 | 5 |
+| Meaty Stew | Boar, chicken, berries | 75 | 15 |
+| Fiberry Mash | Berries, fiber, either again | 35 | 0 |
+| Crab Patties | Crab, two fibers | 50 | 15 |
+| Janzel Special | Three chicken | 100 | 15 |
+| Friendslee Special | Three boar | 100 | 15 |
 
 ## Implementation
 

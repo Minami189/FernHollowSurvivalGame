@@ -43,7 +43,7 @@ func run() -> void:
 	attacker.origin = "wave"
 	for i in 225:
 		await physics_frame
-	check(not is_instance_valid(wall),"heavy breaches blocking wall")
+	check(is_instance_valid(wall) and wall.hp>=10,"heavy takes the open route around a lone defense")
 	c.strike(attacker,999)
 	c.set_physics_process(false)
 	waves.set_physics_process(false)

@@ -51,11 +51,15 @@ func store_in(data: Dictionary) -> void:
 func morning() -> void:
 	dawn.clear()
 	for key in accounts:
-		dawn[key] = accounts[key].state
+		dawn[key] = accounts[key].state.duplicate(true)
 
 func rollback() -> void:
 	for key in accounts:
-		accounts[key].state = dawn.get(key,{})
+		var restored: Dictionary = dawn.get(key,{}).duplicate(true)
+		if not restored.is_empty() and restored.life.health<=0:
+			restored.life.health = 1.0
+			restored.life.cause = ""
+		accounts[key].state = restored
 
 static func capture(net: Node) -> Dictionary:
 	var f = net.f
@@ -68,7 +72,7 @@ static func capture(net: Node) -> Dictionary:
 		"cover":net.journal.exploration.cover.compress(),
 		"field":{"party":net.garden.party_snapshot(),"armor":f.armor,"selected":f.selected,
 			"read_items":f.read_items,"discovery":f.crafting.discovered,"learned":f.learned,"planted_once":f.planted_once,
-			"summoned_once":f.summoned_once,"chest":f.chest.snapshot()},
+			"summoned_once":f.summoned_once,"chest":f.legacy_chest.snapshot(),"containers":f.storage_snapshot()},
 		"trials":{"levels":trials.levels,"offers":trials.offers,"reviewed":trials.reviewed}}
 
 # Only copy character fields. A guest must never replace the host's day,
@@ -77,6 +81,7 @@ static func apply(data: Dictionary,state: Dictionary) -> void:
 	for key in LIFE:
 		data.life[key] = state.life[key]
 	data.field.read_items = state.field.get("read_items",{})
+	data.field.containers = state.field.get("containers",{})
 	for key in FIELD:
 		data.field[key] = state.field[key]
 	for key in TRIALS:

@@ -35,6 +35,10 @@ static func item(stack: Variant) -> bool:
 	for id in stack.get("mods",[]):
 		if not id is String or (id!="" and not I.allows(stack.get("implant",""),id)):
 			return false
+	if stack.has("track_until") and (not stack.track_until is float or not is_finite(stack.track_until) or stack.get("target_plant","") not in Atlas.FLORA):
+		return false
+	if stack.has("plant_life") and (not stack.plant_life is float or not is_finite(stack.plant_life) or stack.plant_life<0):
+		return false
 	if stack.has("pet_ready_at"):
 		if not stack.pet_ready_at is float or not is_finite(stack.pet_ready_at) or stack.pet_ready_at<0 or not str(stack.get("id","")).begins_with("ally_"):
 			return false
@@ -88,10 +92,21 @@ func valid(data: Variant) -> bool:
 		var model_fields: Dictionary = initial[key].duplicate()
 		model_fields.erase("read_items")
 		model_fields.erase("wilting")
+		model_fields.erase("gourmet")
+		model_fields.erase("containers")
 		if not like(data[key],model_fields):
 			return false
 	var life: Dictionary = data.life
 	var field: Dictionary = data.field
+	if field.has("gourmet"):
+		if not like(field.gourmet,{"found":false,"known":{}}):
+			return false
+		var timer = field.gourmet.get("simmer",-1.0)
+		if not field.gourmet.get("asked",false) is bool or not timer is float or not is_finite(timer) or timer< -1 or timer>Pack.Gourmet.TIME:
+			return false
+		for id in field.gourmet.known:
+			if id not in Pack.Gourmet.DISHES or not field.gourmet.known[id] is int:
+				return false
 	var combat: Dictionary = data.combat
 	if not preload("res://scripts/barrage.gd").valid(combat.get("fans",[])):
 		return false
@@ -99,6 +114,15 @@ func valid(data: Variant) -> bool:
 		return false
 	if life.items.size()!=initial.life.items.size() or field.chest.size()!=initial.field.chest.size() or field.selected<0 or field.selected>=Pack.BAR:
 		return false
+	if not field.get("containers",{}) is Dictionary:
+		return false
+	for key in field.get("containers",{}):
+		var slots = field.containers[key]
+		if not key is String or key=="" or not slots is Array or slots.size()!=Pack.STORAGE:
+			return false
+		for entry in slots:
+			if entry!={} and not item(entry):
+				return false
 	for stack in life.items+field.chest:
 		if stack!={} and not item(stack):
 			return false
@@ -113,9 +137,12 @@ func valid(data: Variant) -> bool:
 			return false
 	if field.bridges.size()!=initial.field.bridges.size() or field.bosses.size()!=initial.field.bosses.size():
 		return false
-	if field.sites.size()!=initial.field.sites.size():
+	var old_grass: bool = field.sites.size()==initial.field.sites.size()-6
+	if not old_grass and field.sites.size()!=initial.field.sites.size():
 		return false
 	for key in initial.field.sites:
+		if old_grass and key in ["vine3","vine4","vine5","vine6","vine7","vine8"]:
+			continue
 		var site: Variant = field.sites.get(key)
 		if not like(site,initial.field.sites[key]) or site.id!=initial.field.sites[key].id:
 			return false
@@ -123,10 +150,18 @@ func valid(data: Variant) -> bool:
 		var types := [TYPE_STRING,TYPE_VECTOR2,TYPE_BOOL,TYPE_FLOAT,TYPE_FLOAT,TYPE_FLOAT,TYPE_FLOAT,TYPE_VECTOR2,TYPE_FLOAT,TYPE_DICTIONARY]
 		if row is Array and row.size()>=11:
 			types.append(TYPE_BOOL)
-		if row is Array and row.size()==12:
+		if row is Array and row.size()>=12:
 			types.append(TYPE_FLOAT)
 			if not row[11] is float or not is_finite(row[11]) or row[11]<=0 or row[11]>preload("res://scripts/plant.gd").PRODUCTION_INTERVAL:
 				return false
+		if row is Array and row.size()==13 and row[0] in Atlas.FLORA and row[2]==false:
+			if not row[12] is float or not is_finite(row[12]) or row[12]<=0:
+				return false
+			types.append(TYPE_FLOAT)
+		if row is Array and row.size()==13 and row[0]=="chest_kit":
+			types.append(TYPE_STRING)
+		if row is Array and row.size()==13 and row[0]=="post":
+			types.append(TYPE_BOOL)
 		if not matches_row(row,types) or not like(row[9],initial.field.garden[0][9]) or row[0] not in preload("res://scripts/plant.gd").HP or not Atlas.BOUNDS.has_point(row[1]):
 			return false
 	if not field.get("read_items",{}) is Dictionary:
@@ -135,6 +170,7 @@ func valid(data: Variant) -> bool:
 	# Older saves did not have a shared Hart cooldown.
 	var model: Dictionary = initial.field.party.duplicate()
 	model.erase("hart_cooldown")
+	model.erase("mount")
 	if typeof(party.get("hart_cooldown",0.0)) not in [TYPE_FLOAT,TYPE_INT]:
 		return false
 	if not like(party,model) or party.pets.size()>capacity+preload("res://scripts/trials.gd").slots(data.get("trials",{}).get("levels",{})) or party.order<0 or party.order>2:
@@ -148,6 +184,11 @@ func valid(data: Variant) -> bool:
 		ids[row[5]] = true
 	var wild_model: Dictionary = initial.combat.wild.duplicate()
 	wild_model.erase("regrowth")
+	wild_model.erase("giant_day")
+	wild_model.erase("giants_spawned")
+	for key in ["giant_day","giants_spawned"]:
+		if not combat.wild.get(key,0) is int or combat.wild.get(key,0)<0:
+			return false
 	wild_model.erase("rose_seeded") # Optional for journeys created before the guaranteed rose.
 	if not like(combat.waves,initial.combat.waves) or not like(combat.wild,wild_model):
 		return false

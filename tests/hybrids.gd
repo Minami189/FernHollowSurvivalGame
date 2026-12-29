@@ -73,10 +73,12 @@ func run() -> void:
 	p.position = Vector2(800,480)
 	p.recoil = Vector2.ZERO
 	g.restore_party(empty)
+	var before_roll: float = foe.life.current
 	var rolling = g.add_pet("burr",point)
 	rolling._physics_process(0.016)
 	rolling._physics_process(0.016)
 	check(foe.stunned>1 and rolling.cooldown>9.9,"rolling stun and cooldown")
+	check(is_equal_approx(before_roll-foe.life.current,15.0),"Spine Hound base damage")
 	foe.advance(2,c)
 	g.restore_party(empty)
 	var nurse = g.add_pet("reed",point)
@@ -84,8 +86,8 @@ func run() -> void:
 	life.night = true
 	life.fuel = 0
 	g.tend_party(1)
-	check(world.get_node("Effects").healing.has(p) and world.get_node("Effects").healing.has(nurse),"healing effect follows both recipients")
-	check(nurse.hp==35 and life.health==77,"Glasswing heals party")
+	check(world.get_node("Effects").healing.has(p) and not world.get_node("Effects").healing.has(nurse),"only player receives healing in darkness")
+	check(nurse.hp==33 and life.health==77,"Glasswing cannot regenerate in darkness")
 	g.restore_party(empty)
 	var bird = g.add_pet("bell",point)
 	var second = c._spawn("Second",Vector2(937,480))
@@ -166,16 +168,28 @@ func run() -> void:
 	witch.focus = witch.tag(far)
 	witch._physics_process(0.016)
 	check(witch.remaining==10 and witch.cooldown==25,"witch starts channel")
+	var behind = c._spawn("BehindBeam",point+Vector2(120,5))
+	var outside = c._spawn("BeyondBeam",point+Vector2(152,6))
 	far.position.y += 4
 	witch.channel(1)
 	check(witch.mark==far.position and close.life.current==43 and far.life.current==43,"piercing beam tracks and deals 5 DPS")
+	check(witch.beam_end().is_equal_approx(witch.position+(far.position-witch.position)*1.3),"beam tracks 30 percent past target")
+	check(behind.life.current==43 and outside.life.current==48,"overshoot hits second row only within reach")
+	for extra in [behind,outside]:
+		c.enemies.erase(extra)
+		extra.free()
 	g.hit_ally(witch,1)
 	witch.channel(1)
 	g.hit_ally(witch,1)
 	witch.channel(1)
 	check(witch.remaining==0 and far.life.current==33,"hits end beam after two seconds without extending it")
 	witch.position = point
-	far.position = point+Vector2(325,0)
+	# Test the leash along an unobstructed lane, independent of tree placement.
+	for i in 16:
+		far.position = point+Vector2.RIGHT.rotated(i*TAU/16)*325
+		if g.visible_target(witch,far):
+			break
+	check(g.visible_target(witch,far),"clear beam lane")
 	witch.remaining = 6.0
 	p.position = point-Vector2(360,0)
 	witch._physics_process(0.016)
@@ -218,11 +232,22 @@ func run() -> void:
 	var planted = g.spawn("balm",point+Vector2(0,48),false)
 	g.damage(planted,4)
 	check(ghost.pulse==4 and ghost.remaining>0,"planted ally triggers counter")
-	check(ghost.BELL_RADIUS==370 and g.PLANT_DROP_CHANCE==0.65,"bell radius and plant loot rate")
+	check(ghost.BELL_RADIUS==370 and g.PLANT_DROP_CHANCE==0.60,"bell radius and plant loot rate")
 	var new_party: Dictionary = g.party_snapshot()
 	g.restore_party(new_party)
 	check(g.party_snapshot()==new_party,"new companion save round trip")
-	check(c.implants.ACTIVE.barb==50,"Burr Crown base cooldown")
+	var blade = Pack.make("sword")
+	blade.implant = "barb"
+	c.field.bag.slots[c.field.selected] = blade
+	c.implants.activate(c)
+	check(blade.implant_rest==50 and c.implants.roll_damage==9,"Burr Crown damage and cooldown")
+	g.restore_party(empty)
+	var one = g.add_pet("reed",point)
+	var two = g.add_pet("balm",point)
+	for i in 10:
+		one.separate(g.allies,1.0/60)
+		two.separate(g.allies,1.0/60)
+	check(one.position.distance_to(two.position)>=31.9,"stacked companions separate")
 	if DisplayServer.get_name()!="headless":
 		g.restore_party(empty)
 		for actor in c.enemies.duplicate():

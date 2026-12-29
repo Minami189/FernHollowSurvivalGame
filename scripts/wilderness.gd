@@ -8,6 +8,8 @@ var last_day := 0
 var last_night := false
 var pit_days := {}
 var game_day := 0
+var giant_day := 0
+var giants_spawned := 0
 const Rules = preload("res://scripts/encounter_rules.gd")
 @export var rules: Rules = preload("res://data/encounters.tres")
 @onready var arena := $"../Combat"
@@ -277,6 +279,8 @@ func near_den(p: Vector2,radius: float) -> bool:
 	return false
 
 func spawn_safe(p: Vector2) -> bool:
+	if replenishing_game and p.is_finite() and arena.field.scatter.protected(arena.field,p):
+		return false
 	if not p.is_finite() or $"../Waters".reserved(p,26):
 		return false
 	if get_viewport_rect().grow(50).has_point(arena.player.get_canvas_transform()*p):
@@ -318,8 +322,10 @@ func pack_at(center: Vector2,origin: String) -> bool:
 		actor.alerted = true
 	return true
 
-const CHICKENS := 22
-const BOARS := 12
+const CHICKENS := 44
+const BOARS := 24
+
+var replenishing_game := false
 
 func flock_space(center: Vector2,needed: int) -> Array[Vector2]:
 	var points: Array[Vector2] = []
@@ -334,11 +340,15 @@ func flock_space(center: Vector2,needed: int) -> Array[Vector2]:
 	return points
 
 func populate_game(chickens_only := false) -> void:
+	replenishing_game = game_day>0
 	var birds := 0
+	var crabs := 0
 	var boars := 0
 	var flocks := {}
 	for actor in arena.enemies:
-		if actor.species=="boar":
+		if actor.species=="crab":
+			crabs += 1
+		elif actor.species=="boar":
 			boars += 1
 		elif actor.species=="chicken":
 			birds += 1
@@ -374,13 +384,23 @@ func populate_game(chickens_only := false) -> void:
 		flocks[center] = count
 		birds += count
 	if chickens_only:
+		replenishing_game = false
 		return
+	for attempt in 320:
+		if crabs>=24:
+			break
+		var spot := Vector2(rng.randi_range(-3700,0),rng.randi_range(-7700,6000)).snapped(Vector2.ONE*garden.GRID)
+		if in_region(spot,0) and Atlas.wading(spot) and spot.distance_to(Atlas.LAIRS[0])>650 and distance_to_team(spot)>600 and spawn_safe(spot):
+			spawn("crab",spot,"game")
+			crabs += 1
 	for i in range(boars,BOARS):
 		for attempt in 12:
 			var spot := random_site(150,i<2 and attempt<6)
 			if spawn_safe(spot) and distance_to_team(spot)>600:
 				spawn("boar",spot,"game")
 				break
+
+	replenishing_game = false
 
 func check_pits() -> void:
 	var p: Vector2 = arena.player.position
@@ -434,25 +454,48 @@ func den_at(point: Vector2,radius := 35.0) -> int:
 	return -1
 
 func reseed(plant: Node2D) -> void:
-	var days := 3 if plant.kind in ["balm","loom","reed","bell","hazel","flare"] else 1
-	for center in Atlas.GROVES:
-		if plant.position.distance_to(center)<=210:
-			days = 1
-			break
-	regrowth.append({"kind":plant.kind,"pos":plant.position,"day":session.state.day+days})
+	regrowth.append({"kind":plant.kind,"pos":plant.position,"day":session.state.day+2})
 
 func regrow() -> void:
 	for i in range(regrowth.size()-1,-1,-1):
 		var seed := regrowth[i]
-		if seed.day>session.state.day or seed.pos.distance_to(arena.player.position)<440:
+		if seed.day>session.state.day:
 			continue
-		var spot: Vector2 = garden.find_space(seed.pos,140,rng,true)
-		if not spot.is_finite() or Atlas.region(spot)!=Atlas.region(seed.pos):
+		var zone: int = arena.field.scatter.region(seed.pos)
+		for attempt in 100:
+			var spot := (Atlas.BOUNDS.position+Atlas.BOUNDS.size*Vector2(rng.randf(),rng.randf())).snapped(Vector2.ONE*40)
+			if arena.field.scatter.region(spot)!=zone or Atlas.travel_lane(spot) or arena.field.scatter.protected(arena.field,spot):
+				continue
+			if garden.valid(spot) and garden.clear_of_plants(spot,92):
+				garden.spawn(seed.kind,spot,true)
+				regrowth.remove_at(i)
+				break
+
+static func daily_giants(day: int) -> int:
+	return 0 if day<=5 else 1 if day<8 else 2
+
+func spawn_pioneers() -> void:
+	var day: int = session.state.day
+	if giant_day!=day:
+		giant_day = day
+		giants_spawned = 0
+	# Count arrivals, not survivors. Retry failed searches on the next ecology tick.
+	var missing := daily_giants(day)-giants_spawned
+	if missing<=0 or arena.field.guest():
+		return
+	for attempt in 12:
+		var point := random_site(360)
+		if not point.is_finite() or arena.field.scatter.protected(arena.field,point) or not spawn_safe(point):
 			continue
-		if (spot.x<$"../Waters".axis(0,spot.y))!=(seed.pos.x<$"../Waters".axis(0,seed.pos.y)):
+		if arena.enemies.any(func(a): return a.giant and a.position.distance_to(point)<480):
 			continue
-		garden.spawn(seed.kind,spot,true)
-		regrowth.remove_at(i)
+		var giant := spawn(pick(Atlas.WILD),point,"pioneer")
+		giant.enlarge()
+		giant.idle = 0.01
+		giants_spawned += 1
+		missing -= 1
+		if missing==0:
+			break
 
 func _physics_process(delta: float) -> void:
 	approach_lab()
@@ -467,6 +510,7 @@ func _physics_process(delta: float) -> void:
 		last_day = session.state.day
 		last_night = session.state.night
 		regrow()
+		spawn_pioneers()
 		Den.tick(self)
 		check_pits()
 	delay -= delta*session.speed
@@ -479,7 +523,7 @@ func _physics_process(delta: float) -> void:
 		delay = rules.interval(session.state.day)*(0.75 if session.state.night else 1.0)
 
 func snapshot() -> Dictionary:
-	return {"regrowth":regrowth.duplicate(true),"rose_seeded":true,"clock":clock,"last_day":last_day,"last_night":last_night,"pit_days":pit_days.duplicate(),"game_day":game_day,"lab_awake":lab_awake,"awakened":awakened.duplicate(),"looted":looted.duplicate(),"delay":delay,"rng":rng.state,"dens":dens.duplicate(true),"serial":serial,"pulse":pulse}
+	return {"giant_day":giant_day,"giants_spawned":giants_spawned,"regrowth":regrowth.duplicate(true),"rose_seeded":true,"clock":clock,"last_day":last_day,"last_night":last_night,"pit_days":pit_days.duplicate(),"game_day":game_day,"lab_awake":lab_awake,"awakened":awakened.duplicate(),"looted":looted.duplicate(),"delay":delay,"rng":rng.state,"dens":dens.duplicate(true),"serial":serial,"pulse":pulse}
 
 func restore(data: Dictionary) -> void:
 	regrowth.assign(data.get("regrowth",[]).duplicate(true))
@@ -487,6 +531,8 @@ func restore(data: Dictionary) -> void:
 	last_day = data.last_day
 	last_night = data.last_night
 	game_day = data.game_day
+	giant_day = data.get("giant_day",0)
+	giants_spawned = data.get("giants_spawned",0)
 	pit_days = data.pit_days.duplicate()
 	lab_awake = data.get("lab_awake",false)
 	awakened = data.awakened.duplicate()
