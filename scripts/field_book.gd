@@ -9,7 +9,7 @@ const Atlas = preload("res://scripts/atlas.gd")
 const Pref = preload("res://scripts/preferences.gd")
 const SOURCES := {
 	"stick":"Look for fallen branches on forest grass. Press F or left-click nearby to pick one up.",
-	"flint":"Collect loose blue shards on the ground. A planted Coalroot also produces flint.",
+	"flint":"Collect loose blue shards on the ground.",
 	"stone":"Break large boulders with a pick and gather the stones.",
 	"wood":"Chop a tree with an axe and collect the logs. Press F beside a fire to add fuel.",
 	"berries":"Gather from berry bushes in the wild. Eat directly or preserve as a ration.",

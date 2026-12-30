@@ -251,6 +251,15 @@ func tutorial(g: Node) -> void:
 func paint(hud: Control,g: Node) -> void:
 	if preload("res://scripts/preferences.gd").skip:
 		return
+	if g.field.box_tip>0:
+		var center_x: float = hud.size.x*0.5
+		Art.panel(hud,Rect2(center_x-251,4,502,51),14,Art.INK)
+		hud.draw_set_transform(Vector2(center_x-224,29))
+		preload("res://scripts/icons.gd").paint(hud,"plant_box")
+		hud.draw_set_transform(Vector2.ZERO)
+		Art.prompt(hud,Vector2(center_x+16,19),"C at a workbench  •  Plant Box  •  4 wood + 2 cord",Art.CREAM,14)
+		Art.prompt(hud,Vector2(center_x+16,39),"Place near plants to gather extracts automatically. F to open.",Art.SAGE,13)
+		return
 	var teach_dash: bool = not g.player.has_dashed and g.allies.is_empty()
 	if message.is_empty() and not teach_dash:
 		return

@@ -52,7 +52,7 @@ const PLANTED := {
 	"burr":"While lit, strikes one enemy touching the crown or its thorns for 15 damage every 1.15 seconds.",
 	"reed":"Restores 5 HP to you every 2.5 seconds while you are nearby and the plant is lit.",
 	"bell":"Strikes nearby enemies with lightning for 7 damage per hit, even in darkness.",
-	"coal":"Produces flint every 55 seconds in light. Breathes a stream of fire for 5 seconds at approaching enemies.",
+	"coal":"Breathes a stream of fire for 5 seconds at approaching enemies.",
 	"flare":"Provides permanent light. When hit, it releases a growing circle of heat that damages enemies for 5 seconds."
 }
 const SKILLS := {
@@ -81,7 +81,7 @@ const FLORA := {
 	"burr":["Burr Crown","barb","Four orbiting contact thorns","mottle","Spine Hound","ca79ab"],
 	"reed":["Glass Reed","dew","Regenerates health nearby","queen","Glasswing","72cef0"],
 	"bell":["Stormbell","chime","Calls lightning, even in darkness","skipper","Thunder Finch","a49bee"],
-	"coal":["Coalroot","ember","Flint and a 5 s stream of cinders","maw","Ash Cub","ee6c40"],
+	"coal":["Coalroot","ember","Breathes cinders for 5 seconds","maw","Ash Cub","ee6c40"],
 	"flare":["Sunspire","ray","Light and a growing aura when struck","briar","Sun Wisp","ffad57"]
 }
 # Title, remains, component, HP, speed, damage, reach, blast radius, colour.
@@ -109,7 +109,9 @@ const FAUNA := {
 }
 const PANELS := ["wall_kit","stone_wall","door_kit"]
 const FLOORS := ["wood_floor","stone_floor"]
-const KITS := {"wall_kit":"Timber Wall","stone_wall":"Stone Wall","door_kit":"Timber Door","wood_floor":"Wood Floor","stone_floor":"Stone Floor","kitchen_kit":"Cooking Station","fire_kit":"Campfire","bench_kit":"Workbench","lab_kit":"Deconstructor","chest_kit":"Chest"}
+const KITS := {"wall_kit":"Timber Wall","stone_wall":"Stone Wall","door_kit":"Timber Door","wood_floor":"Wood Floor","stone_floor":"Stone Floor","kitchen_kit":"Cooking Station","fire_kit":"Campfire","bench_kit":"Workbench","lab_kit":"Deconstructor","chest_kit":"Chest","plant_box":"Plant Box"}
+const CONTAINERS := ["chest_kit","plant_box"]
+const BOX_RADIUS := 240.0
 
 # All registered non-boss species join roaming and wave pools.
 const TRACKABLE := ["briar","skipper","mottle","quiller","leech","frost_maw","axolotl","stag","queen","maw"]
@@ -128,7 +130,7 @@ const TRAITS := {
 	"bell":{"hp":52,"range":220,"night_fire":true}, "burr":{"hp":68,"range":68},
 	"balm":{"hp":38,"heal":3}, "reed":{"hp":42,"heal":5},
 	"loom":{"hp":42,"aura":160}, "hazel":{"hp":45,"hex":180},
-	"coal":{"hp":60,"produce":"flint"}
+	"coal":{"hp":60}
 }
 
 # Terrain, map and spawn clearance share these bends.

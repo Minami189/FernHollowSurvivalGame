@@ -65,6 +65,11 @@ static func call_residents(world: Node2D,index: int) -> void:
 static func tick(world: Node2D) -> void:
 	var day: int = world.session.state.day
 	var hero: Vector2 = world.arena.player.position
+	var claimed := {}
+	if day>=5:
+		for actor in world.arena.enemies:
+			if actor.giant and actor.origin not in ["icefall","pioneer"]:
+				claimed[actor.species] = true
 	for i in world.dens.size():
 		var den: Dictionary = world.dens[i]
 		if den.hp<=0:
@@ -85,15 +90,11 @@ static func tick(world: Node2D) -> void:
 			call_residents(world,i)
 		if day<5 or pit or den.matured or day-den.born<MATURITY:
 			continue
-		var claimed := false
-		for actor in world.arena.enemies:
-			if actor.giant and actor.origin not in ["icefall","pioneer"] and actor.species==den.species:
-				claimed = true
-				break
-		if not claimed:
+		if not claimed.has(den.species):
 			var spot: Vector2 = world.garden.find_space(den.shore,145,world.rng)
 			if spot.is_finite():
 				den.matured = true
+				claimed[den.species] = true
 				var giant: CharacterBody2D = world.spawn(den.species,spot,"founder")
 				giant.enlarge()
 				giant.idle = 0.01

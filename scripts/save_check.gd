@@ -37,6 +37,8 @@ static func item(stack: Variant) -> bool:
 			return false
 	if stack.has("track_until") and (not stack.track_until is float or not is_finite(stack.track_until) or (stack.get("target_plant","") not in Atlas.FLORA and stack.get("target_plant","") not in Atlas.TRACKABLE)):
 		return false
+	if stack.has("stored_fuel") and (stack.get("id") not in ["post","fire_kit"] or not stack.stored_fuel is float or not is_finite(stack.stored_fuel) or stack.stored_fuel<0 or not stack.get("post_on",true) is bool):
+		return false
 	if stack.has("plant_life") and (not stack.plant_life is float or not is_finite(stack.plant_life) or stack.plant_life<0):
 		return false
 	if stack.has("pet_ready_at"):
@@ -118,10 +120,10 @@ func valid(data: Variant) -> bool:
 		return false
 	for key in field.get("containers",{}):
 		var slots = field.containers[key]
-		if not key is String or key=="" or not slots is Array or slots.size()!=Pack.STORAGE:
+		if not key is String or key=="" or not slots is Array or slots.size()!=(Pack.BOX_SIZE if key.begins_with(Pack.BOX_PREFIX) else Pack.STORAGE):
 			return false
 		for entry in slots:
-			if entry!={} and not item(entry):
+			if entry!={} and (not item(entry) or (key.begins_with(Pack.BOX_PREFIX) and not Pack.extract(entry.id))):
 				return false
 	for stack in life.items+field.chest:
 		if stack!={} and not item(stack):
@@ -158,7 +160,7 @@ func valid(data: Variant) -> bool:
 			if not row[12] is float or not is_finite(row[12]) or row[12]<=0:
 				return false
 			types.append(TYPE_FLOAT)
-		if row is Array and row.size()==13 and row[0]=="chest_kit":
+		if row is Array and row.size()==13 and row[0] in Atlas.CONTAINERS:
 			types.append(TYPE_STRING)
 		if row is Array and row.size()==13 and row[0]=="post":
 			types.append(TYPE_BOOL)

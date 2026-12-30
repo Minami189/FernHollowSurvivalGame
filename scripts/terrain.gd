@@ -39,7 +39,7 @@ func _draw() -> void:
 		var tree: bool = forest.get_node("Foraging").sites[key].id=="wood"
 		var p: Vector2 = forest.scenery[key].position
 		if obstacle.disabled:
-			if p==Vector2.ZERO:
+			if p==Vector2.ZERO or forest.get_node("Foraging").sites[key].get("cleared",false):
 				continue
 			draw_set_transform(p,0,Vector2(2,2))
 			if tree:

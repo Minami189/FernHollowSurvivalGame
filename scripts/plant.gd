@@ -1,7 +1,7 @@
 extends StaticBody2D
 
 const Atlas = preload("res://scripts/atlas.gd")
-static var HP := {"wall_kit":80.0,"stone_wall":150.0,"door_kit":60.0,"wood_floor":40.0,"stone_floor":80.0,"kitchen_kit":100.0,"fire_kit":100.0,"bench_kit":100.0,"lab_kit":100.0,"chest_kit":100.0,"post":60.0}
+static var HP := {"wall_kit":80.0,"stone_wall":150.0,"door_kit":60.0,"wood_floor":40.0,"stone_floor":80.0,"kitchen_kit":100.0,"fire_kit":100.0,"bench_kit":100.0,"lab_kit":100.0,"plant_box":100.0,"chest_kit":100.0,"post":60.0}
 var traits: Dictionary = {}
 
 static func _static_init() -> void:
@@ -291,6 +291,10 @@ func _draw() -> void:
 				for side in [-1,1]:
 					var spark := Vector2(side*20,-28+roundf(sin(motion*7+side)*3))
 					draw_polyline(PackedVector2Array([spark,spark+Vector2(4,-5),spark+Vector2(5,-2),spark+Vector2(9,-7)]),Color("bcffff"),2)
+		"plant_box":
+			draw_set_transform(Vector2(0,-12),0,Vector2.ONE*1.5)
+			preload("res://scripts/icons.gd").paint(self,kind)
+			draw_set_transform(Vector2.ZERO)
 		"kitchen_kit":
 			draw_set_transform(Vector2(1,-8),0,Vector2(1.25,1.25))
 			preload("res://scripts/icons.gd").paint(self,"kitchen_kit")

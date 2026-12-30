@@ -487,3 +487,20 @@ Artwork uses original pixel drawing routines. Reference for timber caps, doors a
 F3 toggles frame timing for everyone. Developer controls and their hints still require testing mode. Wave enemies now have host-selected, saved modifiers with animated tells. Legacy saves retain a single modifier when present. The current format stores up to three distinct modifiers per wave attacker. Electric uses the Stormbell strike animation and a fixed dodge marker. Check tests/aggro.gd for first-attacker priority and tests/plant_decay.gd for six-day planted lifetimes. Check tests/night_traits.gd and run tests/night_party.gd on a host and a guest. Manually compare a normal opening wave to the later enlarged monochrome bodies, electric side arcs, pulsing turquoise silhouette afterimages, green leaf collars, scarlet horns, body flames and rising embers and violet crystal crests. Check combinations at rest and while moving. Swift uses recent positions and clears on teleports. Ember draws fire behind the body and along its lower edge. Frenzied moves Electric arcs outward. Confirm attack warnings retain their original range, especially on enlarged Skippers and Frost Maws. Check F3 twice in a standard game and verify that N, B and T remain locked. In F6 select a Foe, check up to three modifiers and press Enter or click Spawn. The selection persists between spawns. Clear all returns to normal spawns. Drops & uses shows the previous recipe information. Bosses and wildlife ignore selections. See tests/modifier_menu.gd. For solo testing with --dev-tools, open F6 and press G or click the day button repeatedly to skip to the next dawn. Resume to run daily updates and save the new dawn. N sets night and F7 advances to the wave warning. Test nights 4 and 9 for the second and third modifier unlocks.
 
 The L reminder appears after each augment selection, including repeat upgrades, and clears when the player opens the augment list. Only the first selection gets the tutorial arrow.
+
+Night hunts beyond 800 units use one background path search at a time on a separate obstacle grid. Nearby enemies still use local steering. Run Godot with `--headless --fixed-fps 60 --script res://tests/boss_load.gd -- stag` and repeat with `queen` and `maw` to compare day 1 and day 12 combat times. This benchmark excludes rendering. Use F3 to check frame times during gameplay.
+
+### Plant storage and creature motion
+
+- Craft a Plant Box at the workbench with 4 wood and 2 cord. The first planting shows a 16-second tip with tutorials enabled. A placement ring marks the 240-unit collection radius.
+- Each box stores 15 stacks of plant extracts. Once a second the host collects eligible ground stacks that fit. Personal rewards, whole plants and excess stacks stay on the ground. Collection pauses while a guest edits the box. F opens it and dismantling spills its contents.
+- Coalroot produces Ember every two minutes. Removed its extra flint timer. The chest, workbench, deconstructor and Plant Box have distinct kit icons.
+- Restored the previous creature, plant and boss animations after sprites stretched during play.
+- Verify with tests/plant_box.gd. For visual checks, plant beside water, place a box inside the ring, then compare ground and flying allies while moving and fighting.
+
+### Waking up and reclaiming space
+
+- Restored the original sleeping and wake-up animation. Space still skips the sequence.
+- One extra axe hit clears the stump and releases its building footprint. It costs one durability and gives no extra wood. Clearing persists until the normal regrowth timer relocates the tree.
+- Delete returns the matching kit for all buildings, including the initial fire, floors, walls, doors and posts. Remaining fuel and the post switch travel with the kit. Contents spill separately. Enemy destruction still destroys walls.
+- Run tests/recovery.gd and tests/chest_storage.gd for recovery and persistence. In co-op, a guest should be able to clear a stump and dismantle a workbench with the host seeing one kit.

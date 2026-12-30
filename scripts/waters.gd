@@ -131,14 +131,15 @@ func strip(rect: Rect2,slot: int,tone: int) -> void:
 			buckets[key].append(rect)
 	slots.append(slot)
 
-func mark_grid(grid: AStarGrid2D) -> void:
+func mark_grid(grid: AStarGrid2D,blocks: Array[Rect2i]) -> void:
 	for i in banks.size():
 		if shapes[i].disabled:
 			continue
 		var box := banks[i].grow(14)
 		var start := Vector2i((box.position/20).floor())
 		var stop := Vector2i((box.end/20).ceil())
-		grid.fill_solid_region(Rect2i(start,stop-start).intersection(grid.region),true)
+		blocks.append(Rect2i(start,stop-start).intersection(grid.region))
+		grid.fill_solid_region(blocks[-1],true)
 
 func sync() -> void:
 	$"../Garden".changed()

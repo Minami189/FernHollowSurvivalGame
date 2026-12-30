@@ -1137,7 +1137,7 @@ var den_cache := []
 
 func box_near(key: String,point: Vector2) -> bool:
 	for plant in garden.plants:
-		if plant.kind=="chest_kit" and plant.chest_id==key:
+		if plant.kind in Atlas.CONTAINERS and plant.chest_id==key:
 			return point.distance_to(plant.position)<=f.storage_reach+12
 	return false
 
@@ -1207,10 +1207,10 @@ func save_box(epoch: int,key: String,slots: Array,state: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not host or epoch!=revision or editors.get(key)!=id or not roster.has(id) or not f.storage.has(key):
 		return
-	if slots.size()!=Pack.STORAGE or not Profiles.acceptable(state,journal.check):
+	if slots.size()!=f.storage[key].slots.size() or not Profiles.acceptable(state,journal.check):
 		return
 	for slot in slots:
-		if slot!={} and not Profiles.Check.item(slot):
+		if not slot is Dictionary or not f.storage[key].accepts(slot) or (slot!={} and not Profiles.Check.item(slot)):
 			return
 	f.storage[key].restore_slots(slots)
 	profiles.accounts[roster[id].username.to_lower()].state = state
@@ -1275,7 +1275,7 @@ func sync_world() -> void:
 			plants[site].append(plant.angle!=0)
 		if plant.kind=="post":
 			plants[site].append(plant.post_on)
-		if plant.kind=="chest_kit":
+		if plant.kind in Atlas.CONTAINERS:
 			plants[site].append(plant.chest_id)
 		if plants[site]!=previous_plants.get(site):
 			changes[site] = plants[site]
@@ -1316,7 +1316,7 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 	for key in rows[0]:
 		var old: Dictionary = f.sites[key]
 		f.sites[key] = rows[0][key]
-		if old.pos!=f.sites[key].pos or (old.wait>0)!=(f.sites[key].wait>0):
+		if old.pos!=f.sites[key].pos or (old.wait>0)!=(f.sites[key].wait>0) or old.get("cleared",false)!=f.sites[key].get("cleared",false):
 			f.site_changed.emit(key)
 	var by_point := {}
 	for plant in garden.plants:
@@ -1330,12 +1330,12 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 			plant = null
 		if not info.is_empty():
 			if not plant:
-				plant = garden.spawn(info[0],p,info[1],info[4] if info[0]=="chest_kit" else "")
+				plant = garden.spawn(info[0],p,info[1],info[4] if info[0] in Atlas.CONTAINERS else "")
 			if plant.kind in Atlas.FLORA and not plant.wild and info[2]>plant.hp:
 				garden.healed.emit(plant)
 			plant.hp = info[2]
 			plant.fuel = info[3]
-			if plant.kind=="chest_kit":
+			if plant.kind in Atlas.CONTAINERS:
 				plant.chest_id = info[4]
 				f.register_storage(plant.chest_id)
 			elif info.size()>4 and garden.piece(plant.kind):
@@ -1522,6 +1522,9 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 		"cut_grass":
 			if key==roster[id].held and key in Pack.SWORDS:
 				f.sweep_grass(pos,p,key,id)
+		"stump":
+			if f.sites.has(key) and roster[id].held=="axe" and pos.distance_to(f.sites[key].pos)<=f.reach+30:
+				f.clear_stump(key)
 		"gather":
 			if not f.sites.has(key):
 				return
@@ -1617,8 +1620,8 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 						garden.damage(plant,clampf(amount,0,1000))
 					elif not plant.wild and pos.distance_to(p)<250:
 						if action=="remove":
-							if plant.kind=="chest_kit":
-								garden.destroy_chest(plant)
+							if plant.kind in Atlas.KITS or plant.kind=="post":
+								garden.dismantle(plant)
 							else:
 								garden.remove(plant)
 						elif action=="repair":
@@ -1640,6 +1643,8 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 							garden.fit_panel(placed)
 					if key in Atlas.FLORA:
 						garden.restore_ally(placed,stack)
+					else:
+						garden.restore_building(placed,stack)
 				else:
 					placement_failed.rpc_id(id,key,p,stack)
 		"camp":

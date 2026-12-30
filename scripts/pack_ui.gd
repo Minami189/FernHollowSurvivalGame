@@ -285,7 +285,8 @@ func _process(_delta: float) -> void:
 func box(i: int, storage: bool) -> Rect2:
 	var p := Vector2(size.x/2-216,size.y-65)
 	if storage:
-		p = size*0.5+Vector2(13,-114)+Vector2(i%6,floori(i/6.0))*54
+		var columns := 5 if field.chest.extracts_only else 6
+		p = size*0.5+Vector2(40 if columns==5 else 13,-114)+Vector2(i%columns,floori(float(i)/columns))*54
 		return Rect2(p,Vector2(50,50))
 	elif i >= Pack.BAR:
 		i -= Pack.BAR
@@ -415,7 +416,7 @@ func slots(bag: Pack, count: int) -> void:
 		var active := bag==field.bag and field.selected==i
 		var picked := source==bag and index==i
 		var hotbar := not storage and i<Pack.BAR
-		var columns := 6 if field.storing else 9
+		var columns := 5 if storage and bag.extracts_only else 6 if field.storing else 9
 		var offset := i if storage or hotbar else i-Pack.BAR
 		if offset==0:
 			var cells := 8 if hotbar else columns
@@ -533,8 +534,11 @@ func draw_pack() -> void:
 			Art.label(self,Vector2(size.x/2-173,mid-135),"Backpack",MINT,14)
 		slots(field.bag,Pack.CAPACITY)
 		if field.storing:
-			Art.label(self,Vector2(size.x/2+173,mid-135),"Chest",MINT,14)
-			slots(field.chest,Pack.STORAGE)
+			Art.label(self,Vector2(size.x/2+173,mid-135),"Plant Box" if field.chest.extracts_only else "Chest",MINT,14)
+			slots(field.chest,field.chest.slots.size())
+			if field.chest.extracts_only:
+				Art.label(self,Vector2(size.x/2+173,mid+78),"Plant extracts only",Art.SAGE,14)
+				Art.label(self,Vector2(size.x/2+173,mid+102),"Collects within 240 units",GOLD,13)
 			Art.prompt(self,Vector2(size.x/2-173,mid+78),"Shift-click  Transfer",GOLD,13)
 		else:
 			Art.prompt(self,Vector2(size.x/2,mid+68),"X Use     Q Drop     Shift + Q Stack     Right-click Split     R Repair     Esc Close",Art.CREAM,13)
@@ -576,7 +580,9 @@ func draw_pack() -> void:
 	elif site != "":
 		var entry: Dictionary = field.sites[site]
 		var item: Resource = Pack.CATALOG[entry.id]
-		if entry.get("loose",false):
+		if field.stump(entry):
+			hint = "Click  Clear stump"
+		elif entry.get("loose",false):
 			hint = "Click  Loose " + item.title
 		else:
 			var labels := {"wood":"Chop tree","stone":"Mine rock","berries":"Pick berries","vine":"Gather fiber grass"}

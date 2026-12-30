@@ -171,7 +171,7 @@ func snapshot() -> Array:
 			result.back()[9].combat_left = plant.combat_left
 		if plant.kind=="post":
 			result.back().append(plant.post_on)
-		elif plant.kind=="chest_kit":
+		elif plant.kind in Atlas.CONTAINERS:
 			result.back().append(plant.chest_id)
 		elif breakable(plant):
 			result.back()[9].planted_days = PLANTED_DAYS
@@ -183,7 +183,7 @@ func restore(records: Array) -> void:
 	for plant in plants.duplicate():
 		remove(plant)
 	for row in records:
-		var key: String = row[12] if row[0]=="chest_kit" and row.size()>12 else str(row[1])
+		var key: String = row[12] if row[0] in Atlas.CONTAINERS and row.size()>12 else str(row[1])
 		var plant := spawn(row[0],row[1],row[2],key)
 		plant.hp = row[3]
 		plant.fuel = row[4]
@@ -301,6 +301,8 @@ func valid(p: Vector2,kind := "") -> bool:
 			return false
 	for key in field.local_sites(p,175):
 		var site: Dictionary = field.sites[key]
+		if site.get("cleared",false):
+			continue
 		if site.get("fixed",false) and absf(site.pos.x-p.x)<60 and site.pos.y>p.y and site.pos.y-p.y<135:
 			return false
 		if (site.wait<=0 or site.get("fixed",false)) and p.distance_to(site.pos)<site.get("radius",10)+28:
@@ -324,8 +326,10 @@ func valid(p: Vector2,kind := "") -> bool:
 func spawn(kind: String, p: Vector2, wild: bool, storage_key := "") -> Plant:
 	var plant := Plant.new()
 	plant.setup(kind,wild)
-	if kind=="chest_kit":
+	if kind in Atlas.CONTAINERS:
 		plant.chest_id = storage_key if storage_key!="" else Crypto.new().generate_random_bytes(12).hex_encode()
+		if kind=="plant_box" and not plant.chest_id.begins_with(Pack.BOX_PREFIX):
+			plant.chest_id = Pack.BOX_PREFIX+plant.chest_id
 		field.register_storage(plant.chest_id)
 	if breakable(plant):
 		plant.decay_at = field.world_seconds()+PLANTED_DAYS*session.state.tuning.cycle_seconds
@@ -568,6 +572,22 @@ func tick_wilting(delta: float) -> void:
 			wilting.remove_at(i)
 	queue_redraw()
 
+var collection_delay := 0.0
+
+func collect_extracts(box: Plant) -> void:
+	if field.guest() or (arena.coop!=null and arena.coop.editors.has(box.chest_id)):
+		return
+	var stock: Pack = field.storage.get(box.chest_id)
+	if not stock or not stock.extracts_only:
+		return
+	for key in field.drops.keys():
+		var drop: Dictionary = field.drops[key]
+		if drop.has("remaining") or box.position.distance_squared_to(drop.pos)>Atlas.BOX_RADIUS*Atlas.BOX_RADIUS:
+			continue
+		if stock.insert(drop.item):
+			field.drops.erase(key)
+			field.queue_redraw()
+
 func produce(plant: Plant,delta: float) -> void:
 	if plant.wild or plant.hp<=0 or plant.kind not in Atlas.FLORA or field.guest():
 		return
@@ -587,6 +607,10 @@ func _physics_process(delta: float) -> void:
 	for ally in allies:
 		defense_points.append(ally.position)
 	var now: float = field.world_seconds()
+	collection_delay -= delta
+	var collect: bool = collection_delay<=0 and not field.guest()
+	if collect:
+		collection_delay = 1.0
 	var expired: Array[Plant] = []
 	for source in plants:
 		if piece(source.kind):
@@ -595,6 +619,8 @@ func _physics_process(delta: float) -> void:
 			expired.append(source)
 			continue
 		produce(source,delta)
+		if collect and source.kind=="plant_box":
+			collect_extracts(source)
 		if breakable(source):
 			defense_points.append(source.position)
 		if source.kind=="loom" and not source.wild:
@@ -971,21 +997,43 @@ func place(p: Vector2) -> bool:
 		changed()
 	elif field.bag.slots[field.selected].get("id")==TYPES[choice]:
 		var stack: Dictionary = field.bag.take(field.selected,1)
-		if not field.guest() or TYPES[choice]!="chest_kit":
+		if not field.guest() or TYPES[choice] not in Atlas.CONTAINERS:
 			var placed := spawn(TYPES[choice],p,false)
 			if piece(placed.kind):
 				placed.configure_piece(vertical)
 				if placed.kind in Atlas.PANELS:
 					fit_panel(placed)
-			else:
+			elif placed.kind in Atlas.FLORA:
 				restore_ally(placed,stack)
+			else:
+				restore_building(placed,stack)
 		if field.guest():
 			arena.coop.request("place",TYPES[choice],p,float(vertical),stack)
 		if TYPES[choice] in Atlas.FLORA:
+			if not field.planted_once:
+				field.box_tip = 16.0
 			field.planted_once = true
 	else:
 		return false
 	return true
+
+func restore_building(plant: Plant,stack: Dictionary) -> void:
+	if stack.has("stored_fuel"):
+		plant.fuel = stack.stored_fuel
+		plant.post_on = stack.get("post_on",true)
+		plant.queue_redraw()
+
+func dismantle(plant: Plant) -> void:
+	if plant.kind in Atlas.CONTAINERS:
+		destroy_chest(plant)
+		return
+	var kit := Pack.make(plant.kind)
+	if plant.kind in ["post","fire_kit"]:
+		kit.stored_fuel = plant.fuel
+		if plant.kind=="post":
+			kit.post_on = plant.post_on
+	field.spawn_drop(kit,plant.position)
+	remove(plant)
 
 func destroy_chest(plant: Plant) -> void:
 	var point := plant.position
@@ -994,7 +1042,7 @@ func destroy_chest(plant: Plant) -> void:
 		field.tell("Chest in use")
 		return
 	field.spill(field.take_storage(key),point)
-	field.spawn_drop(Pack.make("wood"),point)
+	field.spawn_drop(Pack.make(plant.kind),point)
 	remove(plant)
 
 func manage(plant: Plant, key: int) -> void:
@@ -1025,15 +1073,15 @@ func manage(plant: Plant, key: int) -> void:
 			else:
 				field.tell("Check fuel / glow")
 		KEY_DELETE:
-			if plant.kind=="chest_kit":
+			if plant.kind in Atlas.KITS or plant.kind=="post":
 				if field.guest():
 					arena.coop.request("remove",plant.kind,plant.position)
 				else:
-					destroy_chest(plant)
+					dismantle(plant)
 				return
 			if field.guest():
 				arena.coop.request("remove",plant.kind,plant.position)
-			field.spawn_drop(Pack.make("lab_core" if plant.kind=="lab_kit" else cost),plant.position)
+			field.spawn_drop(Pack.make(cost),plant.position)
 			remove(plant)
 
 func _input(event: InputEvent) -> void:
@@ -1126,14 +1174,14 @@ func _unhandled_input(event: InputEvent) -> void:
 					field.selected = 0 if field.selected!=0 else 1
 				cancel()
 			KEY_M,KEY_H,KEY_U,KEY_DELETE:
-				if event.keycode==KEY_DELETE and cursor().distance_to(session.fire.position)<40 and session.distance()<=200:
+				if event.keycode==KEY_DELETE and session.fire.visible and cursor().distance_to(session.fire.position)<40 and session.distance()<=200:
 					if field.guest():
 						arena.coop.request("dismantle","",session.fire.position)
 					else:
 						session.dismantle()
 					get_viewport().set_input_as_handled()
 					return
-				if event.keycode==KEY_M and cursor().distance_to(session.fire.position)<40 and session.distance()<=200:
+				if event.keycode==KEY_M and session.fire.visible and cursor().distance_to(session.fire.position)<40 and session.distance()<=200:
 					begin_fire_move()
 					get_viewport().set_input_as_handled()
 					return
@@ -1199,7 +1247,9 @@ func _draw() -> void:
 		return
 	var traits: Dictionary = Atlas.TRAITS.get(TYPES[choice],{})
 	var radius: float = traits.get("range",traits.get("aura",traits.get("hex",0)))
-	if traits.get("light",false) or TYPES[choice]=="post":
+	if TYPES[choice]=="plant_box":
+		radius = Atlas.BOX_RADIUS
+	elif traits.get("light",false) or TYPES[choice]=="post":
 		radius = LIGHT
 	elif traits.has("heal"):
 		radius = 125

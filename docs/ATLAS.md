@@ -99,7 +99,7 @@ Press C for hand crafting. You can make basic single-material recipes and the wo
 
 Follow the white flask signs northeast from the starting clearing to the abandoned lab at the fork. Approach the entrance and press F or click the core. Bring it and the other materials to the workbench, craft a Deconstructor kit, equip it and place it on a green tile. Press F there to process plants and combine their matter with raw enemy drops. Salvaging a placed deconstructor returns its core.
 
-Placed chests access one shared camp inventory. Placed stations provide the same recipes as the originals. Hover the base of a structure to manage it. M moves, H repairs plants, U fuels posts and Delete salvages. Escape cancels a move. The original chest stays in the clearing.
+Each placed chest has independent storage. Hover a structure to manage it. M moves, H repairs, U fuels posts and Delete drops the reusable building kit. Chests and Plant Boxes spill their contents separately. Escape cancels a move.
 
 ## Regions
 
@@ -123,7 +123,7 @@ In Cinder Vale, move outside the glowing ring before the ground erupts after 1.3
 
 ## Camp
 
-New journeys have no chest. Craft a chest at a workbench for access to shared storage. Previous chest contents remain available when you place one. To make a campfire kit, use C with 3 wood, 2 stone and 1 flint. Place it from the hotbar. Each new fire starts with 120 seconds of fuel. Press F to stoke or cook held meat. Hover a fire and press M to move it or Delete to dismantle it.
+New journeys have no chest. Craft a chest at a workbench for access to shared storage. Previous chest contents remain available when you place one. To make a campfire kit, use C with 3 wood, 2 stone and 1 flint. Place it from the hotbar. Each newly crafted fire starts with 120 seconds of fuel. Recovered campfires and light posts retain their remaining fuel. Press F to stoke or cook held meat. Hover a fire and press M to move it or Delete to dismantle it.
 
 ## River progression
 
@@ -150,7 +150,7 @@ Click the drop from a defeated organism. Place whole plants from the hotbar or p
 | Burr Crown | Four orbiting burrs | Barb | Mottle → carapace | Spine Hound |
 | Glass Reed | Healing | Dew | Rimefang → veil | Glasswing |
 | Stormbell | Lightning in light or darkness | Chime | Skipper → wing | Thunder Finch |
-| Coalroot | Cinder stream and flint | Ember | Pyretusk → fang | Ash Cub |
+| Coalroot | Cinder stream | Ember | Pyretusk → fang | Ash Cub |
 | Sunspire | Permanent light and reactive aura | Ray | Briar → husk | Sun Wisp |
 
 ### Companion field notes
@@ -175,9 +175,9 @@ Each mobile form uses its own sprite in the world, inventory and hotbar. F6 show
 
 Mint crosses rise from the player, companions and planted allies when they regain health. Continuous healing shares a single animation per recipient. Full health produces no effect.
 
-Wild and planted Coalroots breathe cinders for five seconds, steering slowly toward targets. Both forms of Sunspire respond to a hit with a five-second damaging aura. It grows from 36 to 144 units and further hits refresh its duration. Planted versions retain flint production and permanent light respectively.
+Wild and planted Coalroots breathe cinders for five seconds, steering slowly toward targets. Both forms of Sunspire respond to a hit with a five-second damaging aura. It grows from 36 to 144 units and further hits refresh its duration. Planted Sunspire retains permanent light.
 
-Released attacks spend their cooldown even on a miss. Canceling a windup leaves the plant ready. Wild Spittermelons and Rosebalms fire traveling fans. Wild plants can target nearby allies if you are out of reach. Once the seeds are in flight, losing the target or light cannot recall them. Wild Rosebalm blows a fan of petals. A wild Hardened Pumpkin jumps and stomps within 86 units of its own roots. Planted roses still heal and pumpkins still act as barriers. Healing, growth and Burr Crown attacks require daylight or local illumination. Coalroot produces flint every 55 seconds while active.
+Released attacks spend their cooldown even on a miss. Canceling a windup leaves the plant ready. Wild Spittermelons and Rosebalms fire traveling fans. Wild plants can target nearby allies if you are out of reach. Once the seeds are in flight, losing the target or light cannot recall them. Wild Rosebalm blows a fan of petals. A wild Hardened Pumpkin jumps and stomps within 86 units of its own roots. Planted roses still heal and pumpkins still act as barriers. Healing, growth and Burr Crown attacks require daylight or local illumination. Coalroot produces only Ember on the usual two-minute cycle.
 
 Loomfern boosts plants within 160 units once, even where several ferns overlap. It increases healing, damage, light radius, grass duration, Coalroot production rate and Pumpkin effective health. A green plus marks affected plants. Wild ferns slow walking by 45% for 2.5 seconds.
 

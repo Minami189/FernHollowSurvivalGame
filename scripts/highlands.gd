@@ -139,7 +139,7 @@ func reserved(p: Vector2,margin := 35.0) -> bool:
 					return true
 	return false
 
-func mark_grid(grid: AStarGrid2D) -> void:
+func mark_grid(grid: AStarGrid2D,blocks: Array[Rect2i]) -> void:
 	for rock in rocks:
 		var center := Vector2i((rock/20).floor())
 		for x in range(center.x-3,center.x+4):
@@ -147,7 +147,9 @@ func mark_grid(grid: AStarGrid2D) -> void:
 				var cell := Vector2i(x,y)
 				if grid.is_in_boundsv(cell) and grid.get_point_position(cell).distance_to(rock)<RADIUS+16:
 					grid.set_point_solid(cell)
-	grid.fill_solid_region(Rect2i(Vector2i(((ruin-Vector2(70,55))/20).floor()),Vector2i(8,4)),true)
+					blocks.append(Rect2i(cell,Vector2i.ONE))
+	blocks.append(Rect2i(Vector2i(((ruin-Vector2(70,55))/20).floor()),Vector2i(8,4)))
+	grid.fill_solid_region(blocks[-1],true)
 
 
 func reveal_player(p: Vector2) -> void:

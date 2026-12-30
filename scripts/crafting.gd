@@ -31,6 +31,7 @@ static func add(output: String,costs: Dictionary,station: String,amount := 1) ->
 
 static func _static_init() -> void:
 	add("bench_kit",{"stick":2,"cord":1,"flint":1},"Pack")
+	add("plant_box",{"wood":4,"cord":2},"Workbench")
 	add("chest_kit",{"wood":3,"cord":1},"Workbench")
 	add("lab_kit",{"lab_core":1,"stone":4,"stick":2,"flint":2},"Workbench")
 	for id in Atlas.EXTRA:

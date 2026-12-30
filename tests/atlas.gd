@@ -246,9 +246,9 @@ func run() -> void:
 	check(p.slow_time==0 and p.grass_time==0,"player recovers")
 	for id in ["coal"]:
 		var generator = g.spawn(id,point,false)
-		var expected: String = "flint"
+		var expected: String = "ember"
 		var key := str(f.next_drop)
-		g._physics_process(0.1)
+		g.produce(generator,120.0)
 		check(f.drops.has(key) and f.drops[key].item.id==expected,id+" produces "+expected)
 		g.remove(generator)
 	var lamp = g.spawn("flare",point,false)

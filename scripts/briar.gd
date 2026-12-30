@@ -169,6 +169,8 @@ var flash := 0.0
 var target := Vector2.ZERO
 var route := PackedVector2Array()
 var repath := 0.0
+var last_hunt_check := Vector2.INF
+var hunt_revision := -1
 
 func disengage(delta: float,arena: Node2D,focus: Node2D = null) -> bool:
 	if night_hunt(arena):
@@ -443,7 +445,20 @@ func advance(delta: float, arena: Node2D) -> void:
 		return
 	var point := destination
 	if not arena.clear_path(position,destination) or test_move(transform,position.direction_to(destination)*18):
-		if repath <= 0:
+		var distant := distance>800 and night_hunt(arena)
+		# A travelling giant can keep following its existing route while the
+		# target stays in the same area. Replan if blocked or off course.
+		if (distant and repath<=0 and not route.is_empty() and not arena.dirty
+				and hunt_revision==arena.grid_revision and route[-1].distance_squared_to(destination)<250*250
+				and last_hunt_check.distance_squared_to(position)>45*45):
+			last_hunt_check = position
+			repath = 1.5
+		if distant and repath<=0:
+			arena.request_hunt(self,destination)
+			if route.is_empty():
+				return
+		elif repath<=0:
+			hunt_revision = -1
 			breach = false
 			if alerted and not boss:
 				route = arena.open_route(position,destination)
@@ -452,7 +467,7 @@ func advance(delta: float, arena: Node2D) -> void:
 					route = arena.raid_route(position,destination)
 			else:
 				route = arena.path(position,destination)
-			repath = 1.5 if night_hunt(arena) and distance>800 else 0.35
+			repath = 0.35
 		while not route.is_empty() and position.distance_to(route[0]) < 9:
 			route.remove_at(0)
 		if not route.is_empty():

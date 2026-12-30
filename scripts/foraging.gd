@@ -46,6 +46,7 @@ var selected := 0:
 var ruin_position: Vector2 = preload("res://scripts/world_layout.gd").data["LAB"][0]
 var core_taken := false
 var planted_once := false
+var box_tip := 0.0
 var summoned_once := false
 var read_items := {}
 
@@ -135,7 +136,7 @@ func nearby(records: Dictionary) -> String:
 		if not available(entry):
 			continue
 		var d := player.position.distance_to(entry.pos)
-		if d <= distance and entry.get("wait",0) <= 0:
+		if d <= distance and (entry.get("wait",0) <= 0 or (stump(entry) and bag.slots[selected].get("id")=="axe")):
 			best = key
 			distance = d
 	return best
@@ -152,6 +153,9 @@ func station_distance(kind: String,base: Vector2) -> float:
 
 func register_storage(key: String) -> void:
 	if not storage.has(key):
+		if key.begins_with(Pack.BOX_PREFIX):
+			storage[key] = Pack.new(Pack.BOX_SIZE,true)
+			return
 		storage[key] = legacy_chest
 		legacy_chest = Pack.new(Pack.STORAGE)
 
@@ -190,7 +194,7 @@ func reserve(lookup := false) -> Pack:
 	var nearest := storage_reach
 	var key := ""
 	for plant in $"../Garden".plants:
-		if plant.kind!="chest_kit":
+		if plant.kind not in Pack.Atlas.CONTAINERS:
 			continue
 		var distance := player.position.distance_to(plant.position)
 		if storing and plant.chest_id!=opened_chest:
@@ -244,7 +248,7 @@ func update_guide() -> void:
 	guide.refresh($"../Garden")
 
 func guided_lock(index: int) -> bool:
-	return guiding() and index!=guide.recipe_index
+	return guiding() and index!=guide.recipe_index and not (planted_once and Crafting.RECIPES[index].output=="plant_box")
 
 func craft(index: int, commit := true) -> String:
 	if index < 0 or index >= Crafting.RECIPES.size() or get_tree().paused or session.state.health <= 0:
@@ -266,8 +270,13 @@ func craft(index: int, commit := true) -> String:
 	return result
 
 func closest_building(include_world := false) -> String:
-	var best := "Chest" if near_chest() else ""
-	var distance := station_distance("chest_kit",chest_position) if best != "" else INF
+	var best := ""
+	var distance := INF
+	for kind in Pack.Atlas.CONTAINERS:
+		var gap := station_distance(kind,chest_position if kind=="chest_kit" else Vector2.INF)
+		if gap<=reach and gap<distance:
+			best = Pack.Atlas.KITS[kind]
+			distance = gap
 	for station in stations():
 		var point := bench_position if station == "Workbench" else lab_position
 		var candidate := player.position.distance_to(point)
@@ -312,6 +321,7 @@ func interaction_point(target: String) -> Vector2:
 		Gourmet.COOKS: return Gourmet.BOOK
 		"Workbench": return bench_position
 		"Deconstructor": return lab_position
+		"Plant Box": return nearest_station("plant_box")
 		"Chest": return nearest_station("chest_kit",chest_position)
 		"Recover core": return ruin_position
 		"Stoke fire","Cook meat": return session.fire_point()
@@ -322,6 +332,8 @@ func interaction_point(target: String) -> Vector2:
 	return Vector2.INF
 
 func _menu(target: String,granted := false) -> void:
+	if target=="Plant Box":
+		target = "Chest"
 	if network()!=null and not granted:
 		if guest():
 			network().pending_menu = ""
@@ -344,10 +356,10 @@ func _menu(target: String,granted := false) -> void:
 func near_chest() -> bool:
 	if storing:
 		for plant in $"../Garden".plants:
-			if plant.kind=="chest_kit" and plant.chest_id==opened_chest:
+			if plant.kind in Pack.Atlas.CONTAINERS and plant.chest_id==opened_chest:
 				return plant.position.distance_to(player.position)<=reach
 		return false
-	return station_distance("chest_kit",chest_position) <= reach
+	return minf(station_distance("chest_kit",chest_position),station_distance("plant_box",Vector2.INF)) <= reach
 
 func world_seconds() -> float:
 	var life = session.state
@@ -465,11 +477,22 @@ func sweep_grass(origin: Vector2,aim: Vector2,weapon: String,peer := 0) -> void:
 		elif not collect(fiber):
 			spawn_drop(fiber,site.pos)
 
+func stump(site: Dictionary) -> bool:
+	return site.get("id")=="wood" and site.get("wait",0)>0 and site.has("radius") and not site.get("cleared",false)
+
+func clear_stump(key: String) -> void:
+	if not sites.has(key) or not stump(sites[key]):
+		return
+	sites[key].cleared = true
+	struck.emit(key)
+	site_changed.emit(key)
+	queue_redraw()
+
 func gather(key: String) -> void:
 	if cooldown > 0 or not sites.has(key):
 		return
 	var site: Dictionary = sites[key]
-	if site.wait > 0 or player.position.distance_to(site.pos) > reach:
+	if (site.wait > 0 and not stump(site)) or player.position.distance_to(site.pos) > reach:
 		return
 	var item: Item = Pack.CATALOG[site.id]
 	var held := bag.slots[selected]
@@ -480,6 +503,15 @@ func gather(key: String) -> void:
 		if held.durability <= 0:
 			wear_tool()
 			return
+	if stump(site):
+		cooldown = strike_delay
+		if guest():
+			network().request("stump",key)
+			struck.emit(key)
+		else:
+			clear_stump(key)
+		wear_tool(true)
+		return
 	var loose: bool = site.get("loose",false)
 	var amount := 1 if loose else item.yield_count
 	var last: bool = loose or site.hits + 1 >= item.strikes
@@ -630,6 +662,7 @@ func tick(seconds: float) -> void:
 				if not scatter.regrow(self,key):
 					site.wait = 1.0
 					continue
+				site.erase("cleared")
 				site_changed.emit(key)
 				queue_redraw()
 	for key in drops.keys():
@@ -641,6 +674,7 @@ func tick(seconds: float) -> void:
 			queue_redraw()
 
 func _physics_process(delta: float) -> void:
+	box_tip = maxf(0,box_tip-delta)
 	advance_use(delta)
 	crafting.gourmet.advance(self,delta)
 	if not guest():
@@ -663,7 +697,7 @@ func collect_nearest() -> void:
 	for key in local_sites(player.position,reach):
 		var site: Dictionary = sites[key]
 		var gap := player.position.distance_to(site.pos)
-		if site.wait<=0 and gap<=distance and (site.get("loose",false) or Pack.CATALOG[site.id].tool in ["",bag.slots[selected].get("id","")]):
+		if (site.wait<=0 or stump(site)) and gap<=distance and (site.get("loose",false) or Pack.CATALOG[site.id].tool in ["",bag.slots[selected].get("id","")]):
 			distance = gap
 			site_key = key
 	if site_key!="":
@@ -742,7 +776,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif target == "Recover core":
 			recover_core()
 		elif target != "":
-			var same := target == active_station or (target == "Chest" and storing)
+			var same := target == active_station or (target in ["Chest","Plant Box"] and storing)
 			_menu("" if same else target)
 		elif not opened:
 			collect_nearest()
@@ -809,11 +843,13 @@ func clicked_resource(point: Vector2) -> bool:
 	var nearest := INF
 	for key in local_sites(point,150):
 		var site: Dictionary = sites[key]
-		if site.wait > 0:
+		if site.wait > 0 and not stump(site):
 			continue
 		var delta_pos: Vector2 = point-site.pos
 		var hit := delta_pos.length() <= 18
-		if site.get("fixed",false):
+		if stump(site):
+			hit = Rect2(-19,-13,38,27).has_point(delta_pos)
+		elif site.get("fixed",false):
 			hit = Rect2(-15,-64,30,78).has_point(delta_pos) or ((delta_pos + Vector2(0,82))/Vector2(62,56)).length()<=1
 		elif not site.get("loose",false):
 			hit = ((delta_pos + Vector2(0,10))/Vector2(32,25)).length()<=1
@@ -848,6 +884,7 @@ func restore(data: Dictionary) -> void:
 		$"../Garden".restore(data.garden)
 	scatter.rng.state = data.scatter_state
 	armor = data.get("armor",0.0)
+	box_tip = 0
 	planted_once = data.get("planted_once",false)
 	summoned_once = data.get("summoned_once",false)
 	core_taken = data.get("core_taken",false)
@@ -872,11 +909,17 @@ func restore(data: Dictionary) -> void:
 	legacy_chest.restore_slots(data.chest)
 	chest = legacy_chest
 	for plant in $"../Garden".plants:
-		if plant.kind!="chest_kit":
+		if plant.kind not in Pack.Atlas.CONTAINERS:
 			continue
 		var key: String = plant.chest_id
+		if plant.kind=="plant_box":
+			var planter := Pack.new(Pack.BOX_SIZE,true)
+			if data.get("containers",{}).has(key):
+				planter.restore_slots(data.containers[key])
+			storage[key] = planter
+			continue
 		var box: Pack = previous_boxes.get(key,Pack.new(Pack.STORAGE))
-		if storage.is_empty():
+		if chest==legacy_chest:
 			chest = box
 			box.restore_slots(legacy_chest.snapshot())
 			legacy_chest = Pack.new(Pack.STORAGE)

@@ -21,6 +21,18 @@ static func set_xp(stack: Dictionary,value: int) -> void:
 const BAR := 8
 const CAPACITY := 26
 const STORAGE := 30
+const BOX_SIZE := 15
+const BOX_PREFIX := "plant:"
+var extracts_only := false
+
+static func extract(id: String) -> bool:
+	for plant in Atlas.FLORA.values():
+		if plant[1]==id:
+			return true
+	return false
+
+func accepts(stack: Dictionary) -> bool:
+	return not extracts_only or stack.is_empty() or (stack.get("id") is String and extract(stack.id))
 const Atlas = preload("res://scripts/atlas.gd")
 static var CATALOG := {
 	"post": preload("res://data/post.tres"),
@@ -124,7 +136,8 @@ static func _static_init() -> void:
 
 var slots: Array[Dictionary] = []
 
-func _init(capacity := CAPACITY) -> void:
+func _init(capacity := CAPACITY,plant_storage := false) -> void:
+	extracts_only = plant_storage
 	for i in capacity:
 		slots.append({})
 
@@ -157,7 +170,7 @@ static func description(id: String,rate := 1.0) -> String:
 		return "Auto-connects. R rotates free pieces. Click with %s to repair 40 HP." % ("stone" if id=="stone_wall" else "wood") + (" F opens or closes." if id=="door_kit" else "")
 	if id in Atlas.FLOORS:
 		return "Walkable floor. Snaps to the grid and fits against walls."
-	return {"kitchen_kit":"Place and press F to cook three ingredients into a gourmet meal.","compass":"Press X or click. Spend one extract or monster drop to track a sighted plant or enemy for a day.","frost_cell":"Reloads 8 Ice Blaster shots with R.","wrap":"Carry to prevent snow from draining stamina.","fire_kit":"Place a fire for light and cooking. Press F with wood to stoke.","cord":"Binds tools and biological weapons.","bench_kit":"Place to craft tools, weapons and buildings.","chest_kit":"Each chest has 30 separate storage slots.","lab_kit":"Process organisms and mix mobile allies.","post":"Left-click with Glow to refuel. Right-click to toggle night lighting.","pumpkin_armor":"Absorbs 35% of incoming attack damage.","vine":"Gather tall grass by hand or with a sword. Braid 3 fibers into 1 cord.","flint":"A sharp edge for crafting tools and swords.","wood":"Stoke the campfire or build structures.","stick":"A handle for tools and weapons.","stone":"Build the deconstructor or a light post.","lab_core":"Salvaged power source for a deconstructor."}.get(id,"Material for crafting or mixing organisms.")
+	return {"kitchen_kit":"Place and press F to cook three ingredients into a gourmet meal.","compass":"Press X or click. Spend one extract or monster drop to track a sighted plant or enemy for a day.","frost_cell":"Reloads 8 Ice Blaster shots with R.","wrap":"Carry to prevent snow from draining stamina.","fire_kit":"Place a fire for light and cooking. Press F with wood to stoke.","cord":"Binds tools and biological weapons.","bench_kit":"Place to craft tools, weapons and buildings.","plant_box":"Collects plant extracts within 240 units. Stores 15 stacks. Press F to open.","chest_kit":"Each chest has 30 separate storage slots.","lab_kit":"Process organisms and mix mobile allies.","post":"Left-click with Glow to refuel. Right-click to toggle night lighting.","pumpkin_armor":"Absorbs 35% of incoming attack damage.","vine":"Gather tall grass by hand or with a sword. Braid 3 fibers into 1 cord.","flint":"A sharp edge for crafting tools and swords.","wood":"Stoke the campfire or build structures.","stick":"A handle for tools and weapons.","stone":"Build the deconstructor or a light post.","lab_core":"Salvaged power source for a deconstructor."}.get(id,"Material for crafting or mixing organisms.")
 
 func restore_slots(items: Array) -> void:
 	slots.assign(items.duplicate(true))
@@ -202,7 +215,7 @@ static func compatible(a: Dictionary, b: Dictionary) -> bool:
 
 # All or nothing. No partial pickups when capacity is exhausted.
 func insert(item: Dictionary) -> bool:
-	if item.is_empty() or item.count <= 0:
+	if item.is_empty() or item.count <= 0 or not accepts(item):
 		return false
 	var cap: int = CATALOG[item.id].stack_limit
 	var room := 0
@@ -230,6 +243,8 @@ func insert(item: Dictionary) -> bool:
 func move(index: int, other: RefCounted, target: int, half := false) -> bool:
 	var src := slots[index]
 	var dst: Dictionary = other.slots[target]
+	if not other.accepts(src) or not accepts(dst):
+		return false
 	if src.is_empty() or (self == other and index == target):
 		return false
 	var count: int = ceili(src.count * 0.5) if half else src.count

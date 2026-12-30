@@ -16,7 +16,7 @@ foreach ($mode in 'game','editor') {
 }
 
 
-foreach ($scenario in 'saves','party','hybrids','frontier','journey_menu','playtest','mixer','field_update','trials','network_motion','crossroads','progression','floodplain','winter','guardians','inventory','rebalance','homestead','gourmet','daily_giants','night_traits','modifier_menu','aggro','plant_decay','interface') {
+foreach ($scenario in 'saves','party','hybrids','frontier','journey_menu','playtest','mixer','field_update','trials','network_motion','crossroads','progression','floodplain','winter','guardians','inventory','rebalance','homestead','gourmet','daily_giants','night_traits','modifier_menu','aggro','plant_decay','plant_box','recovery','interface') {
     $log = & $Godot --headless --path $root --fixed-fps 60 --script "res://tests/$scenario.gd" --quit-after 800 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0 -or $log -match 'ERROR:|FAIL ' -or $log -notmatch 'PASS ') { throw $log }
     Write-Output "$scenario passed"

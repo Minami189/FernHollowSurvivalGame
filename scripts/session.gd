@@ -45,10 +45,12 @@ func stoke() -> bool:
 func dismantle() -> void:
 	if not fire.visible:
 		return
+	var kit := preload("res://scripts/pack.gd").make("fire_kit")
+	kit.stored_fuel = float(state.fuel)
 	fire.hide()
 	state.fuel = 0
 	$"../Garden".cancel()
-	$"../Foraging".spawn_drop(preload("res://scripts/pack.gd").make("wood"),fire.position)
+	$"../Foraging".spawn_drop(kit,fire.position)
 
 func _physics_process(delta: float) -> void:
 	if get_tree().paused:

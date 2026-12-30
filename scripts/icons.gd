@@ -2,6 +2,10 @@ extends RefCounted
 
 # Each material has a separate contour color, including stems and tool handles.
 const ART := {
+	"chest_kit":["  jjjjjjjjj  "," eywwyyyywwye"," oyssyyyyssyo"," oegggeeegggo","nnnnnHHHnnnnn"," oessHyHsseeo"," obssnynssbbo"," oeooeeeoeeeo"," bnggnnnggnnb","  nn     nn  "],
+	"bench_kit":["       sww   "," jjjj  gs    "," oonn  eo   s"," ob    eo  sg","jjjjjjjjjjjjj","eeyeeeyeeeeye","nnonnnnnnnonn"," bo       ob "," bojjjjjjjob "," nobbbbbbbon "," nn       nn "],
+	"lab_kit":["     gsg     ","     tct     ","    tWtct    ","   tWllvct   ","   cvlvvvc   ","  gggsssggg  ","ttttttttttttt","cddcccccccddc","gggggsHsggggg"," dgcdddddcgd "," ng       gn "],
+	"plant_box":["   ll    ll  ","  lvvl  lvvl ","   vv llvv   "," ll vlvlv ll "," vllvvkvllvv ","jjjjjjjjjjjjj","oeeeoeeeoeeeo","nnnnnllvnnnnn"," beellvveeeb "," beeeveeeeeb "," nnnnnnnnnnn "],
 	"stone_wall":["wwwswwwswww","gggsgggsggg","sssssssssss","gsgggsgggsg","sssssssssss","gggsgggsggg","sssssssssss","gsgggsgggsg"],
 	"wall_kit":[" jb       jb "," jbejbejbejbe"," obeobeobeob "," obbbbbbbbbbo"," oeooeooeooe "," obeobeobeob "," sswsswsswss "],
 	"door_kit":["jjjjjjjjjjj","booooooooob","bojjbejjbob","bobeoebebob","boebebebWob","boebebebhob","bojjbbjjbob","boeeeeeeeob","ss       ss"],
@@ -108,8 +112,6 @@ static func bake(id: String) -> Texture2D:
 	var rows: Array = ART.get(id,["  www  "," wccdw "," wcdcw ","  ddw  "])
 	var atlas = preload("res://scripts/atlas.gd")
 	var base := id.trim_prefix("ally_")
-	if id in atlas.KITS and not ART.has(id):
-		rows = ART["chest" if id=="chest_kit" else "post"]
 	var image := Image.create(15,rows.size()+2,false,Image.FORMAT_RGBA8)
 	for border in [true,false]:
 		for y in rows.size():

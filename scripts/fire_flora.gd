@@ -7,10 +7,6 @@ const MAX_AURA := 144.0
 static func tick(garden: Node2D,plant: StaticBody2D,delta: float) -> void:
 	var h: Dictionary = plant.heat
 	var stream: bool = plant.kind=="coal"
-	if not plant.wild and garden.illuminated(plant.position):
-		if stream and plant.cooldown<=0:
-			garden.field.spawn_drop(garden.Pack.make(plant.traits.produce),plant.position+Vector2(0,28))
-			plant.cooldown = 55
 	h.rest = maxf(0,h.rest-delta)
 	if h.left<=0 and (not stream or h.rest>0):
 		return

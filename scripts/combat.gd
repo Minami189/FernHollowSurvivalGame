@@ -52,6 +52,41 @@ var grid := AStarGrid2D.new()
 var dirty := true
 var panel_lanes := {}
 
+var hunt_planner := preload("res://scripts/hunt_planner.gd").new()
+var hunt_blocks: Array[Rect2i] = []
+var grid_revision := 0
+var hunt_task := -1
+var hunter: CharacterBody2D
+var hunt_goal := Vector2.ZERO
+
+func request_hunt(actor: CharacterBody2D,destination: Vector2) -> void:
+	if hunt_task!=-1:
+		return
+	update_grid()
+	hunter = actor
+	hunt_goal = destination
+	hunt_task = WorkerThreadPool.add_task(hunt_planner.search.bind(grid_revision,grid.region,CELL,hunt_blocks,walls,actor.position,destination))
+
+func poll_hunt() -> void:
+	if hunt_task==-1 or not WorkerThreadPool.is_task_completed(hunt_task):
+		return
+	WorkerThreadPool.wait_for_task_completion(hunt_task)
+	hunt_task = -1
+	if dirty or grid_revision!=hunt_planner.revision or not is_instance_valid(hunter) or not survival.night:
+		return
+	if hunter.repath>0 or hunter.position.distance_squared_to(hunt_goal)<800*800:
+		return
+	hunter.route = hunt_planner.points
+	hunter.breach = hunt_planner.breach
+	hunter.last_hunt_check = hunter.position
+	hunter.hunt_revision = grid_revision
+	hunter.repath = 1.5
+
+func _exit_tree() -> void:
+	if hunt_task!=-1:
+		WorkerThreadPool.wait_for_task_completion(hunt_task)
+		hunt_task = -1
+
 # Search outwards from the player so a sealed room only explores its interior.
 func open_route(start: Vector2,end: Vector2) -> PackedVector2Array:
 	if Atlas.in_cave(start) or Atlas.in_cave(end):
@@ -247,14 +282,16 @@ var walls: Array[Vector2i] = []
 
 func update_grid() -> void:
 	if dirty:
+		grid_revision += 1
+		hunt_blocks = []
 		grid.region = Rect2i(Vector2i(Atlas.BOUNDS.position/CELL),Vector2i(Atlas.BOUNDS.size/CELL))
 		grid.cell_size = Vector2.ONE*CELL
 		grid.offset = Vector2.ONE*CELL/2
 		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 		grid.update()
 		grid.fill_solid_region(grid.region,false)
-		$"../Waters".mark_grid(grid)
-		get_parent().highlands.mark_grid(grid)
+		$"../Waters".mark_grid(grid,hunt_blocks)
+		get_parent().highlands.mark_grid(grid,hunt_blocks)
 		for site in field.sites.values():
 			if not site.has("radius") or site.wait > 0:
 				continue
@@ -264,7 +301,8 @@ func update_grid() -> void:
 					var cell := Vector2i(x,y)
 					if grid.is_in_boundsv(cell) and grid.get_point_position(cell).distance_to(site.pos) < site.radius+16:
 						grid.set_point_solid(cell)
-		walls.clear()
+						hunt_blocks.append(Rect2i(cell,Vector2i.ONE))
+		walls = []
 		panel_lanes.clear()
 		for plant in garden.plants:
 			if plant.collision_layer==0:
@@ -278,7 +316,9 @@ func update_grid() -> void:
 				for step in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
 					if not grid.is_point_solid(corner+step):
 						walls.append(corner+step)
-			grid.fill_solid_region(Rect2i(corner,Vector2i(2,2)),true)
+			var block := Rect2i(corner,Vector2i(2,2))
+			grid.fill_solid_region(block,true)
+			hunt_blocks.append(block)
 		dirty = false
 
 # Raiders may plan through destructible defenses, never through rivers.
@@ -627,6 +667,7 @@ func weapon_ray(query: PhysicsRayQueryParameters2D) -> Dictionary:
 	return target if hit.is_empty() else hit
 
 func _physics_process(delta: float) -> void:
+	poll_hunt()
 	halls.sync(self)
 	weather.tick(self,delta)
 	implants.tick(self,delta)
