@@ -45,5 +45,8 @@ func record_frame() -> void:
 	$Readout.text = "  FERN HOLLOW   •   %.0f FPS   •   %.1f ms avg   •   %.1f ms p99   •   %.1f ms worst   •   %d Hz physics  \n  %s   •   %d px/s     F3 Hide  " % [
 		samples.size()*1000000.0/elapsed_us,elapsed_us*0.001/samples.size(),p99*0.001,sorted[-1]*0.001,
 		Engine.physics_ticks_per_second,Vector2i(player.position),player.get_real_velocity().length()]
+	var net := get_parent().get_node_or_null("Coop")
+	if net!=null and net.ready_to_play:
+		$Readout.text += "   "+net.ping_text()
 	if get_parent().testing_enabled():
 		$Readout.text += "   N Night   B Day   T Speed"

@@ -108,11 +108,15 @@ interact, E for inventory, C to craft, R for reload or repair, V for
 the map and L for augments. Menus leave the world running.
 
 Colored names identify teammates. Hold F near a teammate’s grave for two seconds to revive
-a downed friend at 50 HP. Only a team wipe returns everyone to dawn.
+a downed friend at 20 HP. Use WASD to spectate as a ghost while downed.
+Only a team wipe returns everyone to dawn. F3 shows network round-trip time.
 The dedicated server pauses when empty. The dedicated server prints LAN addresses on startup. Add --public-ip to
 request a public address lookup via ipify. It saves the shared forest
 in user://dedicated and imports the old campaign_coop.dat on first use.
-Backpacks, chest storage, discoveries and mobile parties are personal.
+Backpacks, discoveries and mobile parties are personal. Chests are shared.
+Close the chest or crafting menu to let another player use that chest.
+Equip the Bloom Compass and press X to select Plants or Monsters.
+One matching extract or monster drop tracks the target for one game day.
 Choose a username when hosting a new world or joining. Use 1–16 English
 letters, digits or underscores. Fern and fern count as the same name in
 one world. A different world can have its own Fern. The host keeps the

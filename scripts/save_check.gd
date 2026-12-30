@@ -35,7 +35,7 @@ static func item(stack: Variant) -> bool:
 	for id in stack.get("mods",[]):
 		if not id is String or (id!="" and not I.allows(stack.get("implant",""),id)):
 			return false
-	if stack.has("track_until") and (not stack.track_until is float or not is_finite(stack.track_until) or stack.get("target_plant","") not in Atlas.FLORA):
+	if stack.has("track_until") and (not stack.track_until is float or not is_finite(stack.track_until) or (stack.get("target_plant","") not in Atlas.FLORA and stack.get("target_plant","") not in Atlas.TRACKABLE)):
 		return false
 	if stack.has("plant_life") and (not stack.plant_life is float or not is_finite(stack.plant_life) or stack.plant_life<0):
 		return false

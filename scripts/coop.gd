@@ -52,6 +52,68 @@ var chunks := {}
 var ready_to_play := false
 var checkpoint := {}
 var revision := 0
+var ping_ms := {}
+var last_probe := 0
+
+@rpc("any_peer","call_remote","unreliable")
+func probe(stamp: int) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if ready_to_play and ((host and roster.has(sender)) or (not host and sender==1)):
+		echo_probe.rpc_id(sender,stamp)
+
+@rpc("any_peer","call_remote","unreliable")
+func echo_probe(stamp: int) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if stamp==last_probe and ((host and roster.has(sender)) or (not host and sender==1)):
+		ping_ms[sender] = Time.get_ticks_msec()-stamp
+
+func ping_text() -> String:
+	var readings := PackedStringArray()
+	for id in ping_ms:
+		if roster.has(id):
+			readings.append((str(roster[id].username) if host else "Host")+" %d ms"%ping_ms[id])
+	return "   ".join(readings)
+
+var ghost_offset := Vector2.ZERO
+
+func spectate(delta: float) -> void:
+	var cam: Camera2D = hero.get_node("Camera")
+	if c.survival.health>0:
+		ghost_offset = Vector2.ZERO
+	elif not menu.opened and not leaving:
+		var direction := Input.get_vector("move_left","move_right","move_up","move_down")
+		var bounds := Atlas.BOUNDS
+		if Atlas.in_cave(hero.position):
+			bounds = Rect2(Atlas.CAVE-Vector2(620,560),Vector2(1240,1740))
+		var point: Vector2 = hero.position+ghost_offset+direction*300.0*delta
+		ghost_offset = point.clamp(bounds.position,bounds.end-Vector2.ONE)-hero.position
+	cam.position = ghost_offset
+
+func paint_ghost(at: Vector2) -> void:
+	var t := Time.get_ticks_msec()*0.005
+	draw_set_transform((at+Vector2(0,-28+sin(t)*3)).round())
+	var pale := Color("bcfaffcf")
+	draw_rect(Rect2(-6,-10,12,3),pale)
+	draw_rect(Rect2(-9,-7,18,13),pale)
+	for x in [-9,-3,3]:
+		draw_rect(Rect2(x,6,5,3+roundf(sin(t+x)*2)),pale)
+	for x in [-5,2]:
+		draw_rect(Rect2(x,-4,3,5),Color("264059"))
+	draw_set_transform(Vector2.ZERO)
+
+@rpc("any_peer","call_remote","reliable")
+func locate(kind: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if host and roster.has(id) and kind in Atlas.TRACKABLE and roster[id].hp>0:
+		var point := preload("res://scripts/pack_ui.gd").nearest_monster(c,kind,roster[id].pos)
+		located.rpc_id(id,kind,point)
+
+@rpc("authority","call_remote","reliable")
+func located(kind: String,point: Vector2) -> void:
+	var ui := $"../Overlay/PackUI"
+	if ui.remote_target==kind:
+		ui.remote_point = point
+
 var pings: Array[Dictionary] = []
 var fire_origins := {}
 const WorldChunks = preload("res://scripts/world_chunks.gd")
@@ -115,6 +177,7 @@ func save_world() -> bool:
 func leave(to_menu: bool) -> void:
 	if leaving:
 		return
+	flush_box(true)
 	if playing_host and ready_to_play and not relay_lost and roster.size()>1:
 		leaving = true
 		get_tree().paused = true
@@ -183,6 +246,7 @@ func start_host() -> bool:
 			username = data.resume.host_name
 		checkpoint = data.dawn
 		journal.restore(data.resume)
+		migrate_boxes()
 	elif dedicated and preload("res://scripts/world_layout.gd").SLOT_SUFFIX=="" and FileAccess.file_exists(SAVE):
 		# Preserve the old shared dawn file for standalone dedicated servers.
 		var legacy := FileAccess.open(SAVE,FileAccess.READ)
@@ -350,11 +414,11 @@ func register_name(value: String,ticket: String) -> void:
 	pending.erase(id)
 	var account: Dictionary = profiles.accounts[key]
 	add_survivor(id,account.name)
+	den_cache.clear()
 
 	var data: Dictionary = journal.snapshot()
 	var base: Dictionary = journal.check.initial
 	data.field.read_items = {}
-	data.field.containers = {}
 	for field in Profiles.FIELD:
 		data.field[field] = base.field[field]
 	for stat in Profiles.LIFE:
@@ -395,7 +459,10 @@ func make_body(id: int) -> void:
 	bodies[id] = body
 
 func left(id: int) -> void:
-	pending_spills.erase(id)
+	ping_ms.erase(id)
+	for key in editors.keys():
+		if editors[key]==id:
+			editors.erase(key)
 	fire_origins.erase(id)
 	waiting_for.erase(id)
 	identifying.erase(id)
@@ -413,7 +480,13 @@ func left(id: int) -> void:
 		get_tree().paused = true
 
 func reset_local() -> void:
-	pending_spills.clear()
+	ghost_offset = Vector2.ZERO
+	hero.get_node("Camera").position = Vector2.ZERO
+	editors.clear()
+	known_boxes.clear()
+	den_cache.clear()
+	editing_key = ""
+	pending_menu = ""
 	pings.clear()
 	$"../Overlay/Guide".queue_redraw()
 	fire_origins.clear()
@@ -427,6 +500,9 @@ func reset_local() -> void:
 			avatar.last_tick = -1
 	$"../Overlay/Guide".show_page(0)
 	journal.restore(checkpoint)
+	if host:
+		# Pre-shared-storage dawn profiles may still contain private stacks.
+		migrate_boxes()
 	c.player = hero
 	c.halls.rollback(c)
 	hero.stun_time = 0
@@ -473,6 +549,7 @@ func submit(epoch: int,state: Dictionary,final_save: bool,reply := false) -> voi
 @rpc("authority","call_remote","reliable")
 func request_final(epoch: int) -> void:
 	if not host and ready_to_play and revision==epoch:
+		flush_box(true)
 		submit.rpc_id(1,revision,Profiles.capture(self),false,true)
 
 @rpc("authority","call_remote","reliable")
@@ -497,7 +574,7 @@ func local_state() -> Dictionary:
 	for pet in garden.allies:
 		pets.append([pet.kind,pet.position,pet.facing,pet.remaining,pet.mark,pet.flash,pet.tracer,pet.goal,pet.bolts,pet.hp,pet.maximum])
 	var effects := Vector3(hero.shield_time,hero.grass_time,c.implants.roll_left)
-	return {"passive":garden.order==2,"flame":c.flame_left,"riding":hero.riding,"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
+	return {"view":hero.position+ghost_offset,"passive":garden.order==2,"flame":c.flame_left,"riding":hero.riding,"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func update_player(epoch: int,data: Dictionary) -> void:
@@ -535,6 +612,8 @@ func update_player(epoch: int,data: Dictionary) -> void:
 	roster[id].flame = clampf(data.flame,0,0.51) if data.get("flame") is float else 0.0
 	for k in ["tick","pos","hp","aim","held","help","gear","swing","pets","shots"]:
 		roster[id][k] = data[k]
+	var view: Variant = data.get("view",data.pos)
+	roster[id].view = view if data.hp<=0 and view is Vector2 and view.is_finite() and Atlas.playable(view) else data.pos
 	bodies[id].position = data.pos
 
 func live_players() -> Array:
@@ -629,21 +708,23 @@ func team(delta: float) -> void:
 			else:
 				var saved_state: Dictionary = profiles.accounts[member.username.to_lower()].state
 				member.hp = saved_state.get("life",journal.check.initial.life).health
-				rewind.rpc_id(id,revision,checkpoint.field.garden,checkpoint.field.drops,member.hp)
+				rewind.rpc_id(id,revision,checkpoint.field.garden,checkpoint.field.drops,checkpoint.field.get("containers",{}),member.hp)
 		send_bullets()
 
 @rpc("authority","call_remote","reliable")
 func raise_player() -> void:
 	c.survival.health = 20
+	spectate(0.0)
 	hero.shield_time = 2.0
 	c.survival.cause = ""
 	c.survival.exposure = 0.0
 
 @rpc("authority","call_remote","reliable")
-func rewind(epoch: int,plants: Array,drops: Dictionary,restored_health: float) -> void:
+func rewind(epoch: int,plants: Array,drops: Dictionary,boxes: Dictionary,restored_health: float) -> void:
 	checkpoint.life.health = restored_health
 	checkpoint.field.garden = plants
 	checkpoint.field.drops = drops
+	checkpoint.field.containers = boxes
 	revision = epoch
 	receiving = -1
 	reset_local()
@@ -661,6 +742,18 @@ func _physics_process(delta: float) -> void:
 	if leaving:
 		return
 	frame += 1
+	if frame%60==1:
+		last_probe = Time.get_ticks_msec()
+		if not host:
+			probe.rpc_id(1,last_probe)
+		else:
+			for id in roster:
+				if id==1:
+					continue
+				probe.rpc_id(id,last_probe)
+	spectate(delta)
+	if editing_key!="":
+		flush_box(not f.opened or not box_near(editing_key,hero.position))
 	journal.exploration.visit(hero.position)
 	if not host and (frame==1 or frame%60==0):
 		submit.rpc_id(1,revision,Profiles.capture(self),false)
@@ -698,7 +791,9 @@ func _physics_process(delta: float) -> void:
 					$"../Overlay/Guide".queue_redraw()
 				for id in roster:
 					if id!=1:
-						team_pose.rpc_id(id,revision,roster)
+						var others := roster.duplicate()
+						others[id] = {"username":roster[id].username,"color":roster[id].color,"revive":roster[id].revive}
+						team_pose.rpc_id(id,revision,others)
 			if frame%3==0:
 				publish()
 	elif frame%2==0:
@@ -718,6 +813,9 @@ func dawn(day: int,morning: Dictionary) -> void:
 func team_pose(epoch: int,players: Dictionary) -> void:
 	if not host and ready_to_play and epoch==revision:
 		roster = players
+		var local := local_state()
+		local.merge(players[multiplayer.get_unique_id()])
+		roster[multiplayer.get_unique_id()] = local
 		if $"../Overlay/Guide".page==1:
 			$"../Overlay/Guide".queue_redraw()
 		if roster.has(multiplayer.get_unique_id()):
@@ -854,6 +952,8 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	c.barrage.paint(self)
+	if ready_to_play and c.survival.health<=0 and not dedicated:
+		paint_ghost(hero.position+ghost_offset)
 	for id in roster:
 		var a: Dictionary = roster[id]
 		var tint := Color(COLORS[a.color])
@@ -884,7 +984,7 @@ func display() -> void:
 		Art.panel(hud,Rect2(center-Vector2(235,29),Vector2(470,58)))
 		Art.label(hud,center,status)
 	elif c.survival.health<=0:
-		Art.label(hud,center+Vector2(0,64),"Downed  •  A teammate can hold F to revive you")
+		Art.label(hud,center+Vector2(0,64),"WASD  •  Spectate     Teammates hold F at your grave to revive you")
 
 func publish() -> void:
 	if frame%12==0:
@@ -903,7 +1003,7 @@ func publish() -> void:
 	for id in roster:
 		if id==1:
 			continue
-		var region := WorldChunks.interest(roster[id].pos)
+		var region := WorldChunks.interest(roster[id].get("view",roster[id].pos))
 		if not sent.has(region):
 			var nearby := {}
 			for key in foes:
@@ -1027,50 +1127,137 @@ func claim(entry: Dictionary,who: String) -> bool:
 	entry.remaining.erase(who.to_lower())
 	return entry.remaining.is_empty()
 
-# Storage stays personal, as in existing rooms. Ask connected owners for
-# their latest slots before spilling, including transfers since the last save.
-var pending_spills := {}
+# The world owns the slots. Grant one editor at a time, including nearby crafting.
+var editors := {}
+var editing_key := ""
+var last_slots := []
+var pending_menu := ""
+var known_boxes := {}
+var den_cache := []
 
-func spill_guests(key: String,point: Vector2) -> void:
-	var online := {}
-	for id in roster:
-		if id==1:
-			continue
-		online[roster[id].username.to_lower()] = true
-		if not pending_spills.has(id):
-			pending_spills[id] = {}
-		pending_spills[id][key] = point
-		empty_storage.rpc_id(id,revision,key)
-	for name_key in profiles.accounts:
-		if online.has(name_key):
-			continue
-		var state: Dictionary = profiles.accounts[name_key].state
-		var boxes: Dictionary = state.get("field",{}).get("containers",{})
-		if boxes.has(key):
-			f.spill(boxes[key],point)
-			boxes.erase(key)
+func box_near(key: String,point: Vector2) -> bool:
+	for plant in garden.plants:
+		if plant.kind=="chest_kit" and plant.chest_id==key:
+			return point.distance_to(plant.position)<=f.storage_reach+12
+	return false
 
-@rpc("authority","call_remote","reliable")
-func empty_storage(epoch: int,key: String) -> void:
-	if epoch==revision:
-		var items: Array = f.take_storage(key)
-		return_storage.rpc_id(1,revision,key,items,Profiles.capture(self))
+func open_storage(key: String,target: String) -> bool:
+	if host:
+		if editors.has(key) and target=="Chest":
+			f.tell("Chest in use")
+			return false
+		return true
+	if editing_key==key:
+		return true
+	if pending_menu=="":
+		pending_menu = target
+		ask_storage.rpc_id(1,revision,key)
+	return false
 
 @rpc("any_peer","call_remote","reliable")
-func return_storage(epoch: int,key: String,items: Array,state: Dictionary) -> void:
+func ask_storage(epoch: int,key: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not host or epoch!=revision or not roster.has(id) or not pending_spills.get(id,{}).has(key):
+	if not host or epoch!=revision or not roster.has(id):
 		return
-	if items.size()>Pack.STORAGE or not Profiles.acceptable(state,journal.check):
+	var busy: bool = f.opened and (f.storing or f.crafting_open) and f.reserve()==f.storage.get(key)
+	if busy or editors.has(key) or id in editors.values() or roster[id].hp<=0 or not f.storage.has(key) or not box_near(key,roster[id].pos):
+		grant_storage.rpc_id(id,revision,key,[])
 		return
-	for item in items:
-		if item!={} and not journal.check.item(item):
+	editors[key] = id
+	grant_storage.rpc_id(id,revision,key,f.storage[key].snapshot())
+
+@rpc("authority","call_remote","reliable")
+func grant_storage(epoch: int,key: String,slots: Array) -> void:
+	if epoch!=revision:
+		return
+	var target := pending_menu
+	pending_menu = ""
+	if slots.is_empty():
+		f.tell("Chest in use or out of reach")
+		if target!="" and target!="Chest":
+			f._menu(target,true)
+		return
+	if target=="" or c.survival.health<=0 or not f.storage.has(key) or f.reserve(true)!=f.storage[key]:
+		release_box.rpc_id(1,revision,key)
+		return
+	editing_key = key
+	last_slots = slots
+	f.storage[key].restore_slots(slots)
+	f._menu(target,true)
+
+func flush_box(close := false) -> void:
+	if host or editing_key=="":
+		return
+	var slots: Array = f.storage[editing_key].slots if f.storage.has(editing_key) else []
+	if slots!=last_slots and not slots.is_empty():
+		last_slots = slots.duplicate(true)
+		save_box.rpc_id(1,revision,editing_key,last_slots,Profiles.capture(self))
+	if close:
+		release_box.rpc_id(1,revision,editing_key)
+		editing_key = ""
+		last_slots = []
+
+@rpc("any_peer","call_remote","reliable")
+func release_box(epoch: int,key: String) -> void:
+	if host and epoch==revision and editors.get(key)==multiplayer.get_remote_sender_id():
+		editors.erase(key)
+
+@rpc("any_peer","call_remote","reliable")
+func save_box(epoch: int,key: String,slots: Array,state: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not host or epoch!=revision or editors.get(key)!=id or not roster.has(id) or not f.storage.has(key):
+		return
+	if slots.size()!=Pack.STORAGE or not Profiles.acceptable(state,journal.check):
+		return
+	for slot in slots:
+		if slot!={} and not Profiles.Check.item(slot):
 			return
+	f.storage[key].restore_slots(slots)
 	profiles.accounts[roster[id].username.to_lower()].state = state
-	f.spill(items,pending_spills[id][key])
-	pending_spills[id].erase(key)
+
+func sync_boxes() -> void:
+	var changes := {}
+	for key in f.storage:
+		if f.storage[key].slots!=known_boxes.get(key):
+			known_boxes[key] = f.storage[key].snapshot()
+			changes[key] = known_boxes[key]
+	for key in known_boxes.keys():
+		if not f.storage.has(key):
+			changes[key] = []
+			known_boxes.erase(key)
+	if not changes.is_empty():
+		for id in roster:
+			if id!=1:
+				box_changes.rpc_id(id,revision,changes)
+
+@rpc("authority","call_remote","reliable")
+func box_changes(epoch: int,changes: Dictionary) -> void:
+	if epoch!=revision:
+		return
+	for key in changes:
+		if changes[key].is_empty():
+			f.take_storage(key)
+		elif key!=editing_key:
+			f.register_storage(key)
+			f.storage[key].restore_slots(changes[key])
+
+func migrate_boxes() -> void:
+	for account in profiles.accounts.values():
+		var fields: Dictionary = account.state.get("field",{})
+		for key in fields.get("containers",{}):
+			if not f.storage.has(key):
+				continue
+			for stack in fields.containers[key]:
+				if not stack.is_empty() and not f.storage[key].insert(stack):
+					for plant in garden.plants:
+						if plant.chest_id==key:
+							f.spill([stack],plant.position)
+							break
+		fields.erase("containers")
+
 
 func sync_world() -> void:
+	sync_boxes()
 	var sites := {}
 	# Reliable changes keep off-screen harvests and relocated colliders coherent.
 	for key in f.chunks.changed:
@@ -1106,7 +1293,16 @@ func sync_world() -> void:
 	previous_drops.clear()
 	for key in f.drops:
 		previous_drops[key] = [f.drops[key].get("remaining",[]).duplicate(),f.drops[key].item.count]
-	var payload := var_to_bytes([sites,changes,drops,c.wild.dens,waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity,c.wild.awakened,c.wild.looted,c.trials.progress.state,f.session.fire.position,f.session.fire.visible,c.weather.cracks,c.weather.storm_left,garden.wilting,f.crafting.gourmet.snapshot()])
+	# Send only changed dens between full baselines on joins and rollbacks.
+	var den_delta := {}
+	if den_cache.size()!=c.wild.dens.size():
+		den_cache.clear()
+		den_cache.resize(c.wild.dens.size())
+	for i in c.wild.dens.size():
+		if den_cache[i]!=c.wild.dens[i]:
+			den_cache[i] = c.wild.dens[i].duplicate(true)
+			den_delta[i] = den_cache[i]
+	var payload := var_to_bytes([sites,changes,drops,[den_cache.size(),den_delta],waters.opened,waters.trophies,$"../Waves".snapshot(),c.trials.drops,c.trials.route,c.trials.active,c.trials.cleared,c.trials.intensity,c.wild.awakened,c.wild.looted,c.trials.progress.state,f.session.fire.position,f.session.fire.visible,c.weather.cracks,c.weather.storm_left,garden.wilting,f.crafting.gourmet.snapshot()])
 	var data := payload.compress(FileAccess.COMPRESSION_FASTLZ)
 	for id in roster:
 		if id!=1:
@@ -1160,7 +1356,9 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 			f.next_drop = maxi(f.next_drop,int(key)+1)
 	if not rows[0].is_empty() or not rows[2].is_empty():
 		f.queue_redraw()
-	c.wild.dens.assign(rows[3])
+	c.wild.dens.resize(rows[3][0])
+	for i in rows[3][1]:
+		c.wild.dens[i] = rows[3][1][i]
 	c.wild.queue_redraw()
 	if waters.opened!=rows[4] or waters.trophies!=rows[5]:
 		waters.opened.assign(rows[4])

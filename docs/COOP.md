@@ -80,11 +80,13 @@ interact, E for inventory, C to craft, R for reload or repair, V for
 the map and L for augments. Menus leave the world running.
 
 Colored names identify teammates. Hold F near a teammate’s grave for two seconds to revive
-a downed friend at 20 HP. A team wipe returns everyone to dawn at 20 HP. Mobile allies stop attacking when their owner is down.
+a downed friend at 20 HP. While downed, use WASD to spectate as a ghost. The grave stays at the death location. A team wipe restores the dawn checkpoint. Mobile allies stop attacking when their owner is down.
 The dedicated server pauses when empty. The dedicated server prints LAN addresses on startup. Add --public-ip to
 request a public address lookup via ipify. It saves the shared forest
 in user://dedicated and imports the old campaign_coop.dat on first use.
-Backpacks, chest storage, discoveries and mobile parties are personal.
+Backpacks, discoveries and mobile parties are personal. Chest contents belong to the world. One player at a time can edit each chest or craft using its contents. Close the menu to pass access to a teammate. Older guest chest stacks merge on world load, with overflow dropped by the chest.
+
+F3 shows round-trip milliseconds to the host or to each guest. Motion playback adjusts its buffer to packet timing. The relay sheds stale movement updates under congestion, while inventory changes use reliable delivery.
 Choose a username when hosting a new world or joining. Use 1–16 English
 letters, digits or underscores. Fern and fern count as the same name in
 one world. A different world can have its own Fern. The host keeps the

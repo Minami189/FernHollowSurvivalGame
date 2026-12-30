@@ -110,7 +110,7 @@ func control(parts: PackedStringArray) -> void:
 func _put_packet_script(buffer: PackedByteArray) -> Error:
 	if state!=MultiplayerPeer.CONNECTION_CONNECTED:
 		return ERR_UNAVAILABLE
-	if mode!=MultiplayerPeer.TRANSFER_MODE_RELIABLE and socket.get_current_outbound_buffered_amount()>131072:
+	if mode!=MultiplayerPeer.TRANSFER_MODE_RELIABLE and socket.get_current_outbound_buffered_amount()>32768:
 		return OK
 	var packet := PackedByteArray()
 	packet.resize(6)

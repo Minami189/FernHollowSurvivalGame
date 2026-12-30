@@ -112,6 +112,7 @@ const FLOORS := ["wood_floor","stone_floor"]
 const KITS := {"wall_kit":"Timber Wall","stone_wall":"Stone Wall","door_kit":"Timber Door","wood_floor":"Wood Floor","stone_floor":"Stone Floor","kitchen_kit":"Cooking Station","fire_kit":"Campfire","bench_kit":"Workbench","lab_kit":"Deconstructor","chest_kit":"Chest"}
 
 # All registered non-boss species join roaming and wave pools.
+const TRACKABLE := ["briar","skipper","mottle","quiller","leech","frost_maw","axolotl","stag","queen","maw"]
 const WILD := ["briar","skipper","mottle","quiller"]
 static var COMMON := FLORA.keys().filter(func(id: String) -> bool:
 	for pool in SPECIAL:

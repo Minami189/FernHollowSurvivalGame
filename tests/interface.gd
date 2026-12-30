@@ -21,6 +21,19 @@ func run() -> void:
 	var guide = world.get_node("Overlay/Guide")
 	var pack = world.get_node("Overlay/PackUI")
 	var recipes = world.get_node("Overlay/Recipes")
+	f.bag.slots[f.selected] = f.Pack.make("compass")
+	f.learned["seen_briar"] = true
+	assert(f.bag.insert(f.Pack.make("husk")))
+	pack.choosing_plant = true
+	click(pack.tab_box(1).get_center())
+	assert(pack.monsters)
+	click(pack.plant_row(0).get_center())
+	assert(pack.known_target()=="briar" and f.bag.total("husk")==0)
+	assert(preload("res://scripts/save_check.gd").item(f.bag.slots[f.selected]))
+	f.bag.slots[f.selected].track_until = 0.0
+	assert(pack.known_target()=="")
+	f.bag.slots[f.selected] = {}
+	print("PASS monster tracking, payment and expiry")
 	f._menu("Pack")
 	for i in range(8,26):
 		var rect: Rect2 = pack.box(i,false)

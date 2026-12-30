@@ -990,9 +990,10 @@ func place(p: Vector2) -> bool:
 func destroy_chest(plant: Plant) -> void:
 	var point := plant.position
 	var key := plant.chest_id
+	if field.network()!=null and arena.coop.editors.has(key):
+		field.tell("Chest in use")
+		return
 	field.spill(field.take_storage(key),point)
-	if field.network()!=null:
-		arena.coop.spill_guests(key,point)
 	field.spawn_drop(Pack.make("wood"),point)
 	remove(plant)
 

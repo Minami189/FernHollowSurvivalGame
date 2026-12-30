@@ -186,7 +186,7 @@ func spill(contents: Array, point: Vector2) -> void:
 		spawn_drop(stack,point if Pack.Atlas.flooded(target) else target)
 		index += 1
 
-func reserve() -> Pack:
+func reserve(lookup := false) -> Pack:
 	var nearest := storage_reach
 	var key := ""
 	for plant in $"../Garden".plants:
@@ -200,6 +200,11 @@ func reserve() -> Pack:
 			key = plant.chest_id
 	if key=="":
 		return null
+	if not lookup and network()!=null:
+		if guest() and network().editing_key!=key:
+			return null
+		if not guest() and network().editors.has(key):
+			return null
 	register_storage(key)
 	chest = storage[key]
 	return chest
@@ -316,7 +321,14 @@ func interaction_point(target: String) -> Vector2:
 				return Pack.Atlas.VAULTS[vault]
 	return Vector2.INF
 
-func _menu(target: String) -> void:
+func _menu(target: String,granted := false) -> void:
+	if network()!=null and not granted:
+		if guest():
+			network().pending_menu = ""
+			network().flush_box(true)
+		if target in ["Chest","Craft","Workbench","Deconstructor"] and reserve(true)!=null:
+			if not network().open_storage(storage.find_key(chest),target):
+				return
 	active_station = target if target in ["Workbench","Deconstructor"] else ""
 	storing = false
 	opened_chest = ""

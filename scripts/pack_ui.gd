@@ -22,7 +22,27 @@ func compass_equipped() -> bool:
 func plant_row(i: int) -> Rect2:
 	return Rect2(size*0.5+Vector2(-200+204*(i%2),-110+40*floori(i/2.0)),Vector2(196,36))
 
+var monsters := false
+var scan_left := 0.0
+var remote_target := ""
+var remote_point := Vector2.INF
+var query_left := 0.0
+
+func targets() -> Array:
+	return Pack.Atlas.TRACKABLE if monsters else Pack.Atlas.FLORA.keys()
+
+func tab_box(index: int) -> Rect2:
+	return Rect2(plant_row(index).position-Vector2(0,42),Vector2(196,34))
+
+func matching_drop(id: String) -> String:
+	return Pack.Atlas.FAUNA[id][1] if id in Pack.Atlas.TRACKABLE else Pack.Atlas.FLORA[id][1]
+
+func target_title(id: String) -> String:
+	return Pack.Atlas.FAUNA[id][0] if id in Pack.Atlas.TRACKABLE else Pack.CATALOG[id].title
+
 func sighted(id: String) -> bool:
+	if id in Pack.Atlas.TRACKABLE:
+		return field.learned.has("seen_"+id) or field.crafting.discovered.has(matching_drop(id))
 	return field.learned.has("seen_"+id) or field.crafting.discovered.has(id)
 
 func remaining_track() -> int:
@@ -30,12 +50,22 @@ func remaining_track() -> int:
 
 func known_target() -> String:
 	var id: String = field.bag.slots[field.selected].get("target_plant","")
-	return id if id in Pack.Atlas.FLORA and sighted(id) and remaining_track()>0 else ""
+	return id if (id in Pack.Atlas.FLORA or id in Pack.Atlas.TRACKABLE) and sighted(id) and remaining_track()>0 else ""
 
 func track_plant() -> void:
 	compass_point = Vector2.INF
 	var id := known_target()
 	if id=="":
+		return
+	if id in Pack.Atlas.TRACKABLE:
+		if field.guest():
+			if query_left<=0 or remote_target!=id:
+				remote_target = id
+				query_left = 0.5
+				field.network().locate.rpc_id(1,id)
+			compass_point = remote_point
+		else:
+			compass_point = nearest_monster($"../../Combat",id,field.player.position)
 		return
 	var best := INF
 	for plant in $"../../Garden".plants:
@@ -44,6 +74,17 @@ func track_plant() -> void:
 			if d<best:
 				best = d
 				compass_point = plant.position
+
+static func nearest_monster(arena: Node,id: String,origin: Vector2) -> Vector2:
+	var point := Vector2.INF
+	for foe in arena.enemies:
+		if foe.species==id and foe.life.current>0 and origin.distance_squared_to(foe.position)<origin.distance_squared_to(point):
+			point = foe.position
+	if not point.is_finite():
+		for den in arena.wild.dens:
+			if den.species==id and den.hp>0 and origin.distance_squared_to(den.pos)<origin.distance_squared_to(point):
+				point = den.pos
+	return point
 
 func compass_input(event: InputEvent) -> bool:
 	if not compass_equipped():
@@ -57,20 +98,26 @@ func compass_input(event: InputEvent) -> bool:
 			return true
 	if choosing_plant and event is InputEventMouseButton and event.pressed:
 		if event.button_index==MOUSE_BUTTON_LEFT:
-			for i in Pack.Atlas.FLORA.size():
+			for tab in 2:
+				if tab_box(tab).has_point(event.position):
+					monsters = tab==1
+					return true
+			for i in targets().size():
 				if plant_row(i).has_point(event.position):
-					var kind: String = Pack.Atlas.FLORA.keys()[i]
+					var kind: String = targets()[i]
 					if not sighted(kind):
 						return true
 					if known_target()==kind:
 						choosing_plant = false
 						return true
-					var cost: String = Pack.Atlas.FLORA[kind][1]
+					var cost: String = matching_drop(kind)
 					if not field.bag.spend(cost,1):
 						field.tell("Need 1 "+Pack.CATALOG[cost].title)
 						return true
 					field.bag.slots[field.selected].target_plant = kind
 					field.bag.slots[field.selected].track_until = field.world_seconds()+field.session.state.tuning.cycle_seconds
+					remote_point = Vector2.INF
+					query_left = 0
 					track_plant()
 					break
 		choosing_plant = false
@@ -81,34 +128,38 @@ func draw_compass() -> void:
 	var id := known_target()
 	if choosing_plant:
 		Art.panel(self,Rect2(size*0.5-Vector2(214,163),Vector2(428,326)))
-		Art.label(self,size*0.5-Vector2(0,137),"Bloom Compass  •  One extract per day",GOLD,16)
+		for tab in 2:
+			var rect := tab_box(tab)
+			draw_rect(rect,Art.BRASS if tab==int(monsters) else Art.INK)
+			Art.label(self,rect.get_center(),["Plants","Monsters"][tab],Art.CREAM,15)
 		var i := 0
-		for kind in Pack.Atlas.FLORA:
+		for kind in targets():
 			var box := plant_row(i)
 			var known := sighted(kind)
 			var hover := known and box.has_point(get_local_mouse_position())
 			draw_rect(box,Art.BRASS if hover else Art.INK)
 			draw_set_transform(box.position+Vector2(21,18))
-			Icons.paint(self,kind,false,Color.WHITE if known else Color.BLACK)
+			Icons.paint(self,matching_drop(kind) if monsters else kind,false,Color.WHITE if known else Color.BLACK)
 			draw_set_transform(Vector2.ZERO)
-			var caption: String = Pack.CATALOG[kind].title if known else "Undiscovered"
+			var caption: String = target_title(kind) if known else "Undiscovered"
 			Art.label(self,box.get_center()+Vector2(15,-7 if known else 0),caption,(MINT if kind==id else Art.CREAM) if known else Art.BRASS,13)
 			if known:
-				var part: String = Pack.Atlas.FLORA[kind][1]
+				var part: String = matching_drop(kind)
 				var cost: String = field.recovery_text(remaining_track()) if kind==id else "1 "+Pack.CATALOG[part].title
 				Art.label(self,box.get_center()+Vector2(15,8),cost,MINT if kind==id or field.bag.total(part)>0 else Color("ffa589"),11)
 			i += 1
-		Art.prompt(self,plant_row(i).get_center(),"X Close",GOLD,13)
+		Art.prompt(self,plant_row(i).get_center(),"X Close • 1 day",GOLD,13)
 		return
-	var label := "X / Click   Choose a plant"
-	if id in Pack.Atlas.FLORA:
-		label = "X / Click   "+Pack.CATALOG[id].title+"  •  "+field.recovery_text(remaining_track())
-		if Pack.Atlas.in_cave(field.player.position):
+	var label := "X / Click   Choose target"
+	if id!="":
+		label = "X / Click   "+target_title(id)+"  •  "+field.recovery_text(remaining_track())
+		if Pack.Atlas.in_cave(field.player.position) and id!="queen":
 			label += "  •  Return to surface"
 		elif not compass_point.is_finite():
-			label += "  •  None growing"
+			label += "  •  None nearby" if id in Pack.Atlas.TRACKABLE else "  •  None growing"
 		else:
-			var offset := compass_point-field.player.position
+			var destination: Vector2 = Pack.Atlas.LAIRS[1] if Pack.Atlas.in_cave(compass_point) and not Pack.Atlas.in_cave(field.player.position) else compass_point
+			var offset := destination-field.player.position
 			label += "  •  %d units" % roundi(offset.length())
 			var origin := field.player.get_global_transform_with_canvas().origin
 			var dir := offset.normalized()
@@ -202,6 +253,14 @@ func _notification(what: int) -> void:
 		source = null
 
 func _process(_delta: float) -> void:
+	query_left -= _delta
+	scan_left -= _delta
+	if scan_left<=0 and field.session.state.health>0:
+		scan_left = 0.25
+		var view := get_viewport_rect()
+		for foe in $"../../Combat".enemies:
+			if foe.species in Pack.Atlas.TRACKABLE and foe.life.current>0 and view.has_point(foe.get_global_transform_with_canvas().origin) and $"../../Garden".illuminated(foe.position):
+				field.learned["seen_"+str(foe.species)] = true
 	if compass_equipped():
 		compass_tick -= _delta
 		if compass_tick<=0 or field.selected!=last_selected:
