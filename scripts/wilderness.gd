@@ -11,6 +11,7 @@ var game_day := 0
 var giant_day := 0
 var giants_spawned := 0
 var pending_nests: Array[CharacterBody2D] = []
+var leech_banks: Array[Dictionary] = []
 const Rules = preload("res://scripts/encounter_rules.gd")
 @export var rules: Rules = preload("res://data/encounters.tres")
 @onready var arena := $"../Combat"
@@ -208,6 +209,8 @@ func regional_dens() -> void:
 	place_leeches()
 
 func place_leeches() -> void:
+	if leech_banks.is_empty():
+		leech_banks = Den.shorelines(self)
 	for den in dens:
 		if den.species=="leech" and den.hp>0 and not $"../Waters".touches_water(den.pos):
 			var site := Den.bank(self,den.pos,180)

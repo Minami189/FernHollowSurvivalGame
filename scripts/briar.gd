@@ -489,8 +489,10 @@ func advance(delta: float, arena: Node2D) -> void:
 		if try_breach(arena,destination):
 			return
 	var point := destination
-	if blocked_time>0.35 or not arena.clear_path(position,destination) or test_move(transform,position.direction_to(destination)*18):
-		var distant := position.distance_to(destination)>800 and not boss
+	var distant := not boss and position.distance_squared_to(destination)>800*800
+	# The worker already found a route. Avoid tracing a ray across the
+	# continent every tick while following it. Body collisions still apply.
+	if (distant and not route.is_empty()) or blocked_time>0.35 or not arena.clear_path(position,destination) or test_move(transform,position.direction_to(destination)*18):
 		# A travelling giant can keep following its existing route while the
 		# target stays in the same area. Replan if blocked or off course.
 		if (distant and repath<=0 and not route.is_empty() and not arena.dirty

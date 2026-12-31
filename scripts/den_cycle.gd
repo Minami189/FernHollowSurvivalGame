@@ -102,6 +102,8 @@ static func tick(world: Node2D,spread_work := false) -> void:
 		for actor in world.arena.enemies:
 			if actor.origin not in ["founder","pioneer"]:
 				continue
+			if actor.origin=="pioneer" and expanded_today(world,actor,day):
+				continue
 			if spread_work:
 				if actor not in world.pending_nests:
 					world.pending_nests.append(actor)
@@ -114,10 +116,13 @@ static func try_nest(world: Node2D,actor: CharacterBody2D,day: int) -> void:
 	elif actor.origin=="pioneer":
 		expand(world,actor,day)
 
+static func expanded_today(world: Node2D,actor: CharacterBody2D,day: int) -> bool:
+	return actor.den_id>=0 and actor.den_id<world.dens.size() and world.dens[actor.den_id].born>=day
+
 # A roaming giant remembers its last nest even if the players destroy it.
 # Unlike a keeper, it remains free to roam and build again next night.
 static func expand(world: Node2D,actor: CharacterBody2D,day: int) -> void:
-	if actor.den_id>=0 and actor.den_id<world.dens.size() and world.dens[actor.den_id].born>=day:
+	if expanded_today(world,actor,day):
 		return
 	if world.arena.field.scatter.protected(world.arena.field,actor.position):
 		return
@@ -132,11 +137,10 @@ static func expand(world: Node2D,actor: CharacterBody2D,day: int) -> void:
 		world.queue_redraw()
 		return
 
-# The leech nest sits in the water. Its residents use a reachable bank.
-static func bank(world: Node2D,center: Vector2,spacing: float) -> Dictionary:
+# Water geometry stays fixed for a world. Only cache terrain checks here.
+static func shorelines(world: Node2D) -> Array[Dictionary]:
 	var waters := world.get_node("../Waters")
-	var best := {}
-	var distance := INF
+	var sites: Array[Dictionary] = []
 	for pool in waters.POOLS:
 		var origin := Vector2(pool[0],pool[1])
 		if not world.in_region(origin,0):
@@ -145,14 +149,23 @@ static func bank(world: Node2D,center: Vector2,spacing: float) -> Dictionary:
 			var ray := Vector2.RIGHT.rotated(i*TAU/32)
 			var edge := origin+ray*Vector2(pool[2],pool[3])
 			var water := edge-ray*40
-			if water.distance_to(center)>=distance or not waters.touches_water(water) or world.near_den(water,spacing):
-				continue
 			var shore := (edge+ray*95).snapped(Vector2.ONE*40)
-			if not world.garden.valid(shore) or not world.in_region(shore,0):
-				continue
-			distance = water.distance_to(center)
-			best = {"pos":water,"shore":shore}
-	return best
+			if waters.touches_water(water) and not waters.reserved(shore) and world.in_region(shore,0):
+				sites.append({"pos":water,"shore":shore})
+	return sites
+
+# Check live obstructions nearest-first. A newly built wall or a destroyed
+# den can change the answer without requiring another scan of all pools.
+static func bank(world: Node2D,center: Vector2,spacing: float) -> Dictionary:
+	var order: Array[Vector2] = []
+	for i in world.leech_banks.size():
+		order.append(Vector2(center.distance_squared_to(world.leech_banks[i].pos),i))
+	order.sort()
+	for pair in order:
+		var site: Dictionary = world.leech_banks[int(pair.y)]
+		if not world.near_den(site.pos,spacing) and world.garden.valid(site.shore):
+			return site.duplicate()
+	return {}
 
 static func settle(world: Node2D,actor: CharacterBody2D,day: int) -> void:
 	var start := actor.position.snapped(Vector2.ONE*40)
@@ -172,6 +185,14 @@ static func settle(world: Node2D,actor: CharacterBody2D,day: int) -> void:
 			return
 		nest.merge(site,true)
 	else:
+		# Only dens within the search square plus the spacing margin can
+		# veto a candidate. Late journeys may have many distant nests.
+		var nearby := PackedVector2Array()
+		var extent := 15*40+320
+		for den in world.dens:
+			if den.hp>0 and den.species!="axolotl" and start.distance_squared_to(den.pos)<=2*extent*extent:
+				nearby.append(den.pos)
+		var zone := Atlas.REGIONAL.find(actor.species)
 		for ring in range(1,16):
 			for x in range(-ring,ring+1):
 				for y in range(-ring,ring+1):
@@ -179,15 +200,15 @@ static func settle(world: Node2D,actor: CharacterBody2D,day: int) -> void:
 						continue
 					var candidate := start+Vector2(x,y)*40
 					var gap := actor.position.distance_to(candidate)
-					if gap>=minimum or world.near_den(candidate,320) or Atlas.travel_lane(candidate):
+					if gap>=minimum or too_close(candidate,nearby):
 						continue
 					if candidate.distance_to(world.arena.field.ruin_position)<800:
 						continue
 					if candidate.distance_to(world.session.fire.position)<world.rules.camp_radius:
 						continue
-					if actor.species in Atlas.REGIONAL and not world.in_region(candidate,Atlas.REGIONAL.find(actor.species)):
+					if zone>=0 and not world.in_region(candidate,zone):
 						continue
-					if world.garden.valid(candidate) and world.arena.clear_path(actor.position,candidate):
+					if not Atlas.travel_lane(candidate) and world.garden.valid(candidate) and world.arena.clear_path(actor.position,candidate):
 						best = candidate
 						minimum = gap
 			if minimum<(ring+0.5)*40:
@@ -203,3 +224,9 @@ static func settle(world: Node2D,actor: CharacterBody2D,day: int) -> void:
 		actor.returning = true
 		actor.stats.roam_radius = 80
 		world.queue_redraw()
+
+static func too_close(point: Vector2,nearby: PackedVector2Array) -> bool:
+	for other in nearby:
+		if point.distance_squared_to(other)<320*320:
+			return true
+	return false

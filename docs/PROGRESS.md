@@ -1,5 +1,13 @@
 [Exploration and five-night balance](STAGE_10_11.md) • [Dedicated multiplayer](COOP.md)
 
+# Giant hunts and den placement
+
+The camera controls which scenery is drawn. In co-op, player positions determine active simulation cells and each player's view determines nearby network updates. A distant giant follows its planned route without casting a long visibility ray every tick. Local steering and physical collisions still apply.
+
+Leech founders reuse shoreline candidates from world setup. They check nearby sites first and recheck live obstacles before founding a den. Other founders narrow their spacing checks to dens within reach of their search. Pioneers that have already built today stay out of the night placement queue.
+
+To retest, run `tests/daily_giants.gd` for settlement, reload and shoreline obstruction. Run `tests/boss_load.gd` with `--fixed-fps 60` and each of `-- stag`, `-- queen` and `-- maw` to check pursuit during boss fights. For a rendered check, keep the camera still at dusk in a late save with surviving giants. Check frame times, approach routes, den creation and the next dawn save.
+
 # Desktop interactions and night performance
 
 Right-click to place or use a structure. Middle-click or M starts a move. Left-click still gathers resources, attacks and plants allies. A distant action remembers the original target, walks into range and checks availability before committing. Movement, another command or a slot change cancels the walk.
