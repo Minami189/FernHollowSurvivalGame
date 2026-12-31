@@ -1,0 +1,2 @@
+# Multiline pixel-art rows must have the same width on every checkout.
+scripts/botanical_art.gd text eol=lf

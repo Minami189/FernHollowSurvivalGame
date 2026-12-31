@@ -1,5 +1,9 @@
 [Exploration and five-night balance](STAGE_10_11.md) • [Dedicated multiplayer](COOP.md)
 
+# Windows sprite consistency
+
+The sprite reader normalizes Windows line endings before measuring rows. Git also checks out the multiline art file with LF. Run `tests/catalog_ui.gd` to compare Windows and Unix rows and verify pickup dimensions, inventory centering and ingredient navigation.
+
 # Giant hunts and den placement
 
 The camera controls which scenery is drawn. In co-op, player positions determine active simulation cells and each player's view determines nearby network updates. A distant giant follows its planned route without casting a long visibility ray every tick. Local steering and physical collisions still apply.

@@ -47,6 +47,11 @@ func run() -> void:
 			check_rock(habitat[i].get_image())
 	print("PASS solid mineable rock interiors")
 	print("PASS environment art uses two world units per pixel")
+	var example := "\n..abc\n.def\n"
+	var rows := PackedStringArray(["..abc",".def"])
+	assert(Icons.Art.sprite_rows(example)==rows)
+	assert(Icons.Art.sprite_rows(example.replace("\n","\r\n"))==rows)
+	print("PASS identical pixel rows with Windows and Unix line endings")
 	var recipes = world.get_node("Overlay/Recipes")
 	var pack = world.get_node("Overlay/PackUI")
 	for id in Pack.CATALOG:
@@ -73,7 +78,8 @@ func run() -> void:
 		if id in ["berries","stick","stone","vine","flint"]:
 			assert(ground.size==(Icons.native_size(id)*2*0.69).round())
 		if id in ["leech_sac","spines","chicken_meat"]:
-			assert(ground.size=={"leech_sac":Vector2(17,19),"spines":Vector2(19,19),"chicken_meat":Vector2(18,17)}[id])
+			var expected: Vector2 = {"leech_sac":Vector2(17,19),"spines":Vector2(19,19),"chicken_meat":Vector2(18,17)}[id]
+			assert(ground.size==expected,"%s pickup expected %s, got %s" % [id,expected,ground.size])
 		assert(ground.get_center().length()<0.72)
 		f.crafting.discovered[id] = true
 	for small in ["patch","berries","leech_sac","spines","frost_eye","stone","stick","flint","wall_kit"]:

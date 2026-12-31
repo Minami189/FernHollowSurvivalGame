@@ -1062,11 +1062,15 @@ static func monochrome(color: Color) -> Color:
 	var value := clampf((color.get_luminance()-0.2)*1.55,0.025,1.0)
 	return Color(value,value,value,color.a)
 
+static func sprite_rows(shape: String) -> PackedStringArray:
+	# A CR in a multiline literal counts as a column and can create a blank first row.
+	return shape.replace("\r\n","\n").split("\n",false)
+
 static func sprite(id: String) -> Texture2D:
 	if cache.has(id):
 		return cache[id]
 	var shape: String = SHAPES[id.trim_suffix("_cursed").trim_suffix("_call").trim_suffix("_asleep").trim_suffix("_blink")]
-	var rows := shape.split("\n",false)
+	var rows := sprite_rows(shape)
 	if id=="maw_call":
 		var trunk := [" owo","owwwb","owyyon"," bowob","  nzez","  nzzzn","   nzeen","    nzzznn","     nzeeznn","      nzzzzznn","        nzeeznn","          nzzzzn"]
 		for i in trunk.size():
