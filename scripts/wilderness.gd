@@ -10,6 +10,7 @@ var pit_days := {}
 var game_day := 0
 var giant_day := 0
 var giants_spawned := 0
+var pending_nests: Array[CharacterBody2D] = []
 const Rules = preload("res://scripts/encounter_rules.gd")
 @export var rules: Rules = preload("res://data/encounters.tres")
 @onready var arena := $"../Combat"
@@ -340,7 +341,7 @@ func flock_space(center: Vector2,needed: int) -> Array[Vector2]:
 				break
 	return points
 
-func populate_game(chickens_only := false) -> void:
+func populate_game(chickens_only := false,budget := 1000) -> bool:
 	replenishing_game = game_day>0
 	var birds := 0
 	var crabs := 0
@@ -357,6 +358,9 @@ func populate_game(chickens_only := false) -> void:
 	# Rejoin lone survivors first, then fill pairs if only one bird is missing.
 	for size in [1,2]:
 		for center in flocks:
+			if budget<=0:
+				replenishing_game = false
+				return false
 			if birds>=CHICKENS or (size==2 and birds<CHICKENS-1):
 				break
 			if flocks[center]!=size or distance_to_team(center)<=660:
@@ -366,7 +370,11 @@ func populate_game(chickens_only := false) -> void:
 				spawn("chicken",open[0],"game").home = center
 				flocks[center] += 1
 				birds += 1
+				budget -= 1
 	for attempt in 96:
+		if budget<=0:
+			replenishing_game = false
+			return false
 		var left := CHICKENS-birds
 		if left<2:
 			break
@@ -384,24 +392,34 @@ func populate_game(chickens_only := false) -> void:
 			spawn("chicken",p,"game").home = center
 		flocks[center] = count
 		birds += count
+		budget -= count
 	if chickens_only:
 		replenishing_game = false
-		return
+		return true
 	for attempt in 320:
+		if budget<=0:
+			replenishing_game = false
+			return false
 		if crabs>=24:
 			break
 		var spot := Vector2(rng.randi_range(-3700,0),rng.randi_range(-7700,6000)).snapped(Vector2.ONE*garden.GRID)
 		if in_region(spot,0) and Atlas.wading(spot) and spot.distance_to(Atlas.LAIRS[0])>650 and distance_to_team(spot)>600 and spawn_safe(spot):
 			spawn("crab",spot,"game")
 			crabs += 1
+			budget -= 1
 	for i in range(boars,BOARS):
+		if budget<=0:
+			replenishing_game = false
+			return false
 		for attempt in 12:
 			var spot := random_site(150,i<2 and attempt<6)
 			if spawn_safe(spot) and distance_to_team(spot)>600:
 				spawn("boar",spot,"game")
+				budget -= 1
 				break
 
 	replenishing_game = false
+	return true
 
 func check_pits() -> void:
 	var p: Vector2 = arena.player.position
@@ -457,11 +475,14 @@ func den_at(point: Vector2,radius := 35.0) -> int:
 func reseed(plant: Node2D) -> void:
 	regrowth.append({"kind":plant.kind,"pos":plant.position,"day":session.state.day+2})
 
-func regrow() -> void:
+func regrow(budget := 1000) -> void:
 	for i in range(regrowth.size()-1,-1,-1):
 		var seed := regrowth[i]
 		if seed.day>session.state.day:
 			continue
+		budget -= 1
+		if budget<0:
+			break
 		var zone: int = arena.field.scatter.region(seed.pos)
 		for attempt in 100:
 			var spot := (Atlas.BOUNDS.position+Atlas.BOUNDS.size*Vector2(rng.randf(),rng.randf())).snapped(Vector2.ONE*40)
@@ -499,6 +520,12 @@ func spawn_pioneers() -> void:
 			break
 
 func _physics_process(delta: float) -> void:
+	if not session.state.night:
+		pending_nests.clear()
+	elif not pending_nests.is_empty():
+		var builder: CharacterBody2D = pending_nests.pop_front()
+		if is_instance_valid(builder) and builder in arena.enemies:
+			Den.try_nest(self,builder,session.state.day)
 	approach_lab()
 	approach_vaults()
 	for den in dens:
@@ -510,15 +537,15 @@ func _physics_process(delta: float) -> void:
 		clock = 0.35
 		last_day = session.state.day
 		last_night = session.state.night
-		regrow()
+		regrow(3)
 		spawn_pioneers()
-		Den.tick(self)
+		Den.tick(self,true)
 		check_pits()
 	delay -= delta*session.speed
 	var half: int = session.state.day*2+int(session.state.night)
-	if half!=game_day and (delay<=0 or session.state.day>1):
-		populate_game(game_day>0 and game_day/2==session.state.day)
-		game_day = half
+	if half!=game_day and (delay<=0 or session.state.day>1 or pulse>0):
+		if populate_game(game_day>0 and game_day/2==session.state.day,4):
+			game_day = half
 	if delay<=0:
 		replenish()
 		delay = rules.interval(session.state.day)*(0.75 if session.state.night else 1.0)
@@ -527,6 +554,7 @@ func snapshot() -> Dictionary:
 	return {"giant_day":giant_day,"giants_spawned":giants_spawned,"regrowth":regrowth.duplicate(true),"rose_seeded":true,"clock":clock,"last_day":last_day,"last_night":last_night,"pit_days":pit_days.duplicate(),"game_day":game_day,"lab_awake":lab_awake,"awakened":awakened.duplicate(),"looted":looted.duplicate(),"delay":delay,"rng":rng.state,"dens":dens.duplicate(true),"serial":serial,"pulse":pulse}
 
 func restore(data: Dictionary) -> void:
+	pending_nests.clear()
 	regrowth.assign(data.get("regrowth",[]).duplicate(true))
 	clock = data.clock
 	last_day = data.last_day

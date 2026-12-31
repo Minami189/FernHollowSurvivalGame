@@ -62,7 +62,7 @@ static func call_residents(world: Node2D,index: int) -> void:
 		creature.home = den.shore
 		creature.alerted = true
 
-static func tick(world: Node2D) -> void:
+static func tick(world: Node2D,spread_work := false) -> void:
 	var day: int = world.session.state.day
 	var hero: Vector2 = world.arena.player.position
 	var claimed := {}
@@ -100,10 +100,19 @@ static func tick(world: Node2D) -> void:
 				giant.idle = 0.01
 	if world.session.state.night:
 		for actor in world.arena.enemies:
-			if actor.origin=="founder":
-				settle(world,actor,day)
-			elif actor.origin=="pioneer":
-				expand(world,actor,day)
+			if actor.origin not in ["founder","pioneer"]:
+				continue
+			if spread_work:
+				if actor not in world.pending_nests:
+					world.pending_nests.append(actor)
+			else:
+				try_nest(world,actor,day)
+
+static func try_nest(world: Node2D,actor: CharacterBody2D,day: int) -> void:
+	if actor.origin=="founder":
+		settle(world,actor,day)
+	elif actor.origin=="pioneer":
+		expand(world,actor,day)
 
 # A roaming giant remembers its last nest even if the players destroy it.
 # Unlike a keeper, it remains free to roam and build again next night.

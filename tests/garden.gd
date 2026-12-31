@@ -87,8 +87,14 @@ func run() -> void:
 	await physics_frame
 	var before: float = s.health
 	actor.advance(0.01,c)
-	actor.advance(1,c)
-	check(wall.hp<wall.maximum and s.health==before,"briar attacks wall")
+	check(not actor.barrier and not actor.route.is_empty(),"briar tries the opening first")
+	# Simulate a crowd pinning this raider beside a pumpkin despite the open route.
+	for i in 150:
+		actor.position = point+Vector2(0,36)
+		actor.advance(1.0/60,c)
+		if wall.hp<wall.maximum:
+			break
+	check(wall.hp<wall.maximum and s.health==before,"blocked briar attacks wall")
 	f.bag.insert(f.Pack.make("shell"))
 	g.manage(wall,KEY_H)
 	check(wall.hp==wall.maximum and f.bag.total("shell")==0,"compatible repair")
@@ -168,7 +174,7 @@ func run() -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://garden.png")
 	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
+	click.button_index = MOUSE_BUTTON_RIGHT
 	click.pressed = true
 	click.position = g.get_canvas_transform()*Vector2(720,400)
 	root.push_input(click,true)

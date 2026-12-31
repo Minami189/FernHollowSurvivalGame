@@ -112,7 +112,7 @@ func click(g,p: Vector2,right: bool) -> void:
 			unplug(g,target)
 	elif not points.has(start):
 		start = target
-		f.tell("Click a light post to connect")
+		f.tell("Right-click a light post to connect")
 	elif not valid(start,target):
 		f.tell("Choose an unwired post outside this chain")
 	elif f.bag.total("light_wire")<cost(start,target):

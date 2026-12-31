@@ -145,7 +145,7 @@ func can_pay(bag: RefCounted,price: Dictionary) -> bool:
 			return false
 	return true
 
-func start(field: Node,id: String,price: Dictionary) -> bool:
+func start(field: Node,id: String,price: Dictionary,fire := Vector2.INF) -> bool:
 	if left>0 or field.session.state.health<=0:
 		return false
 	if id in DISHES:
@@ -156,7 +156,7 @@ func start(field: Node,id: String,price: Dictionary) -> bool:
 		var raw: String = field.bag.slots[field.selected].get("id","")
 		if field.Pack.ROAST.get(raw,"")!=id or price!={raw:1}:
 			return false
-		point = field.session.fire_point()
+		point = fire if fire.is_finite() else field.session.fire_point()
 	if not nearby(field,id) or not can_pay(field.bag,price):
 		return false
 	field.cancel_use()
@@ -170,7 +170,10 @@ func start(field: Node,id: String,price: Dictionary) -> bool:
 func nearby(field: Node,id: String) -> bool:
 	if id in DISHES:
 		return field.player.position.distance_to(point)<=field.station_reach and field.nearest_station("kitchen_kit")==point
-	return field.session.fire_point()==point and field.session.fire_fuel()>0 and field.player.position.distance_to(point)<=field.session.state.tuning.reach
+	var hearth: Node2D = field.session.hearth_at(point)
+	if not hearth or field.player.position.distance_to(point)>field.session.state.tuning.reach:
+		return false
+	return (field.session.state.fuel if hearth==field.session.fire else hearth.fuel)>0
 
 func advance(field: Node,delta: float) -> void:
 	if not found and simmer>0 and not field.guest():

@@ -24,6 +24,7 @@ const PLANT_DROP_CHANCE := 0.60
 const GRID := 40
 var vertical := false
 var panels := {}
+var defenses: Array[Plant] = []
 var floors := {}
 
 # Keep the saved grid key stable. Move the wall and its physics to the
@@ -128,7 +129,7 @@ func ride(pet: Node2D) -> void:
 func party_snapshot() -> Dictionary:
 	var records := []
 	for pet in allies:
-		records.append([pet.kind,pet.position,pet.guard,pet.hp,pet.cooldown,str(pet.name),pet.route,pet.repath,pet.skill_snapshot()])
+		records.append([pet.kind,pet.position,pet.guard,pet.hp,pet.cooldown,str(pet.name),pet.route.duplicate(),pet.repath,pet.skill_snapshot()])
 	return {"mount":str(mount.name) if is_instance_valid(mount) else "","hart_cooldown":player.hart_cooldown,"bush":player.shield_time,"serial":serial,"order":order,"pets":records,
 		"grass":player.grass_time,"slow":player.slow_time}
 
@@ -370,8 +371,11 @@ func changed() -> void:
 	queue_redraw()
 	wires.points.clear()
 	panels.clear()
+	defenses.clear()
 	floors.clear()
 	for plant in plants:
+		if plant.kind in Atlas.PANELS or breakable(plant):
+			defenses.append(plant)
 		if plant.kind in ["plant_box","post"]:
 			wires.points[plant.position] = plant
 		if plant.kind in Atlas.FLOORS:
@@ -1079,6 +1083,8 @@ func manage(plant: Plant, key: int) -> void:
 		cost = "stone"
 	match key:
 		KEY_M:
+			if field.guest():
+				arena.coop.request("select_building",plant.kind,plant.position)
 			active = true
 			moving = plant
 			select(TYPES.find(plant.kind))
@@ -1131,55 +1137,143 @@ func equip() -> void:
 		arena.requested = false
 		select(TYPES.find(id))
 
+func building_at(point: Vector2) -> Plant:
+	var best: Plant
+	var score := INF
+	for plant in plants:
+		if plant.wild or (plant.kind not in Atlas.KITS and plant.kind!="post"):
+			continue
+		var gap := point-plant.footprint()
+		var height := 50 if plant.kind in ["post","lab_kit"] else 36
+		if absf(gap.x)>21 or gap.y>19 or gap.y < -height:
+			continue
+		var distance := (gap+Vector2.DOWN*10).length_squared()
+		if plant.kind in Atlas.FLOORS:
+			if gap.y < -20 or active:
+				continue
+			distance += 5000
+		if distance<score:
+			score = distance
+			best = plant
+	return best
+
+func use_fire(point: Vector2) -> void:
+	if not session.hearth_at(point):
+		return
+	var held: String = field.bag.slots[field.selected].get("id","")
+	field.interact("Cook meat" if held in Pack.ROAST else "Stoke fire",point)
+
+func interact_building(building_id: int,point: Vector2,move_it: bool) -> void:
+	var plant := instance_from_id(building_id) as Plant
+	if not plant or plant not in plants or plant.position!=point:
+		return
+	if move_it:
+		manage(plant,KEY_M)
+		return
+	var held: String = field.bag.slots[field.selected].get("id","")
+	if plant.kind in Atlas.PANELS and plant.hp<plant.maximum and held in ["wood","stone"]:
+		manage(plant,KEY_H)
+	elif plant.kind=="post":
+		if held=="glow":
+			manage(plant,KEY_U)
+		else:
+			plant.post_on = not plant.post_on
+			if field.guest():
+				arena.coop.request("toggle_post","",point)
+			field.tell("Light post • On at night" if plant.post_on else "Light post • Off")
+	elif plant.kind=="fire_kit":
+		use_fire(point)
+	elif plant.kind in Atlas.CONTAINERS:
+		field.interact("Chest",point,plant.chest_id)
+	elif plant.kind=="door_kit":
+		toggle_door(point)
+	elif plant.kind in ["bench_kit","lab_kit","kitchen_kit"]:
+		field.interact(Atlas.KITS[plant.kind],point)
+
+func building_click(event: InputEventMouseButton,point: Vector2) -> bool:
+	var controller := player.get_node("Desktop")
+	var move_it := event.button_index==MOUSE_BUTTON_MIDDLE
+	var held: String = field.bag.slots[field.selected].get("id","")
+	if not move_it and held=="light_wire":
+		var node := wires.nearest(point)
+		if node.is_finite():
+			controller.approach(node,200,wires.click.bind(self,point,event.ctrl_pressed))
+		else:
+			wires.start = Vector2.INF
+		queue_redraw()
+		return true
+	if session.fire.visible and point.distance_to(session.fire.position-Vector2(0,10))<=32:
+		if move_it:
+			controller.approach(session.fire.position,200,manage_at.bind(session.fire.position,KEY_M))
+		else:
+			controller.approach(session.fire.position,session.state.tuning.reach,use_fire.bind(session.fire.position))
+		return true
+	var plant := building_at(point)
+	if plant:
+		var radius: float = field.station_reach
+		if plant.kind in Atlas.CONTAINERS:
+			radius = field.reach
+		if plant.kind=="fire_kit":
+			radius = session.state.tuning.reach
+		if move_it or plant.kind=="post" or plant.kind in ["wall_kit","stone_wall"]:
+			radius = 200
+		controller.approach(plant.position,radius,interact_building.bind(plant.get_instance_id(),plant.position,move_it))
+		return true
+	if move_it:
+		return false
+	if not field.core_taken and point.distance_to(field.ruin_position-Vector2(0,26))<38:
+		controller.approach(field.ruin_position,field.station_reach,field.recover_core)
+		return true
+	if field.crafting.gourmet.quest_distance(point)<39:
+		controller.approach(field.Gourmet.BOOK,field.station_reach,field.crafting.gourmet.talk.bind(field))
+		return true
+	var index: int = arena.wild.vault_at(point,32)
+	if index>=0:
+		var vault: Vector2 = Atlas.VAULTS[index]
+		controller.approach(vault,field.reach,field.interact.bind("Treasure",vault))
+		return true
+	return false
+
+func finish_placement(point: Vector2) -> void:
+	if not active:
+		return
+	if not place(point):
+		field.tell("Blocked or too far")
+	equip()
+
+func manage_at(point: Vector2,key: int,building_id := 0) -> void:
+	if player.position.distance_to(point)>200:
+		return
+	if building_id!=0:
+		var plant := instance_from_id(building_id) as Plant
+		if plant and plant in plants and plant.position==point:
+			manage(plant,key)
+	elif session.fire.visible and session.fire.position==point:
+		if key==KEY_M:
+			begin_fire_move()
+		elif key==KEY_DELETE:
+			if field.guest():
+				arena.coop.request("dismantle","",point)
+			else:
+				session.dismantle()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if field.opened or get_tree().paused or session.state.health<=0 or $"../Overlay/Guide".page!=0:
 		return
-	if event is InputEventMouseButton and event.pressed and not active and not event.shift_pressed:
-		var point: Vector2 = get_canvas_transform().affine_inverse()*event.position
-		var held: String = field.bag.slots[field.selected].get("id","")
-		if held=="light_wire" and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
-			wires.click(self,point,event.button_index==MOUSE_BUTTON_RIGHT)
-			queue_redraw()
-			get_viewport().set_input_as_handled()
-			return
-		if event.button_index==MOUSE_BUTTON_LEFT and held in ["wood","stone"]:
-			for wall in plants:
-				if wall.kind in Atlas.PANELS and wall.hp<wall.maximum and Rect2(wall.footprint()-Vector2(20,32),Vector2(40,52)).has_point(point):
-					var needed := "stone" if wall.kind=="stone_wall" else "wood"
-					if held==needed:
-						manage(wall,KEY_H)
-					else:
-						field.tell("Repair with "+needed)
-					get_viewport().set_input_as_handled()
-					return
-		if event.button_index==MOUSE_BUTTON_LEFT:
-			for door in panels.values():
-				if door.kind!="door_kit" or not Rect2(door.footprint()-Vector2(20,36),Vector2(40,54)).has_point(point):
-					continue
-				if player.position.distance_to(door.footprint())<=field.station_reach:
-					toggle_door(door.position)
-				else:
-					field.tell("Move closer to the door")
-				get_viewport().set_input_as_handled()
-				return
-		for post in plants:
-			if post.kind!="post" or not Rect2(post.position-Vector2(18,46),Vector2(36,54)).has_point(point):
-				continue
-			if event.button_index==MOUSE_BUTTON_RIGHT:
-				if player.position.distance_to(post.position)>200:
-					field.tell("Move closer")
-				else:
-					post.post_on = not post.post_on
-					if field.guest():
-						arena.coop.request("toggle_post","",post.position)
-					field.tell("Light post • On at night" if post.post_on else "Light post • Off")
-			elif event.button_index==MOUSE_BUTTON_LEFT and field.bag.slots[field.selected].get("id")=="glow":
-				manage(post,KEY_U)
-			else:
-				continue
-			get_viewport().set_input_as_handled()
-			return
 	equip()
+	if event is InputEventMouseButton and event.pressed and not event.shift_pressed:
+		var point: Vector2 = get_canvas_transform().affine_inverse()*event.position
+		var can_use := not moving_fire and moving==null and (not active or building_at(point)!=null)
+		if can_use and event.button_index in [MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE] and building_click(event,point):
+			get_viewport().set_input_as_handled()
+			return
+		if active and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+			var building: bool = moving_fire or TYPES[choice] in Atlas.KITS or TYPES[choice]=="post"
+			if event.button_index==(MOUSE_BUTTON_RIGHT if building else MOUSE_BUTTON_LEFT):
+				var snapped := point.snapped(Vector2.ONE*GRID)
+				player.get_node("Desktop").approach(snapped,200,finish_placement.bind(snapped))
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_R:
@@ -1204,32 +1298,20 @@ func _unhandled_input(event: InputEvent) -> void:
 					field.selected = 0 if field.selected!=0 else 1
 				cancel()
 			KEY_M,KEY_H,KEY_U,KEY_DELETE:
-				if event.keycode==KEY_DELETE and session.fire.visible and cursor().distance_to(session.fire.position)<40 and session.distance()<=200:
-					if field.guest():
-						arena.coop.request("dismantle","",session.fire.position)
-					else:
-						session.dismantle()
-					get_viewport().set_input_as_handled()
-					return
-				if event.keycode==KEY_M and session.fire.visible and cursor().distance_to(session.fire.position)<40 and session.distance()<=200:
-					begin_fire_move()
-					get_viewport().set_input_as_handled()
-					return
-				if moving_fire:
-					return
-				if not hovered():
-					return
-				manage(hovered(),event.keycode)
+				var controller := player.get_node("Desktop")
+				if event.keycode in [KEY_M,KEY_DELETE] and session.fire.visible and cursor().distance_to(session.fire.position)<40:
+					controller.approach(session.fire.position,200,manage_at.bind(session.fire.position,event.keycode))
+				elif not moving_fire:
+					var plant := hovered()
+					if not plant:
+						return
+					controller.approach(plant.position,200,manage_at.bind(plant.position,event.keycode,plant.get_instance_id()))
 			_: return
 	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var id: String = field.bag.slots[field.selected].get("id","")
 		if not moving_fire and id.begins_with("ally_"):
 			if summon(id.trim_prefix("ally_"),field.bag.slots[field.selected]):
 				field.bag.take(field.selected,1)
-		elif active:
-			if not place(cursor()):
-				field.tell("Blocked or too far")
-			equip()
 		else:
 			return
 	else:
@@ -1261,7 +1343,7 @@ func _process(_delta: float) -> void:
 		box_highlight = highlight
 		queue_redraw()
 	if active:
-		preview.position = cursor()
+		preview.position = placement_point()
 		if not moving_fire and TYPES[choice] in Atlas.PANELS:
 			var mask := panel_mask(preview.position,moving)
 			if mask==0 and (preview.angle!=0)!=vertical:
@@ -1270,8 +1352,15 @@ func _process(_delta: float) -> void:
 		preview.modulate = Color(1,1,1,0.6) if allowed() else Color(1,0.3,0.3,0.6)
 		queue_redraw()
 
+func placement_point() -> Vector2:
+	var controller := player.get_node("Desktop")
+	if controller.pending.is_valid() and controller.pending.get_method()==&"finish_placement":
+		return controller.destination
+	return cursor()
+
 func allowed() -> bool:
-	return cursor().distance_to(player.position)<=200 and valid(cursor(),"fire_kit" if moving_fire else TYPES[choice]) and (not Atlas.flooded(cursor()) or (not moving_fire and TYPES[choice] in Atlas.FLORA)) and (moving_fire or moving!=null or field.bag.total(TYPES[choice])>0)
+	var point := placement_point()
+	return valid(point,"fire_kit" if moving_fire else TYPES[choice]) and (not Atlas.flooded(point) or (not moving_fire and TYPES[choice] in Atlas.FLORA)) and (moving_fire or moving!=null or field.bag.total(TYPES[choice])>0)
 
 func _draw() -> void:
 	wires.draw(self)
@@ -1291,7 +1380,7 @@ func _draw() -> void:
 		if box_highlight.is_finite():
 			draw_box_range(box_highlight,Color("aeff98"))
 		return
-	var p := cursor()
+	var p := placement_point()
 	for i in range(-3,4):
 		for j in range(-3,4):
 			draw_rect(Rect2(p+Vector2(i,j)*GRID-Vector2(20,20),Vector2(40,40)),Color("ffffdd44"),false)

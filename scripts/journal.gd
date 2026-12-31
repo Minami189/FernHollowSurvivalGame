@@ -74,8 +74,11 @@ func snapshot() -> Dictionary:
 	for key in HERO:
 		motion[key] = hero.get(key)
 	exploration.visit(hero.position)
-	return {"fire_present":session.fire.visible,"campfire":session.fire.position,"trials":$"../Combat".trials.snapshot(),"has_dashed":hero.has_dashed,"map_cover":exploration.cover.duplicate(),"area":"forest","life":session.state.snapshot(),"hero":motion,
-		"field":field.snapshot(),"combat":$"../Combat".snapshot()}.duplicate(true)
+	var record := {"fire_present":session.fire.visible,"campfire":session.fire.position,"trials":$"../Combat".trials.snapshot(),"has_dashed":hero.has_dashed,"map_cover":exploration.cover.duplicate(),"area":"forest","life":session.state.snapshot(),"hero":motion,
+		"combat":$"../Combat".snapshot()}.duplicate(true)
+	# Field already copies the thousands of gathering sites.
+	record.field = field.snapshot()
+	return record
 
 func restore(record: Dictionary) -> void:
 	$"../Overlay/Guide".clear_local_pings()
@@ -156,8 +159,8 @@ func _physics_process(_delta: float) -> void:
 		persist(dawn)
 	elif session.state.day>dawn.life.day and not session.state.night:
 		dawn = snapshot()
-		if persist(dawn) and slot>0:
-			field.tell("Day %d   •   Dawn saved"%session.state.day)
+		if slot>0 and not store.autosave(slot,dawn,dawn):
+			field.tell(store.error)
 
 func save_now() -> bool:
 	return persist(dawn if session.state.health<=0 else snapshot())
@@ -547,7 +550,17 @@ func button(action: String,box: Rect2,value: String) -> void:
 	Art.panel(panel,box,10,Color("755039") if active else Art.INK)
 	label_at(box,value,Art.SAGE if not room_page and action==str(slot) else Art.CREAM,15)
 
+func _exit_tree() -> void:
+	store.finish_write()
+	rooms.finish_write()
+
 func _process(delta: float) -> void:
+	for saves in [store,rooms]:
+		if saves.writer!=null and not saves.writer.is_alive():
+			if not saves.finish_write():
+				field.tell("Save failed   •   "+saves.error)
+			elif saves==store:
+				field.tell("Day %d   •   Dawn saved"%session.state.day)
 	if panel.visible:
 		panel.queue_redraw()
 	notice.visible = show_notice()

@@ -23,6 +23,11 @@ try {
     Invoke-GodotBuild -Options @('--import')
     & (Join-Path $root 'tests/smoke.ps1') -Godot $Godot
     Invoke-GodotBuild -Options @('--export-release','Windows Playtest',$exe)
+    Push-Location -LiteralPath $folder.FullName
+    try {
+        $check = & $Godot --headless --main-pack 'Fern Hollow.pck' --script "$root/tools/check_packed_art.gd" -- $root 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0 -or $check -notmatch 'Packed art verified') { throw $check }
+    } finally { Pop-Location }
     Invoke-GodotBuild -Options @('--script','res://tools/notices.gd','--',$notices)
     if ((Get-Item -LiteralPath $notices).Length -eq 0) { throw 'Missing Godot notices' }
     Get-Content -LiteralPath (Join-Path $root 'docs/AUDIO_CREDITS.md') -Raw -Encoding utf8 |

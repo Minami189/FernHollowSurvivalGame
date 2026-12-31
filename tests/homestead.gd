@@ -151,7 +151,7 @@ func run() -> void:
 	root.push_input(f_key,true)
 	assert(g.panels[door].fuel==0)
 	var door_click := InputEventMouseButton.new()
-	door_click.button_index = MOUSE_BUTTON_LEFT
+	door_click.button_index = MOUSE_BUTTON_RIGHT
 	door_click.pressed = true
 	door_click.position = g.get_canvas_transform()*threshold
 	root.push_input(door_click,true)
@@ -196,7 +196,7 @@ func run() -> void:
 	f.selected = 0
 	assert(f.bag.slots[0].id=="stone")
 	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
+	click.button_index = MOUSE_BUTTON_RIGHT
 	click.pressed = true
 	click.position = g.get_canvas_transform()*wall.footprint()
 	root.push_input(click,true)

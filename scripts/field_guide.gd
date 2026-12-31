@@ -21,15 +21,18 @@ func point(text: String,destination := Vector2.INF) -> void:
 	goal = destination
 
 var checked := {}
+var checked_revision := -1
 func accessible(g: Node,p: Vector2) -> bool:
 	if g.field.summoned_once:
 		return true
 	var camp: Vector2 = g.session.fire.position
 	if not p.is_finite() or Atlas.region(p)!=Atlas.region(camp) or p.distance_to(camp)>1300:
 		return false
-	if not checked.has(p) or g.arena.dirty:
-		if g.arena.dirty:
-			checked.clear()
+	g.arena.update_grid()
+	if checked_revision!=g.arena.grid_revision:
+		checked.clear()
+		checked_revision = g.arena.grid_revision
+	if not checked.has(p):
 		var route: PackedVector2Array = g.arena.path(camp,p)
 		checked[p] = camp.distance_to(p)<70 or (not route.is_empty() and route[-1].distance_to(p)<78)
 	return checked[p]
@@ -47,26 +50,35 @@ func fallback(g: Node,id: String,amount := 1) -> Vector2:
 
 func locate(g: Node,id: String) -> Vector2:
 	var p: Vector2 = g.player.position
-	var closest := Vector2.INF
+	var candidates: Array[Vector2] = []
 	for drop in g.field.drops.values():
-		if drop.item.id==id and accessible(g,drop.pos) and p.distance_squared_to(drop.pos)<p.distance_squared_to(closest):
-			closest = drop.pos
+		if drop.item.id==id and g.field.available(drop):
+			candidates.append(drop.pos)
+	var closest := nearest_accessible(g,p,candidates)
 	if closest.is_finite():
 		return closest
+	candidates.clear()
 	for key in (g.field.sites.keys() if g.field.summoned_once else g.field.local_sites(g.session.fire.position,1300)):
 		var site: Dictionary = g.field.sites[key]
 		if site.id!=id or site.wait>0 or (id=="stone" and not site.get("loose",false) and g.field.bag.total("pick")==0):
 			continue
-		if accessible(g,site.pos) and p.distance_squared_to(site.pos)<p.distance_squared_to(closest):
-			closest = site.pos
-	return closest
+		candidates.append(site.pos)
+	return nearest_accessible(g,p,candidates)
+
+func nearest_accessible(g: Node,p: Vector2,candidates: Array[Vector2]) -> Vector2:
+	candidates.sort_custom(func(a: Vector2,b: Vector2) -> bool: return p.distance_squared_to(a)<p.distance_squared_to(b))
+	for candidate in candidates:
+		if accessible(g,candidate):
+			return candidate
+	return Vector2.INF
 
 func plant_spot(g: Node,id: String) -> Vector2:
 	var p: Vector2 = g.player.position
-	var best := Vector2.INF
+	var candidates: Array[Vector2] = []
 	for plant in g.plants:
-		if plant.wild and (id=="" or plant.kind==id) and accessible(g,plant.position) and p.distance_squared_to(plant.position)<p.distance_squared_to(best):
-			best = plant.position
+		if plant.wild and (id=="" or plant.kind==id):
+			candidates.append(plant.position)
+	var best := nearest_accessible(g,p,candidates)
 	return best if best.is_finite() else fallback(g,"light_plant")
 
 func gather(g: Node,id: String,dest: Vector2,missing: int,title: String) -> void:
@@ -132,7 +144,7 @@ func equip(g: Node,id: String,verb: String) -> void:
 		elif f.selected!=i:
 			point("%d  •  Equip %s"%[i+1,title])
 		else:
-			point("Left-click to "+verb+" "+title)
+			point(("Right-click to " if id in Atlas.KITS or id=="post" else "Left-click to ")+verb+" "+title)
 		return
 
 func refresh(g: Node) -> void:
@@ -258,7 +270,7 @@ func paint(hud: Control,g: Node) -> void:
 		preload("res://scripts/icons.gd").paint(hud,"plant_box")
 		hud.draw_set_transform(Vector2.ZERO)
 		Art.prompt(hud,Vector2(center_x+16,19),"C at a workbench  •  Plant Box  •  4 wood + 2 cord",Art.CREAM,14)
-		Art.prompt(hud,Vector2(center_x+16,39),"Place near plants to gather extracts automatically. F to open.",Art.SAGE,13)
+		Art.prompt(hud,Vector2(center_x+16,39),"Place near plants to gather extracts automatically. Right-click to open.",Art.SAGE,13)
 		return
 	var teach_dash: bool = not g.player.has_dashed and g.allies.is_empty()
 	if message.is_empty() and not teach_dash:

@@ -116,6 +116,7 @@ func located(kind: String,point: Vector2) -> void:
 
 var pings: Array[Dictionary] = []
 var fire_origins := {}
+var selected_buildings := {}
 const WorldChunks = preload("res://scripts/world_chunks.gd")
 var peer_regions := {}
 var active_cells := {}
@@ -157,7 +158,7 @@ var waiting_for := {}
 var room_slot := 1
 var menu := preload("res://scripts/room_menu.gd").new()
 
-func save_world() -> bool:
+func save_world(background := false) -> bool:
 	if not host or not ready_to_play:
 		return false
 	var resume: Dictionary = journal.snapshot()
@@ -172,6 +173,10 @@ func save_world() -> bool:
 	resume.room_code = code
 	resume.host_name = username if playing_host else ""
 	profiles.store_in(resume)
+	if background:
+		resume.guests = resume.guests.duplicate(true)
+		resume.guest_dawn = resume.guest_dawn.duplicate(true)
+		return journal.rooms.autosave(room_slot,checkpoint,resume)
 	return journal.rooms.commit(room_slot,checkpoint,resume)
 
 func leave(to_menu: bool) -> void:
@@ -464,6 +469,7 @@ func left(id: int) -> void:
 		if editors[key]==id:
 			editors.erase(key)
 	fire_origins.erase(id)
+	selected_buildings.erase(id)
 	waiting_for.erase(id)
 	identifying.erase(id)
 	if host and roster.has(id) and ready_to_play and not save_world():
@@ -490,6 +496,7 @@ func reset_local() -> void:
 	pings.clear()
 	$"../Overlay/Guide".queue_redraw()
 	fire_origins.clear()
+	selected_buildings.clear()
 	chunks.clear()
 	latest_part = -1
 	for body in bodies.values():
@@ -781,16 +788,15 @@ func _physics_process(delta: float) -> void:
 			c.survival.hunger = 100
 		refresh_regions()
 		team(delta)
+		if journal.rooms.writer!=null and not journal.rooms.writer.is_alive() and not journal.rooms.finish_write():
+			f.tell("World save failed")
 		if c.survival.day>checkpoint.life.day:
-			profiles.morning()
-			checkpoint = journal.snapshot()
-			checkpoint.life.health = maxf(1,checkpoint.life.health)
-			if not save_world():
+			if not save_world(true):
 				f.tell("World save failed")
 			for id in roster:
 				if id!=1:
 					dawn.rpc_id(id,c.survival.day,profiles.dawn.get(roster[id].username.to_lower(),{}))
-		elif frame%1800==0 and not save_world():
+		elif frame%1800==0 and not save_world(true):
 			push_warning("Multiplayer autosave failed")
 		if roster.size()>int(playing_host):
 			# Keep player poses independent of the larger enemy snapshots.
@@ -1206,13 +1212,13 @@ func grant_storage(epoch: int,key: String,slots: Array) -> void:
 		if target!="" and target!="Chest":
 			f._menu(target,true)
 		return
-	if target=="" or c.survival.health<=0 or not f.storage.has(key) or f.reserve(true)!=f.storage[key]:
+	if target=="" or c.survival.health<=0 or not f.storage.has(key) or f.reserve(true,key if target=="Chest" else "")!=f.storage[key]:
 		release_box.rpc_id(1,revision,key)
 		return
 	editing_key = key
 	last_slots = slots
 	f.storage[key].restore_slots(slots)
-	f._menu(target,true)
+	f._menu(target,true,key)
 
 func flush_box(close := false) -> void:
 	if host or editing_key=="":
@@ -1628,11 +1634,22 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 			if pos.distance_to(p)<=230:
 				garden.wires.unplug(garden,p)
 				sync_world()
+		"select_building":
+			selected_buildings.erase(id)
+			if pos.distance_to(p)<=235:
+				for plant in garden.plants:
+					if plant.position==p and plant.kind==key and not plant.wild:
+						selected_buildings[id] = plant
+						break
 		"shift_hearth":
-			if not stack.get("from") is Vector2 or pos.distance_to(stack.from)>235 or pos.distance_to(p)>230 or not garden.valid(p,key):
+			var selected = selected_buildings.get(id)
+			selected_buildings.erase(id)
+			if not stack.get("from") is Vector2 or pos.distance_to(p)>230 or not garden.valid(p,key):
 				return
 			for plant in garden.plants:
 				if plant.position!=stack.from or plant.wild or (key!="" and key!=plant.kind):
+					continue
+				if pos.distance_to(stack.from)>235 and selected!=plant:
 					continue
 				if garden.breakable(plant) or ((plant.kind in Atlas.KITS or plant.kind=="post") and not Atlas.flooded(p)):
 					if garden.piece(plant.kind):

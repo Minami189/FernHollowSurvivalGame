@@ -88,7 +88,7 @@ func run():
 	var post=garden.spawn("post",p.position+Vector2.LEFT*64,false)
 	f.bag.slots[6]=Pack.make("glow")
 	f.selected=6
-	for button in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+	for button in [MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_RIGHT]:
 		var click:=InputEventMouseButton.new()
 		click.position=garden.get_global_transform_with_canvas()*(post.position-Vector2(0,28))
 		click.pressed=true

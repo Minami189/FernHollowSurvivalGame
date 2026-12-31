@@ -33,8 +33,18 @@ func fire_fuel() -> float:
 	var node := hearth()
 	return state.fuel if node==fire else (node.fuel if node else 0.0)
 
-func stoke() -> bool:
-	var node := hearth()
+func hearth_at(point: Vector2) -> Node2D:
+	if not point.is_finite():
+		return hearth()
+	if fire.visible and fire.position==point:
+		return fire
+	for plant in $"../Garden".plants:
+		if plant.kind=="fire_kit" and plant.position==point:
+			return plant
+	return null
+
+func stoke(point := Vector2.INF) -> bool:
+	var node := hearth_at(point)
 	if node==fire:
 		return state.refuel(distance())
 	if not node or node.position.distance_to(player.position)>state.tuning.reach or node.fuel>=state.tuning.capacity or not state.bag.spend("wood",1):

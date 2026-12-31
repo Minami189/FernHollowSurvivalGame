@@ -51,6 +51,20 @@ const CHARGE_TIME := 1.5
 var grid := AStarGrid2D.new()
 var dirty := true
 var panel_lanes := {}
+var route_frame := -1
+var local_plans := 0
+
+# After a wall changes, a whole wave can lose its routes on the same tick.
+# Keep steering along existing paths and stagger the replacement searches.
+func plan_available() -> bool:
+	var frame := Engine.get_physics_frames()
+	if frame!=route_frame:
+		route_frame = frame
+		local_plans = 0
+	if local_plans>=3:
+		return false
+	local_plans += 1
+	return true
 
 var hunt_planner := preload("res://scripts/hunt_planner.gd").new()
 var hunt_blocks: Array[Rect2i] = []
@@ -72,7 +86,7 @@ func poll_hunt() -> void:
 		return
 	WorkerThreadPool.wait_for_task_completion(hunt_task)
 	hunt_task = -1
-	if dirty or grid_revision!=hunt_planner.revision or not is_instance_valid(hunter) or not survival.night:
+	if dirty or grid_revision!=hunt_planner.revision or not is_instance_valid(hunter):
 		return
 	if hunter.repath>0 or hunter.position.distance_squared_to(hunt_goal)<800*800:
 		return
@@ -100,7 +114,7 @@ func open_route(start: Vector2,end: Vector2) -> PackedVector2Array:
 	grid.set_point_solid(a,false)
 	var blocked := grid.is_point_solid(b)
 	grid.set_point_solid(b,false)
-	var points := grid.get_point_path(b,a,false)
+	var points := local_path(b,a,false)
 	grid.set_point_solid(b,blocked)
 	grid.set_point_solid(a,start_blocked)
 	points.reverse()
@@ -129,7 +143,10 @@ var halls := preload("res://scripts/boss_halls.gd").new()
 func _ready() -> void:
 	add_child(halls)
 	survival.hurt.connect(func() -> void: preload("res://scripts/hit_flash.gd").show(player.get_node("Avatar")))
-	field.site_changed.connect(func(_key: String) -> void: dirty = true)
+	field.site_changed.connect(func(key: String) -> void:
+		if not field.sites.has(key) or field.site_radius(field.sites[key])>0:
+			site_blocks.erase(key)
+			dirty = true)
 
 const FROST_CAST := 2.6/1.5
 
@@ -196,6 +213,7 @@ func snapshot() -> Dictionary:
 	return data
 
 func restore(data: Dictionary) -> void:
+	site_blocks.clear()
 	barrage.fans.assign(data.get("fans",[]).duplicate(true))
 	for creature in enemies:
 		remove_child(creature)
@@ -280,29 +298,42 @@ func restore(data: Dictionary) -> void:
 
 var walls: Array[Vector2i] = []
 
+var terrain_blocks: Array[Rect2i] = []
+var site_blocks := {}
+
+func blocks_for_site(site: Dictionary) -> Array[Rect2i]:
+	var result: Array[Rect2i] = []
+	var radius: float = field.site_radius(site)
+	if radius<=0 or site.wait>0 or not site.pos.is_finite():
+		return result
+	var center := Vector2i((site.pos/CELL).floor())
+	for x in range(center.x-2,center.x+3):
+		for y in range(center.y-2,center.y+3):
+			var cell := Vector2i(x,y)
+			if grid.is_in_boundsv(cell) and grid.get_point_position(cell).distance_to(site.pos)<radius+16:
+				result.append(Rect2i(cell,Vector2i.ONE))
+	return result
+
 func update_grid() -> void:
 	if dirty:
 		grid_revision += 1
-		hunt_blocks = []
-		grid.region = Rect2i(Vector2i(Atlas.BOUNDS.position/CELL),Vector2i(Atlas.BOUNDS.size/CELL))
-		grid.cell_size = Vector2.ONE*CELL
-		grid.offset = Vector2.ONE*CELL/2
-		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-		grid.update()
+		if terrain_blocks.is_empty():
+			grid.region = Rect2i(Vector2i(Atlas.BOUNDS.position/CELL),Vector2i(Atlas.BOUNDS.size/CELL))
+			grid.cell_size = Vector2.ONE*CELL
+			grid.offset = Vector2.ONE*CELL/2
+			grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+			grid.update()
+			$"../Waters".mark_grid(grid,terrain_blocks)
+			get_parent().highlands.mark_grid(grid,terrain_blocks)
+		# Publish a fresh array so background hunts can finish on the old snapshot.
+		hunt_blocks = terrain_blocks.duplicate()
+		for key in field.sites:
+			if not site_blocks.has(key):
+				site_blocks[key] = blocks_for_site(field.sites[key])
+			hunt_blocks.append_array(site_blocks[key])
 		grid.fill_solid_region(grid.region,false)
-		$"../Waters".mark_grid(grid,hunt_blocks)
-		get_parent().highlands.mark_grid(grid,hunt_blocks)
-		for site in field.sites.values():
-			var radius: float = field.site_radius(site)
-			if radius<=0 or site.wait > 0 or not site.pos.is_finite():
-				continue
-			var center := Vector2i((site.pos/CELL).floor())
-			for x in range(center.x-2,center.x+3):
-				for y in range(center.y-2,center.y+3):
-					var cell := Vector2i(x,y)
-					if grid.is_in_boundsv(cell) and grid.get_point_position(cell).distance_to(site.pos) < radius+16:
-						grid.set_point_solid(cell)
-						hunt_blocks.append(Rect2i(cell,Vector2i.ONE))
+		for block in hunt_blocks:
+			grid.fill_solid_region(block,true)
 		walls = []
 		panel_lanes.clear()
 		for plant in garden.plants:
@@ -340,6 +371,31 @@ func raid_route(start: Vector2,end: Vector2) -> PackedVector2Array:
 		grid.set_point_solid(cell)
 	return result
 
+# A blocked goal with partial paths enabled otherwise visits the entire continent.
+# The background giant planner owns a separate grid for long journeys.
+func local_path(a: Vector2i,b: Vector2i,partial: bool) -> PackedVector2Array:
+	var bounds := Rect2i(a,Vector2i.ONE).expand(b).grow(14).intersection(grid.region)
+	var opened: Array[Vector2i] = []
+	for x in range(bounds.position.x,bounds.end.x):
+		for y in [bounds.position.y,bounds.end.y-1]:
+			if y==grid.region.position.y or y==grid.region.end.y-1:
+				continue
+			close_edge(Vector2i(x,y),opened)
+	for y in range(bounds.position.y+1,bounds.end.y-1):
+		for x in [bounds.position.x,bounds.end.x-1]:
+			if x==grid.region.position.x or x==grid.region.end.x-1:
+				continue
+			close_edge(Vector2i(x,y),opened)
+	var result := grid.get_point_path(a,b,partial)
+	for cell in opened:
+		grid.set_point_solid(cell,false)
+	return result
+
+func close_edge(cell: Vector2i,opened: Array[Vector2i]) -> void:
+	if not grid.is_point_solid(cell):
+		opened.append(cell)
+		grid.set_point_solid(cell)
+
 func path(start: Vector2, end: Vector2,partial := true) -> PackedVector2Array:
 	if Atlas.in_cave(start) or Atlas.in_cave(end):
 		if not (Atlas.in_cave(start) and Atlas.in_cave(end)):
@@ -349,9 +405,12 @@ func path(start: Vector2, end: Vector2,partial := true) -> PackedVector2Array:
 		return PackedVector2Array([Atlas.CAVE+Vector2(0,350),end])
 	update_grid()
 	var from := Vector2i((start/CELL).floor())
+	var to := Vector2i((end/CELL).floor())
+	if not grid.is_in_boundsv(from) or not grid.is_in_boundsv(to):
+		return PackedVector2Array()
 	var was_solid := grid.is_point_solid(from)
 	grid.set_point_solid(from,false)
-	var route := grid.get_point_path(from,Vector2i((end/CELL).floor()),partial)
+	var route := local_path(from,to,partial)
 	grid.set_point_solid(from,was_solid)
 	return route.slice(1)
 

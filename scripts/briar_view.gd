@@ -172,23 +172,11 @@ func _draw() -> void:
 		bob = roundf(sin(clock*18)) if walking else roundf(sin(clock*3.8))
 		var blink := not walking and fmod(clock,3.7)<0.13
 		var sway := roundf(sin(clock*3.8+0.7)*1.5)
-		for y in BODY.size():
-			for x in BODY[y].length():
-				var key: String = BODY[y][x]
-				if key != ".":
-					var shift := sway if y<3 else 0.0
-					var rise := bob if y<10 else 0.0
-					var tint := Color(COLORS["b" if blink and key=="y" else key])
-					if c.species!="briar" and key in ["o","h","r","a"]:
-						tint = color.darkened(0.35 if key in ["a","r"] else 0.0)
-					if cursed:
-						tint = Art.monochrome(tint)
-					if c.flash>0:
-						tint = tint.lightened(0.4) if cursed else Color.WHITE
-					if wet and y>=9:
-						tint = tint.lerp(Color("70b29c"),0.45)
-						tint.a = 0.68-(y-9)*0.2
-					draw_rect(Rect2(x*2-15+shift,y*2-16+rise,2,2),tint)
+		var skin := body_texture(c.species,color,blink,cursed,c.flash>0,wet)
+		# Animate leaves, torso and feet separately without repainting every pixel.
+		draw_texture_rect_region(skin,Rect2(-15+sway,-16+bob,30,6),Rect2(0,0,15,3))
+		draw_texture_rect_region(skin,Rect2(-15,-10+bob,30,14),Rect2(0,3,15,7))
+		draw_texture_rect_region(skin,Rect2(-15,4,30,4),Rect2(0,10,15,2))
 	if wet and not boss:
 		draw_set_transform(motion)
 		var drift := roundf(sin(clock*5)*2)
@@ -204,6 +192,32 @@ func _draw() -> void:
 	if c.origin=="wave" and c.trait_mask==0:
 		for side in [-1,1]:
 			draw_line(Vector2(side*21,-23),Vector2(side*18,-19),Color("ffbe70"),2)
+
+static var skins := {}
+
+static func body_texture(species: String,color: Color,blink: bool,cursed: bool,flash: bool,wet: bool) -> Texture2D:
+	var variant := int(blink)+2*int(cursed)+4*int(flash)+8*int(wet)
+	if not skins.has(species):
+		skins[species] = {}
+	if not skins[species].has(variant):
+		var pixels := Image.create(15,12,false,Image.FORMAT_RGBA8)
+		for y in BODY.size():
+			for x in BODY[y].length():
+				var key: String = BODY[y][x]
+				if key != ".":
+					var tint := Color(COLORS["b" if blink and key=="y" else key])
+					if species!="briar" and key in ["o","h","r","a"]:
+						tint = color.darkened(0.35 if key in ["a","r"] else 0.0)
+					if cursed:
+						tint = Art.monochrome(tint)
+					if flash:
+						tint = tint.lightened(0.4) if cursed else Color.WHITE
+					if wet and y>=9:
+						tint = tint.lerp(Color("70b29c"),0.45)
+						tint.a = 0.68-(y-9)*0.2
+					pixels.set_pixel(x,y,tint)
+		skins[species][variant] = ImageTexture.create_from_image(pixels)
+	return skins[species][variant]
 
 static var echoes := {}
 

@@ -265,12 +265,13 @@ func _draw() -> void:
 		Art.label(self,center-Vector2(0,3),"Cooking   •   %s   %.1fs"%[garden.field.Pack.CATALOG[pot.output].title,pot.left],Art.CREAM,14)
 		draw_rect(Rect2(center.x-125,center.y+10,250*(1-pot.left/(pot.TIME if pot.output in pot.DISHES else pot.ROAST_TIME)),3),Art.BRASS)
 	elif garden.moving_fire:
-		stamp(mid-255,73,"Move campfire    •    Click to place    /    Esc to cancel",MINT,510)
+		stamp(mid-255,73,"Move campfire    •    Right-click to place    /    Esc to cancel",MINT,510)
 	elif not garden.field.opened and garden.cursor().distance_to(garden.session.fire.position)<40 and garden.session.distance()<=200:
-		stamp(mid-150,73,"M  Move    •    Del  Dismantle",GOLD,300)
+		stamp(mid-150,73,"M / Middle  Move    •    Del  Dismantle",GOLD,300)
 	elif garden.active or (not garden.field.opened and garden.hovered()):
 		var id: String = garden.TYPES[garden.choice]
-		var title := "%s  ×%d     Click to place    /    Switch slot to exit" % [garden.Pack.CATALOG[id].title,garden.field.bag.total(id)]
+		var button := "Left-click" if id in garden.Atlas.FLORA else "Right-click"
+		var title := "%s  ×%d     %s to place    /    Esc to cancel" % [garden.Pack.CATALOG[id].title,garden.field.bag.total(id),button]
 		var target = garden.hovered()
 		if target:
 			title = "%s    %d HP" % [garden.Pack.CATALOG[target.kind].title,ceili(target.hp)]
@@ -281,19 +282,19 @@ func _draw() -> void:
 		elif garden.moving:
 			title = "Moving "+garden.Pack.CATALOG[id].title
 		stamp(mid-255,73,title,MINT,510)
-		var controls := "M Move     H Repair     U Fuel     Del Salvage     Esc Cancel"
+		var controls := "Right-click  Use     M / Middle  Move     Del  Salvage"
 		if garden.active and not garden.moving_fire and garden.piece(id):
-			controls = "Auto-connect    R Rotate free piece    Click to snap" if id in garden.Atlas.PANELS else "Click to lay floor    Esc Cancel"
+			controls = "Auto-connect    R Rotate free piece    Right-click to snap" if id in garden.Atlas.PANELS else "Right-click to lay floor    Esc Cancel"
 		elif target and target.kind in garden.Atlas.PANELS:
-			controls = ("F or click to toggle    " if target.kind=="door_kit" else "")+("Click with stone" if target.kind=="stone_wall" else "Click with wood")+" to mend    M Move    Del Salvage"
+			controls = ("F Toggle    " if target.kind=="door_kit" else "")+("Right-click stone" if target.kind=="stone_wall" else "Right-click wood")+" to mend    M Move    Del Salvage"
 		elif target and target.kind in garden.Atlas.FLOORS:
 			controls = "M Move    Del Salvage"
 		if target and target.kind=="post":
-			controls = "Left-click with Glow to refill   •   Right-click to toggle"
+			controls = "Right-click to toggle   •   Hold Glow to refill"
 		if target and target.kind=="kitchen_kit":
-			controls = "F Cook    M Move    H Repair    Del Salvage"
+			controls = "Right-click  Cook    M / Middle  Move    Del Salvage"
 		if target and target.kind=="fire_kit":
-			controls = "F  Stoke / Cook     M  Move     Del  Dismantle"
+			controls = "Right-click  Stoke / Cook     M / Middle  Move"
 		if target and target.kind in garden.Atlas.FLORA:
 			controls = "Right-click for details     M Move     H Repair     Del Salvage"
 		stamp(mid-255,95,controls,GOLD,510)
@@ -348,7 +349,7 @@ func interaction_marker(target: String) -> void:
 	if target=="Door":
 		var door_pin := (world*point+Vector2(0,28 if point.y>garden.player.position.y else -55)).round()
 		Art.panel(self,Rect2(door_pin-Vector2(42,12),Vector2(84,24)),8)
-		Art.prompt(self,door_pin,"F / Click",GOLD,13)
+		Art.prompt(self,door_pin,"F / Right-click",GOLD,13)
 		return
 	var height: float = {"Stoke fire":79,"Cook meat":79,"Recover core":83,"Deconstructor":60,"Workbench":49,"Chest":30}.get(target,53)
 	var pin := (world*point-Vector2(0,height*world.x.length()+17+sin(Time.get_ticks_msec()*0.005)*2)).round()

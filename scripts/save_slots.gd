@@ -8,6 +8,32 @@ const LIMIT := 16777216
 var folder := "user://journeys"+preload("res://scripts/world_layout.gd").SLOT_SUFFIX
 var validate: Callable
 var error := ""
+var writer: Thread
+var pending_store: RefCounted
+
+# Only immutable snapshots enter the worker. Slot reads, deletes, manual
+# saves and shutdown all join a pending write before touching the files.
+func autosave(slot: int,dawn: Dictionary,resume: Dictionary) -> bool:
+	finish_write()
+	pending_store = get_script().new()
+	pending_store.folder = folder
+	pending_store.map_template = map_template
+	pending_store.validate = validate
+	writer = Thread.new()
+	if writer.start(pending_store.commit.bind(slot,dawn,resume))!=OK:
+		writer = null
+		pending_store = null
+		return commit(slot,dawn,resume)
+	return true
+
+func finish_write() -> bool:
+	if writer==null:
+		return true
+	var success: bool = writer.wait_to_finish()
+	error = pending_store.error
+	writer = null
+	pending_store = null
+	return success
 
 func digest(bytes: PackedByteArray) -> PackedByteArray:
 	var hash := HashingContext.new()
@@ -16,6 +42,7 @@ func digest(bytes: PackedByteArray) -> PackedByteArray:
 	return hash.finish()
 
 func files(slot: int) -> Array[String]:
+	finish_write()
 	var names: Array[String] = []
 	if DirAccess.dir_exists_absolute(folder):
 		for file in DirAccess.get_files_at(folder):
@@ -301,6 +328,7 @@ func migrate_v2(state: Variant) -> bool:
 	return true
 
 func load_slot(slot: int) -> Dictionary:
+	finish_write()
 	error = ""
 	var names := files(slot)
 	for name in names:

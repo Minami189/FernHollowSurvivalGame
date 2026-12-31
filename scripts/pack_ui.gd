@@ -556,7 +556,7 @@ func draw_pack() -> void:
 	if field.notice_left > 0:
 		hint = field.notice
 	elif held.get("id","")=="light_wire":
-		hint = "Click   Plant Box or post, then another post   •   Right-click   Cancel / unplug"
+		hint = "Right-click endpoints   •   Ctrl + right-click to unplug"
 	elif drop!="" and field.drops[drop].get("harvest",false) and field.closest_building(true)=="":
 		hint = "F   Gather nearby produce    •    Click   Take one stack"
 	elif held.get("id","") in Pack.ROAST:

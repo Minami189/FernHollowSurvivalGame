@@ -196,11 +196,13 @@ func spill(contents: Array, point: Vector2) -> void:
 		spawn_drop(stack,point if Pack.Atlas.flooded(target) else target)
 		index += 1
 
-func reserve(lookup := false) -> Pack:
+func reserve(lookup := false,requested_key := "") -> Pack:
 	var nearest := storage_reach
 	var key := ""
 	for plant in $"../Garden".plants:
 		if plant.kind not in Pack.Atlas.CONTAINERS:
+			continue
+		if requested_key!="" and plant.chest_id!=requested_key:
 			continue
 		var distance := player.position.distance_to(plant.position)
 		if storing and plant.chest_id!=opened_chest:
@@ -337,20 +339,20 @@ func interaction_point(target: String) -> Vector2:
 				return Pack.Atlas.VAULTS[vault]
 	return Vector2.INF
 
-func _menu(target: String,granted := false) -> void:
+func _menu(target: String,granted := false,requested_key := "") -> void:
 	if target=="Plant Box":
 		target = "Chest"
 	if network()!=null and not granted:
 		if guest():
 			network().pending_menu = ""
 			network().flush_box(true)
-		if target in ["Chest","Craft","Workbench","Deconstructor"] and reserve(true)!=null:
+		if target in ["Chest","Craft","Workbench","Deconstructor"] and reserve(true,requested_key)!=null:
 			if not network().open_storage(storage.find_key(chest),target):
 				return
 	active_station = target if target in ["Workbench","Deconstructor"] else ""
 	storing = false
 	opened_chest = ""
-	if target=="Chest" and reserve()!=null:
+	if target=="Chest" and reserve(false,requested_key)!=null:
 		opened_chest = storage.find_key(chest)
 		storing = true
 	crafting_open = target == "Craft" or active_station != ""
@@ -578,11 +580,11 @@ func wear_tool(harvesting := false) -> void:
 		tell(Pack.CATALOG[stack.id].title+" broke")
 		bag.take(selected,1)
 
-func cook() -> bool:
+func cook(point := Vector2.INF) -> bool:
 	var raw: String = bag.slots[selected].get("id","")
-	if raw not in Pack.ROAST or player.position.distance_to(session.fire_point())>session.state.tuning.reach or session.fire_fuel()<=0:
+	if raw not in Pack.ROAST:
 		return false
-	return crafting.gourmet.start(self,Pack.ROAST[raw],{raw:1})
+	return crafting.gourmet.start(self,Pack.ROAST[raw],{raw:1},point)
 
 func unlock_cookbook() -> void:
 	if crafting.gourmet.found:
@@ -831,35 +833,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			tell("Augment collected   •   Press Y")
 			return
 		var target := closest_building(true)
-		if target=="Door":
-			$"../Garden".toggle_door(interaction_point(target))
-		elif target==Gourmet.COOKS:
-			crafting.gourmet.talk(self)
-		elif target=="Cooking Station":
-			_menu("")
-			var ui := $"../Overlay/Guide"
-			ui.book.start(self)
-			ui.book.tab = 3
-			ui.show_page(7)
-		elif target=="Cook meat":
-			cook()
-		elif target=="Stoke fire":
-			if session.stoke():
-				if guest():
-					network().request("fire","",session.fire_point())
-				processed.emit("fire")
-		elif target == "Treasure":
-			if guest():
-				network().request("vault")
-			else:
-				$"../Wilderness".open_vault()
-		elif target == "Recover core":
-			recover_core()
-		elif target != "":
-			var same := target == active_station or (target in ["Chest","Plant Box"] and storing)
-			_menu("" if same else target)
-		elif not opened:
-			collect_nearest()
+		interact(target,interaction_point(target))
 	elif key == KEY_C:
 		craft_menu()
 	elif key == KEY_E or key == KEY_TAB:
@@ -894,6 +868,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			tell("Tool repaired" if bag.repair(selected) else bag.repair_hint(selected))
 
+func interact(target: String,point: Vector2,box_key := "") -> void:
+	if target=="Door":
+		$"../Garden".toggle_door(point)
+	elif target==Gourmet.COOKS:
+		crafting.gourmet.talk(self)
+	elif target=="Cooking Station":
+		_menu("")
+		var ui := $"../Overlay/Guide"
+		ui.book.start(self)
+		ui.book.tab = 3
+		ui.show_page(7)
+	elif target=="Cook meat":
+		cook(point)
+	elif target=="Stoke fire":
+		if session.stoke(point):
+			if guest():
+				network().request("fire","",point)
+			processed.emit("fire")
+	elif target == "Treasure":
+		if guest():
+			network().request("vault")
+		else:
+			$"../Wilderness".open_vault()
+	elif target == "Recover core":
+		recover_core()
+	elif target != "":
+		var same := target == active_station or (target in ["Chest","Plant Box"] and storing)
+		_menu("" if same else target,false,box_key)
+	elif not opened:
+		collect_nearest()
+
 func recover_core() -> void:
 	if core_taken or player.position.distance_to(ruin_position)>station_reach:
 		return
@@ -904,20 +909,11 @@ func recover_core() -> void:
 func clicked_resource(point: Vector2) -> bool:
 	if opened:
 		return false
-	if not core_taken and point.distance_to(ruin_position-Vector2(0,26))<30:
-		if player.position.distance_to(ruin_position)>station_reach:
-			tell("Move closer")
-		else:
-			recover_core()
-		return true
 	for key in drops:
 		if not available(drops[key]):
 			continue
 		if point.distance_to(drops[key].pos + Vector2(0,-5)) <= 20:
-			if player.position.distance_to(drops[key].pos) > reach:
-				tell("Move closer")
-			else:
-				pickup(key)
+			player.get_node("Desktop").approach(drops[key].pos,reach,pickup.bind(key))
 			return true
 	var best := ""
 	var nearest := INF
@@ -938,10 +934,7 @@ func clicked_resource(point: Vector2) -> bool:
 			best = key
 	if best == "":
 		return false
-	if player.position.distance_to(sites[best].pos) > reach:
-		tell("Move closer")
-	else:
-		gather(best)
+	player.get_node("Desktop").approach(sites[best].pos,reach,gather.bind(best))
 	return true
 
 func snapshot() -> Dictionary:
@@ -949,6 +942,7 @@ func snapshot() -> Dictionary:
 		"selected":selected,"chest":legacy_chest.snapshot(),"containers":storage_snapshot(),"cooldown":cooldown}
 
 func restore(data: Dictionary) -> void:
+	player.get_node("Desktop").stop_walk()
 	grass_sway.clear()
 	last_steps.clear()
 	crafting.gourmet.pending = ""

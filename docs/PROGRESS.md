@@ -1,5 +1,19 @@
 [Exploration and five-night balance](STAGE_10_11.md) • [Dedicated multiplayer](COOP.md)
 
+# Desktop interactions and night performance
+
+Right-click to place or use a structure. Middle-click or M starts a move. Left-click still gathers resources, attacks and plants allies. A distant action remembers the original target, walks into range and checks availability before committing. Movement, another command or a slot change cancels the walk.
+
+Tutorial searches check the nearest candidates first and limit partial paths to a local area. The combat grid reuses terrain and site footprints. Local replanning is budgeted, long hunts use a separate grid, and a raider stalled for 0.85 seconds can attack a reachable defense in its way. Basic enemy bodies reuse animated sprite layers. Wildlife and den work is spread across ticks. Dawn and periodic co-op saves write snapshots in the background. Manual saves, loading and shutdown wait for outstanding writes.
+
+Manual checks for this pass
+
+- With guidance on, gather fiber and wood, walk to a distant resource and cancel halfway with WASD. Verify the inventory stays unchanged on cancellation.
+- Place a workbench from outside build range. Move the pointer while walking and check that the preview stays on the chosen tile. Rotate a wall, repair it and move it with the middle button.
+- Put a Plant Box behind a closer chest and right-click each from solo and guest sessions. Confirm each opens its own storage. Check a door, post, campfire, cooking station and a wire chain.
+- At night after day 5, leave one opening in a defended base. Check that isolated raiders use it, crowded raiders can hit an adjacent defense, and enemies replan when the wall breaks. Cross dawn and reopen the saved journey.
+- Windows packaging checks the staged PCK against the imported textures before creating a ZIP. Keep the EXE and PCK from the same release together. For a release playtest, compare the meadow and frost berry bushes with the editor.
+
 # Wide view and interface
 
 F11 toggles fullscreen. The camera expands with the available aspect ratio. Check the atlas with V, scroll around the pointer, drag the map, Shift-click a ping and use the player portrait to recenter. Recipes use a five-column grid, arrows, search, and the Ready filter. Gourmet shows every discovered combination together. Green tiles indicate sufficient stock. Check backpack, chest and workbench alignment at 16:9 and wider ratios. Run tests/interface.gd for hit testing. Water highlights are grouped by 384-unit cells, updated every 0.16 seconds and drawn only near the viewport.

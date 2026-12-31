@@ -159,6 +159,7 @@ var launch_point := Vector2.ZERO
 var attack_facing := 1.0
 
 func begin_attack(point: Vector2,obstacle := false) -> void:
+	blocked_time = 0.0
 	target = point
 	barrier = obstacle
 	attack_facing = -1.0 if point.x<position.x else 1.0
@@ -178,6 +179,30 @@ var route := PackedVector2Array()
 var repath := 0.0
 var last_hunt_check := Vector2.INF
 var hunt_revision := -1
+var blocked_time := 0.0
+var progress_anchor := Vector2.INF
+
+# A doorway can be open on the navigation grid and blocked by other bodies.
+# Only strike a visible defense on the way to the current target.
+func try_breach(arena: Node2D,destination: Vector2) -> bool:
+	var closest: Node2D
+	var best := INF
+	var forward := position.direction_to(destination)
+	for obstacle in arena.garden.defenses:
+		if obstacle.collision_layer==0:
+			continue
+		var offset: Vector2 = obstacle.footprint()-position
+		if offset.length()>maxf(stats.reach,40) or offset.dot(forward)<0:
+			continue
+		var score := offset.length()+absf(offset.cross(forward))
+		if score<best and arena.garden.visible_target(self,obstacle):
+			best = score
+			closest = obstacle
+	if not closest:
+		return false
+	if rest<=0:
+		begin_attack(closest.footprint(),true)
+	return true
 
 func disengage(delta: float,arena: Node2D,focus: Node2D = null) -> bool:
 	if night_hunt(arena):
@@ -223,9 +248,12 @@ func disengage(delta: float,arena: Node2D,focus: Node2D = null) -> bool:
 		velocity = Vector2.ZERO
 		return true
 	repath -= delta
-	if repath<=0 or route.is_empty():
-		route = arena.path(position,home)
-		repath = 0.65
+	if repath<=0:
+		if position.distance_to(home)>800:
+			arena.request_hunt(self,home)
+		elif arena.plan_available():
+			route = arena.path(position,home)
+			repath = 0.65
 	while not route.is_empty() and position.distance_to(route[0])<10:
 		route.remove_at(0)
 	var goal := home if route.is_empty() else route[0]
@@ -378,7 +406,7 @@ func advance(delta: float, arena: Node2D) -> void:
 				arena.get_node("../Effects").world_sound("ice_hit" if species=="frost_maw" else "claw",position)
 			if barrier:
 				barrier = false
-				for plant in arena.garden.plants:
+				for plant in arena.garden.defenses:
 					if not plant.wild and plant.collision_layer!=0 and plant.footprint()==target and position.distance_to(target)<=maxf(40,stats.reach)+4 and arena.garden.visible_target(self,plant):
 						arena.garden.damage(plant,stats.damage)
 						break
@@ -452,9 +480,17 @@ func advance(delta: float, arena: Node2D) -> void:
 		return
 	if position.distance_to(destination) < 3:
 		return
+	if not alerted or boss or position.distance_squared_to(progress_anchor)>16*16:
+		progress_anchor = position
+		blocked_time = 0.0
+	else:
+		blocked_time += delta
+	if blocked_time>=0.85 and repath<=0:
+		if try_breach(arena,destination):
+			return
 	var point := destination
-	if not arena.clear_path(position,destination) or test_move(transform,position.direction_to(destination)*18):
-		var distant := distance>800 and night_hunt(arena)
+	if blocked_time>0.35 or not arena.clear_path(position,destination) or test_move(transform,position.direction_to(destination)*18):
+		var distant := position.distance_to(destination)>800 and not boss
 		# A travelling giant can keep following its existing route while the
 		# target stays in the same area. Replan if blocked or off course.
 		if (distant and repath<=0 and not route.is_empty() and not arena.dirty
@@ -466,30 +502,23 @@ func advance(delta: float, arena: Node2D) -> void:
 			arena.request_hunt(self,destination)
 			if route.is_empty():
 				return
-		elif repath<=0:
+		elif repath<=0 and (boss or arena.plan_available()):
 			hunt_revision = -1
 			breach = false
 			if alerted and not boss:
-				route = arena.open_route(position,destination)
+				route = PackedVector2Array() if blocked_time>=0.85 else arena.open_route(position,destination)
 				breach = route.is_empty()
 				if breach:
 					route = arena.raid_route(position,destination)
 			else:
 				route = arena.path(position,destination)
-			repath = 0.35
+			repath = 0.35+float(get_instance_id()%11)*0.008
 		while not route.is_empty() and position.distance_to(route[0]) < 9:
 			route.remove_at(0)
 		if not route.is_empty():
 			point = route[0]
-		if breach and alerted and not boss:
-			var ray := PhysicsRayQueryParameters2D.create(position,destination,1)
-			var obstacle := get_world_2d().direct_space_state.intersect_ray(ray)
-			if not obstacle.is_empty() and obstacle.collider is Plant:
-				var wall = obstacle.collider
-				if (arena.garden.breakable(wall) or wall.kind in Plant.Atlas.PANELS) and position.distance_to(wall.footprint())<=maxf(stats.reach,40):
-					if rest<=0:
-						begin_attack(wall.footprint(),true)
-					return
+		if breach and alerted and not boss and try_breach(arena,destination):
+			return
 	if alerted and not boss and not night_hunt(arena):
 		chase += delta
 		if chase>=4:

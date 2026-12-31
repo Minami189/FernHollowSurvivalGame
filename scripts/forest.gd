@@ -159,6 +159,7 @@ func _ready() -> void:
 	if editing:
 		return
 	$Combat.trials.progress.setup($Garden)
+	$Combat.update_grid()
 	$Journal.begin()
 	if online:
 		var coop := preload("res://scripts/coop.gd").new()

@@ -292,7 +292,7 @@ func run() -> void:
 	other.position = start+Vector2(30,0)
 	fighter.cooldown = 0
 	fighter._physics_process(0.01)
-	check(fighter.find_focus()==near and near.life.current==40,"sticky target")
+	check(fighter.find_focus()==near and near.life.current==48-2*7 and other.life.current==48,"sticky target")
 	fighter.position = start+Vector2(-265,0)
 	fighter._physics_process(0.01)
 	check(fighter.regroup and fighter.focus=="","recall on leash")

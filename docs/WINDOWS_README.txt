@@ -12,11 +12,16 @@ If automatic installation is unavailable, download the ZIP from
 https://github.com/Minami189/FernHollowSurvivalGame/releases/latest
 and extract it to a new folder.
 
-Choose a save slot to begin. Collect sticks, flint and vines to craft
-a workbench. Equip it in your hotbar to place it.
+Choose a save slot to begin. Collect sticks, flint and grass fiber.
+Braid 3 fibers into cord, craft a workbench, then equip it and right-click
+the spot where you want to place it. If a target is out of reach, you
+walk closer before acting. WASD, dash or another click cancels that walk.
 
 WASD         Move
 Mouse        Aim and left-click to attack, gather, or use selected food or medicine
+Right-click  Place or use buildings, open storage, repair walls or connect wires
+Middle or M  Move the building under the pointer, then right-click to place
+Delete       Dismantle the building under the pointer
 Space        Dash or skip the opening
 1-8          Select a hotbar slot
 F            Interact with the marked target or collect

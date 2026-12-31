@@ -34,7 +34,7 @@ func run() -> void:
 	f.bag.slots[f.selected] = bag.take(0,3)
 	for p in [a,b,b,c]:
 		var click := InputEventMouseButton.new()
-		click.button_index = MOUSE_BUTTON_LEFT
+		click.button_index = MOUSE_BUTTON_RIGHT
 		click.position = g.get_canvas_transform()*p
 		click.pressed = true
 		g._unhandled_input(click)
