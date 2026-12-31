@@ -106,7 +106,10 @@ var wilting: Array = []
 const REGEN_DELAY := 5.0
 var plants: Array[Plant] = []
 var active := false
+var wires := preload("res://scripts/light_wire.gd").new()
 var pointer := Vector2.ZERO
+var plant_boxes: Array[Plant] = []
+var box_highlight := Vector2.INF
 var choice := 0
 var moving: Plant
 var preview: Node2D
@@ -171,6 +174,8 @@ func snapshot() -> Array:
 			result.back()[9].combat_left = plant.combat_left
 		if plant.kind=="post":
 			result.back().append(plant.post_on)
+			if plant.wire_from.is_finite():
+				result.back().append(plant.wire_from)
 		elif plant.kind in Atlas.CONTAINERS:
 			result.back().append(plant.chest_id)
 		elif breakable(plant):
@@ -179,6 +184,7 @@ func snapshot() -> Array:
 	return result
 
 func restore(records: Array) -> void:
+	wires.start = Vector2.INF
 	cancel()
 	for plant in plants.duplicate():
 		remove(plant)
@@ -189,6 +195,8 @@ func restore(records: Array) -> void:
 		plant.fuel = row[4]
 		if row[0]=="post" and row.size()>12:
 			plant.post_on = row[12]
+			if row.size()>13:
+				plant.wire_from = row[13]
 		elif breakable(plant) and row.size()>12:
 			plant.decay_at = row[12]+lifetime_extension(row[9])
 		plant.cooldown = row[5]
@@ -305,7 +313,7 @@ func valid(p: Vector2,kind := "") -> bool:
 			continue
 		if site.get("fixed",false) and absf(site.pos.x-p.x)<60 and site.pos.y>p.y and site.pos.y-p.y<135:
 			return false
-		if (site.wait<=0 or site.get("fixed",false)) and p.distance_to(site.pos)<site.get("radius",10)+28:
+		if (site.wait<=0 or site.get("fixed",false)) and p.distance_to(site.pos)<maxf(field.site_radius(site),10)+28:
 			return false
 	for drop in field.drops.values():
 		if p.distance_to(drop.pos)<30:
@@ -331,6 +339,8 @@ func spawn(kind: String, p: Vector2, wild: bool, storage_key := "") -> Plant:
 		if kind=="plant_box" and not plant.chest_id.begins_with(Pack.BOX_PREFIX):
 			plant.chest_id = Pack.BOX_PREFIX+plant.chest_id
 		field.register_storage(plant.chest_id)
+		if kind=="plant_box":
+			plant_boxes.append(plant)
 	if breakable(plant):
 		plant.decay_at = field.world_seconds()+PLANTED_DAYS*session.state.tuning.cycle_seconds
 		plant.maximum = plant.maximum*2+hp_bonus
@@ -357,9 +367,13 @@ func refresh_panels() -> void:
 		fit_panel(panel)
 
 func changed() -> void:
+	queue_redraw()
+	wires.points.clear()
 	panels.clear()
 	floors.clear()
 	for plant in plants:
+		if plant.kind in ["plant_box","post"]:
+			wires.points[plant.position] = plant
 		if plant.kind in Atlas.FLOORS:
 			floors[plant.position] = plant
 		if plant.kind in Atlas.PANELS:
@@ -373,6 +387,8 @@ func changed() -> void:
 func remove(plant: Plant) -> void:
 	if plant==moving:
 		cancel()
+	if plant.kind=="plant_box":
+		plant_boxes.erase(plant)
 	plants.erase(plant)
 	remove_child(plant)
 	plant.queue_free()
@@ -395,6 +411,8 @@ func damage(plant: Plant, amount: float) -> void:
 		return
 	if plant.kind in Atlas.KITS or plant.kind=="post" or amount<=0:
 		return
+	if plant.wild:
+		amount *= arena.sun_multiplier(plant)
 	if plant.kind=="pumpkin" and plant.boosted:
 		amount /= 1.05
 	if plant.kind=="flare":
@@ -625,6 +643,8 @@ func _physics_process(delta: float) -> void:
 			defense_points.append(source.position)
 		if source.kind=="loom" and not source.wild:
 			ferns.append(source)
+	if collect:
+		wires.refuel(self)
 	for plant in expired:
 		wilting.append({"point":plant.position,"kind":plant.kind,"left":3.0,"drop":false})
 		$"../Effects".world_sound("wilt",plant.position)
@@ -826,6 +846,8 @@ func hit_ally(ally: Node2D,amount: float) -> void:
 		if arena.coop!=null and arena.coop.host:
 			arena.coop.hit_remote_pet(ally,amount)
 		return
+	if ally.latched():
+		return
 	preload("res://scripts/hit_flash.gd").show(ally)
 	if ally.kind=="witch" and amount>0:
 		ally.remaining = minf(ally.remaining,2.0)
@@ -990,6 +1012,7 @@ func place(p: Vector2) -> bool:
 		if field.guest():
 			arena.coop.request("remove",moving.kind,moving.position)
 			arena.coop.request("place",moving.kind,p)
+		wires.detach(self,moving.position)
 		moving.position = p
 		if piece(moving.kind):
 			moving.configure_piece(vertical,moving.fuel>0)
@@ -1027,6 +1050,7 @@ func dismantle(plant: Plant) -> void:
 	if plant.kind in Atlas.CONTAINERS:
 		destroy_chest(plant)
 		return
+	wires.detach(self,plant.position)
 	var kit := Pack.make(plant.kind)
 	if plant.kind in ["post","fire_kit"]:
 		kit.stored_fuel = plant.fuel
@@ -1041,6 +1065,7 @@ func destroy_chest(plant: Plant) -> void:
 	if field.network()!=null and arena.coop.editors.has(key):
 		field.tell("Chest in use")
 		return
+	wires.detach(self,point)
 	field.spill(field.take_storage(key),point)
 	field.spawn_drop(Pack.make(plant.kind),point)
 	remove(plant)
@@ -1112,6 +1137,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and not active and not event.shift_pressed:
 		var point: Vector2 = get_canvas_transform().affine_inverse()*event.position
 		var held: String = field.bag.slots[field.selected].get("id","")
+		if held=="light_wire" and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+			wires.click(self,point,event.button_index==MOUSE_BUTTON_RIGHT)
+			queue_redraw()
+			get_viewport().set_input_as_handled()
+			return
 		if event.button_index==MOUSE_BUTTON_LEFT and held in ["wood","stone"]:
 			for wall in plants:
 				if wall.kind in Atlas.PANELS and wall.hp<wall.maximum and Rect2(wall.footprint()-Vector2(20,32),Vector2(40,52)).has_point(point):
@@ -1206,8 +1236,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 
+func hovered_box() -> Vector2:
+	if active or field.opened or plant_boxes.is_empty() or session.state.health<=0 or $"../Overlay/Guide".page!=0:
+		return Vector2.INF
+	var point := get_canvas_transform().affine_inverse()*pointer
+	for box in plant_boxes:
+		if Rect2(-16,-22,32,29).has_point(point-box.position):
+			return box.position
+	return Vector2.INF
+
+func draw_box_range(center: Vector2,tint: Color) -> void:
+	draw_circle(center,Atlas.BOX_RADIUS,Color(tint,0.09))
+	draw_arc(center,Atlas.BOX_RADIUS,0,TAU,128,Color("263225bb"),4)
+	draw_arc(center,Atlas.BOX_RADIUS,0,TAU,128,tint,2)
+
 func _process(_delta: float) -> void:
 	equip()
+	if wires.start.is_finite():
+		if field.opened or active or session.state.health<=0 or not wires.points.has(wires.start) or field.bag.slots[field.selected].get("id","")!="light_wire":
+			wires.start = Vector2.INF
+		queue_redraw()
+	var highlight := hovered_box()
+	if highlight!=box_highlight:
+		box_highlight = highlight
+		queue_redraw()
 	if active:
 		preview.position = cursor()
 		if not moving_fire and TYPES[choice] in Atlas.PANELS:
@@ -1222,6 +1274,7 @@ func allowed() -> bool:
 	return cursor().distance_to(player.position)<=200 and valid(cursor(),"fire_kit" if moving_fire else TYPES[choice]) and (not Atlas.flooded(cursor()) or (not moving_fire and TYPES[choice] in Atlas.FLORA)) and (moving_fire or moving!=null or field.bag.total(TYPES[choice])>0)
 
 func _draw() -> void:
+	wires.draw(self)
 	for row in wilting:
 		var p: Vector2 = row.point
 		var t := clampf(-row.left/0.38,0,1)
@@ -1235,6 +1288,8 @@ func _draw() -> void:
 				var mote := Vector2(sin(i*29.3)*(9+17*t),-i%17-t*(12+i))
 				draw_rect(Rect2((p+mote).round(),Vector2(4,4)),Color(Color("544941" if i%2 else "ad9e89"),1-t))
 	if not active:
+		if box_highlight.is_finite():
+			draw_box_range(box_highlight,Color("aeff98"))
 		return
 	var p := cursor()
 	for i in range(-3,4):
@@ -1248,7 +1303,8 @@ func _draw() -> void:
 	var traits: Dictionary = Atlas.TRAITS.get(TYPES[choice],{})
 	var radius: float = traits.get("range",traits.get("aura",traits.get("hex",0)))
 	if TYPES[choice]=="plant_box":
-		radius = Atlas.BOX_RADIUS
+		draw_box_range(p,tint)
+		return
 	elif traits.get("light",false) or TYPES[choice]=="post":
 		radius = LIGHT
 	elif traits.has("heal"):

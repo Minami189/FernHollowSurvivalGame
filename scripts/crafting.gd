@@ -24,13 +24,14 @@ static func add(output: String,costs: Dictionary,station: String,amount := 1) ->
 	r.output = output
 	r.costs = costs
 	r.amount = amount
-	r.deconstruct = amount>1
+	r.deconstruct = amount>1 and station!="Workbench"
 	if r.deconstruct:
 		r.title = "Process "+Pack.CATALOG[costs.keys()[0]].title
 	RECIPES.append(r)
 
 static func _static_init() -> void:
 	add("bench_kit",{"stick":2,"cord":1,"flint":1},"Pack")
+	add("light_wire",{"cord":1,"glow":1},"Workbench",3)
 	add("plant_box",{"wood":4,"cord":2},"Workbench")
 	add("chest_kit",{"wood":3,"cord":1},"Workbench")
 	add("lab_kit",{"lab_core":1,"stone":4,"stick":2,"flint":2},"Workbench")

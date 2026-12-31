@@ -137,7 +137,7 @@ module.exports = function shore({w,h,rect,oval,line,rand,r,pick,mireEdge,frostEd
  }
  for(const [x,y] of currents){
   rect(x,y,2+r(6),1,tone[y*w+x]===3?'c5cd83':'98c4ba',.1+rand()*.19)
-  if(!r(3))rect(x-2,y+2,3,1,'abdfcb',.21)
+  if(!r(3)){rect(x-2,y+2,3,1,'abdfcb',.21);rect(x+1,y+1,3,1,'284e4e',.22)}
  }
  function stone(x,y,a){
   const h=Math.max(1,Math.round(a*.62))
@@ -177,7 +177,7 @@ module.exports = function shore({w,h,rect,oval,line,rand,r,pick,mireEdge,frostEd
    for(let j=0;j<3;j++){
     const a=x+r(11)-5,b=y+r(7)-3
     oval(a,b+1,3,2,'28665e');oval(a,b,3,2,'83a94d')
-    rect(a-1,b-2,3,1,'c2cf73');rect(a+1,b,3,1,'397c6a')
+    rect(a-2,b-2,4,1,'c2cf73');rect(a-3,b-1,1,1,'b7cb70');rect(a+1,b,3,1,'397c6a')
     if(!r(12)){rect(a-1,b-3,3,2,'ffadc1');rect(a,b-4,2,2,'fff0cd')}
    }
   }else if(!r(2)){stone(x,y,2+r(4));rect(x-5,y+3,8,1,'c0dfba',.6)}

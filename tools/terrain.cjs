@@ -143,20 +143,22 @@ for(let i=0;i<30000;i++){
      rect(x+l*2,y-length,1,1,tip,.65)
     }
    }else{
-    rect(x,y,2+r(4),1,low,.27)
+    rect(x-2,y+1,3,1,low,.17);rect(x,y,2+r(4),1,low,.27)
     rect(x+1,y-1,1+r(3),1,high,.43)
     if(!r(7))rect(x+1,y-2,1,1,high,.62)
    }
   }else if(zone===3 && r(2)){
-   rect(x,y,3+r(3),2,low,.55)
+   rect(x-1,y+1,5,1,low,.32);rect(x,y,3+r(3),2,low,.55)
    rect(x+1,y-1,2,1,leaf,.85)
   }else{
    const tint=r(3)?low:high
+   // Keep highlights in small clusters with a shared root shadow.
+   rect(x-1,y,7,1,low,.26)
    for(let l=0;l<3;l++){
     const rise=1+r(3)
     for(let q=0;q<=rise;q++)rect(x+l*2+(q>1?l-1:0),y-q,1,1,tint,.65)
    }
-   if(flower){rect(x+1,y-4,2,2,leaf);rect(x+1,y-5,2,1,tip)}
+   if(flower){rect(x,y-4,4,1,leaf);rect(x+1,y-5,2,2,tip);rect(x+4,y-2,2,1,high)}
   }
  }
 }
@@ -272,7 +274,7 @@ for(let n=0;n<3;n++){
   const base=Math.round(65-side*.32+2*Math.cos(x*.6))
   for(let y=top;y<=base;y++){
    const vein=Math.cos((x+.17*y)*.38+n)+Math.sin(.11*x-.18*y)+Math.sin(y*.37+x*.15)
-   const c=y===top?'233152':y-top<4?'e5fdff':y-top<8+vein?'95d4ea':y-top<12+2*vein?'5589af':vein>1.3?'344c75':vein>-.4?'26365b':vein>-1.3?'1d284b':'131a37'
+   const c=y===top?'233152':y-top<3?'e5fdff':y-top<8+vein?'95d4ea':y-top<13+2*vein?'5589af':vein>1.3?'344c75':vein>-.4?'26365b':vein>-1.3?'1d284b':'131a37'
    rect(x,y,1,1,y>=base-1?'121d36':c)
   }
  }
@@ -287,5 +289,6 @@ for(let n=0;n<3;n++){
   }
   x+=width+3+r(4)
  }
+ require('./contour.cjs')(b,w,h,()=>0x192947)
  save('vault_ice'+n)
 }

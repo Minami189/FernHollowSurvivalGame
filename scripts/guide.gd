@@ -57,7 +57,7 @@ func navigate_map(event: InputEventMouse) -> void:
 @onready var garden := $"../../Garden"
 @onready var arena := $"../../Combat"
 @onready var field := $"../../Foraging"
-var entries := Atlas.FLORA.keys()+Atlas.FAUNA.keys()+Atlas.KITS.keys()+["post"]
+var entries := Atlas.FLORA.keys()+Atlas.FAUNA.keys()+Atlas.KITS.keys()+["post","light_wire"]
 var local_pings: Array[Dictionary] = []
 var index := 0
 var first := 0
@@ -78,6 +78,8 @@ const DETAIL_TOGGLE := Rect2(619,69,132,30)
 const CLEAR_TRAITS := Rect2(530,318,220,34)
 var spawn_mask := 0
 var show_recipes := false
+var item_room
+const ROOM_BUTTON := Rect2(593,13,161,34)
 const NEXT_DAY := Rect2(595,442,156,32)
 const RECALL := Rect2(-180,51,360,36)
 const RIDE := Rect2(-180,51,164,36)
@@ -165,7 +167,7 @@ func show_page(value: int) -> void:
 		if not get_node("../..").online:
 			$"../../Journal".panel.show()
 		return
-	if value==2 and not get_node("../..").testing_enabled():
+	if value in [2,9] and not get_node("../..").testing_enabled():
 		return
 	if page==0 and (get_tree().paused or (field.opened and value!=6)):
 		return
@@ -173,6 +175,12 @@ func show_page(value: int) -> void:
 		sockets.weapon.erase("socket_tip")
 	if value!=3:
 		inspected = null
+	if page==9 and value!=9:
+		item_room.queue_free()
+		item_room = null
+	if value==9 and page!=9:
+		item_room = preload("res://scripts/item_room.gd").new()
+		add_child(item_room)
 	page = value
 	dragging_map = false
 	if page==1:
@@ -208,6 +216,10 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F11:
 		var window := get_window()
 		window.mode = Window.MODE_WINDOWED if window.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		get_viewport().set_input_as_handled()
+		return
+	if page==9:
+		item_room.handle(event)
 		get_viewport().set_input_as_handled()
 		return
 	if page==1 and event is InputEventMouse and not (event is InputEventMouseButton and event.shift_pressed and event.button_index==MOUSE_BUTTON_LEFT):
@@ -296,6 +308,7 @@ func _input(event: InputEvent) -> void:
 			show_page(0)
 		elif page==2:
 			match key:
+				KEY_D: show_page(9)
 				KEY_TAB:
 					var current := category(entries[index])
 					while category(entries[index])==current:
@@ -320,6 +333,8 @@ func _input(event: InputEvent) -> void:
 				index = posmod(index+(-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1),entries.size())
 			elif Rect2(20,59,262,374).has_point(pos):
 				index = mini(entries.size()-1,first+floori((pos.y-59)/17))
+			elif event.button_index==MOUSE_BUTTON_LEFT and ROOM_BUTTON.has_point(pos):
+				show_page(9)
 			elif event.button_index==MOUSE_BUTTON_LEFT and modifier_click(pos):
 				queue_redraw()
 			elif event.button_index==MOUSE_BUTTON_LEFT and NEXT_DAY.has_point(pos):
@@ -703,7 +718,9 @@ func draw_modifiers() -> void:
 
 func draw_guide() -> void:
 	text_at(24,38,"FIELD LAB",MINT,22)
-	text_at(164,36,"Tab   Next group     •     P   Test ping     •     V   Map     •     F6 / Esc   Close")
+	text_at(164,36,"Tab  Group    •    P  Ping    •    V  Map    •    Esc  Close")
+	draw_rect(ROOM_BUTTON,Color("645035"))
+	Art.label(self,ROOM_BUTTON.get_center(),"D   Item world",MINT,15)
 	first = clampi(first,maxi(0,index-21),index)
 	for i in range(first,mini(entries.size(),first+22)):
 		var id: String = entries[i]
@@ -856,6 +873,8 @@ func draw_ally() -> void:
 	Art.prompt(self,Vector2(0,111),status if status!="" else "Keeps current HP   •   Esc to close",GOLD,13)
 
 func _draw() -> void:
+	if page==9:
+		return
 	if page==0:
 		if not field.opened and (not local_pings.is_empty() or (arena.coop!=null and not arena.coop.menu.opened and not arena.coop.pings.is_empty())):
 			draw_team_pings()

@@ -150,7 +150,8 @@ func sync() -> void:
 func blocked_by_site(p: Vector2) -> bool:
 	for key in field.local_sites(p,75):
 		var site: Dictionary = field.sites[key]
-		if site.has("radius") and p.distance_to(site.pos)<site.radius+14:
+		var radius: float = field.site_radius(site)
+		if radius>0 and site.wait<=0 and p.distance_to(site.pos)<radius+14:
 			return true
 	return false
 
@@ -223,11 +224,11 @@ func _draw() -> void:
 func wavelet(at_point: Vector2,index: int) -> void:
 	var t := fposmod(shimmer*0.41+index*0.618,1.0)
 	var fade := sin(t*PI)
-	var width := roundf(4+fade*12)
-	var p := (at_point+Vector2(t*14,4*sin(t*PI))).round()
+	var width := 4*roundf(1+fade*3)
+	var p := (at_point+Vector2(t*14,4*sin(t*PI))).snapped(Vector2.ONE*2)
 	draw_rect(Rect2(p,Vector2(width,2)),Color(0.84,0.98,0.80,fade*0.42))
-	draw_rect(Rect2(p+Vector2(-5,3),Vector2(width*0.5,2)),Color(0.69,0.94,0.81,fade*0.32))
-	draw_rect(Rect2(p+Vector2(3,6),Vector2(width,2)),Color(0.09,0.20,0.22,fade*0.24))
+	draw_rect(Rect2(p+Vector2(-6,4),Vector2(width*0.5,2)),Color(0.69,0.94,0.81,fade*0.32))
+	draw_rect(Rect2(p+Vector2(4,6),Vector2(width,2)),Color(0.09,0.20,0.22,fade*0.24))
 
 func ripples(indices: Array,region: Rect2) -> void:
 	for i: int in indices:

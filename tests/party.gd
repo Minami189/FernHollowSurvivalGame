@@ -99,7 +99,7 @@ func run() -> void:
 	check(g.order==2 and foe.life.current==48,"passive holds fire")
 	press(KEY_J)
 	archer._physics_process(0.016)
-	check(g.order==0 and foe.life.current==44,"follow and ranged attack")
+	check(g.order==0 and foe.life.current==41,"follow and ranged attack")
 	c.remove_child(foe)
 	c.enemies.erase(foe)
 	foe.queue_free()
@@ -199,5 +199,9 @@ func run() -> void:
 	active_archer.cooldown = 0.0
 	active_archer._physics_process(0.016)
 	check(stag.life.current<stag_hp,"ally attacks boss once player is inside arena")
+	g.restore_party(empty)
+	var hound = g.add_pet("burr",stag.position+Vector2(20,0))
+	hound._physics_process(0.016)
+	check(stag.stunned==1.0 and stag.boss.room.state.get("bell_stun",false),"Spine Hound stuns boss for one second")
 	world.free()
 	quit(int(failed))

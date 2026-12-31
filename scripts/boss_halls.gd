@@ -192,29 +192,29 @@ func ladder(p: Vector2,down: bool) -> void:
 		var wood := Color("bd7243").lerp(depth,fade)
 		var light := Color("ffcb7a").lerp(depth,fade)
 		for side in [-1,1]:
-			var x: int = 17*side
-			draw_rect(Rect2(x+1,y+3,9,12),Color("0b1435",0.4*(1-fade)))
+			var x: int = 18*side
+			draw_rect(Rect2(x+2,y+4,10,12),Color("0b1435",0.4*(1-fade)))
 			draw_rect(Rect2(x-4,y,8,12),edge)
 			draw_rect(Rect2(x-2,y,4,12),wood)
 			draw_rect(Rect2(x-2,y,2,10),light)
 			if step==0:
-				draw_rect(Rect2(x-5,y-12,10,14),edge)
-				draw_rect(Rect2(x-3,y-10,6,10),wood)
+				draw_rect(Rect2(x-6,y-12,12,14),edge)
+				draw_rect(Rect2(x-4,y-10,8,10),wood)
 				draw_rect(Rect2(x-4,y-12,8,4),Color("e4faff"))
-		draw_rect(Rect2(-21,y+2,42,8),edge)
-		draw_rect(Rect2(-19,y+3,38,4),wood)
-		draw_rect(Rect2(-19,y+3,38,2),light)
+		draw_rect(Rect2(-22,y+2,44,8),edge)
+		draw_rect(Rect2(-20,y+4,40,4),wood)
+		draw_rect(Rect2(-20,y+4,40,2),light)
 		for side in [-1,1]:
-			draw_rect(Rect2(17*side-1,y+4,2,2),edge)
+			draw_rect(Rect2(18*side-2,y+4,2,2),edge)
 	if down:
-		draw_rect(Rect2(66,-39,10,47),Color("442937"))
-		draw_rect(Rect2(68,-39,4,45),Color("b47349"))
-		draw_rect(Rect2(25,-55,92,29),Color("512936"))
-		draw_rect(Rect2(27,-53,88,25),Color("983e34"))
-		draw_rect(Rect2(28,-55,61,3),Color("e5ffff"))
-		draw_rect(Rect2(85,-54,6,6),Color("c4e9fc"))
+		draw_rect(Rect2(66,-40,10,48),Color("442937"))
+		draw_rect(Rect2(68,-40,4,46),Color("b47349"))
+		draw_rect(Rect2(24,-56,92,30),Color("512936"))
+		draw_rect(Rect2(26,-54,88,26),Color("983e34"))
+		draw_rect(Rect2(28,-56,60,4),Color("e5ffff"))
+		draw_rect(Rect2(86,-54,6,6),Color("c4e9fc"))
 		for x in [30,110]:
-			draw_rect(Rect2(x,-42,3,3),Color("f6b472"))
+			draw_rect(Rect2(x,-42,4,4),Color("f6b472"))
 		draw_string(ThemeDB.fallback_font,Vector2(25,-35),"DANGER",HORIZONTAL_ALIGNMENT_CENTER,92,15,Color("ffdf92"))
 	draw_set_transform(Vector2.ZERO)
 

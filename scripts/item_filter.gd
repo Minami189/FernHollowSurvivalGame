@@ -23,7 +23,7 @@ func accepts(id: String,words := "",ready := false) -> bool:
 		category = 2
 	elif id in Atlas.FLORA or id.begins_with("ally_"):
 		category = 3
-	elif id in Atlas.KITS or id=="post":
+	elif id in Atlas.KITS or id in ["post","light_wire"]:
 		category = 4
 	return category==tab
 

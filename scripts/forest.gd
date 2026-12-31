@@ -26,6 +26,7 @@ func testing_enabled() -> bool:
 	return OS.has_feature("editor") and OS.is_debug_build() and enable_tools
 
 var obstacles: Dictionary = {}
+var grass_roots := StaticBody2D.new()
 var scenery: Dictionary = {}
 var tree_wind := ShaderMaterial.new()
 var wet_tree := ShaderMaterial.new()
@@ -38,11 +39,10 @@ func surface_at(point: Vector2) -> String:
 		return "wade"
 	return "dirt" if Atlas.trail_distance(point)<32 else "grass"
 
-const TREE_SIZE := 176.0
 const TREE_FOOT := Vector2(88,142)
 
 func anchor_scenery(sprite: Sprite2D,tree: bool) -> void:
-	sprite.scale = Vector2.ONE*(TREE_SIZE/sprite.texture.get_width() if tree else 2.0)
+	sprite.scale = Vector2.ONE*2
 	sprite.offset = -TREE_FOOT/sprite.scale if tree else Vector2(-18,-22)
 
 const FIRS = [
@@ -88,6 +88,7 @@ func _ready() -> void:
 	ruin.position = $Foraging.ruin_position
 	add_child(ruin)
 	var cooks := preload("res://scripts/cooks.gd").new()
+	cooks.name = "Cooks"
 	cooks.position = $Foraging.Gourmet.BOOK
 	add_child(cooks)
 	$Foraging.site_changed.connect(_sync_obstacle)
@@ -140,6 +141,19 @@ func _ready() -> void:
 	install_objects(solids)
 	$Foraging.scatter_resources()
 	expand(solids)
+	# A sword sweep can ignore grass roots while still stopping at other solids.
+	add_child(grass_roots)
+	for key in $Foraging.sites:
+		var site: Dictionary = $Foraging.sites[key]
+		if site.id=="stone" and scenery.has(key):
+			scenery[key].set_meta("variant",STONES.find(scenery[key].texture))
+			_sync_obstacle(key)
+		if site.id not in $Foraging.PLANTS:
+			continue
+		var root := CircleShape2D.new()
+		root.radius = $Foraging.site_radius(site)
+		obstacles[key] = _add_shape(grass_roots if site.id=="vine" else solids,root,Vector2.ZERO)
+		_sync_obstacle(key)
 	$Foraging.chunks.rebuild($Foraging.sites)
 	refresh_view()
 	if editing:
@@ -280,7 +294,13 @@ func refresh_view() -> void:
 func _sync_obstacle(key: String) -> void:
 	if obstacles.has(key):
 		obstacles[key].position = $Foraging.sites[key].pos if $Foraging.sites[key].pos != Vector2.INF else Vector2.ZERO
-		obstacles[key].disabled = $Foraging.sites[key].wait > 0
+		obstacles[key].disabled = $Foraging.sites[key].wait > 0 or not $Foraging.sites[key].pos.is_finite()
+		if not scenery.has(key):
+			$Foraging.refresh_art(key)
+			return
+		if scenery[key].has_meta("variant") and not obstacles[key].disabled:
+			var zone: int = $Foraging.scatter.region(obstacles[key].position)
+			scenery[key].texture = $Foraging.HABITATS[zone][2+int(scenery[key].get_meta("variant"))]
 		scenery[key].position = obstacles[key].position
 		var tree: bool = $Foraging.sites[key].id=="wood"
 		scenery[key].material = (wet_tree if tree else wet_rock) if Atlas.wading(obstacles[key].position) else (tree_wind if tree else still_art)

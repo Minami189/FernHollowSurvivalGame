@@ -162,8 +162,12 @@ func valid(data: Variant) -> bool:
 			types.append(TYPE_FLOAT)
 		if row is Array and row.size()==13 and row[0] in Atlas.CONTAINERS:
 			types.append(TYPE_STRING)
-		if row is Array and row.size()==13 and row[0]=="post":
+		if row is Array and row.size() in [13,14] and row[0]=="post":
 			types.append(TYPE_BOOL)
+			if row.size()==14:
+				if not row[13] is Vector2 or not Atlas.BOUNDS.has_point(row[13]) or row[13]==row[1]:
+					return false
+				types.append(TYPE_VECTOR2)
 		if not matches_row(row,types) or not like(row[9],initial.field.garden[0][9]) or row[0] not in preload("res://scripts/plant.gd").HP or not Atlas.BOUNDS.has_point(row[1]):
 			return false
 	if not field.get("read_items",{}) is Dictionary:

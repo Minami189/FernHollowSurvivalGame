@@ -53,7 +53,7 @@ static func beam_pulse() -> AudioStreamWAV:
 	sound.data = pcm
 	return sound
 
-const ALLY_PITCH := {"hound_roll":0.76,"coal_bite":1.38,"sun_cast":1.24,"shell_hit":0.72}
+const ALLY_PITCH := {"hound_roll":0.76,"coal_bite":1.38,"sun_cast":1.24,"shell_hit":0.72,"silk_reflect":1.55}
 # Short, dry impacts. Door hinges bend in opposite directions and latch
 # at different ends of the swing.
 static func structure_sound(kind: String) -> AudioStreamWAV:
@@ -96,6 +96,7 @@ static var SOUNDS := {
 	"sun_cast":preload("res://assets/sounds/bud_charge.wav"),
 	"shell_hit":preload("res://assets/sounds/burr_snap.wav"),
 	"bell_ghost":spirit_bell(),
+	"silk_reflect":spirit_bell(),
 	"trumpet":preload("res://assets/sounds/trumpet.wav"),
 	"wolf_rage":preload("res://assets/sounds/wolf_rage.wav"),
 	"frost":preload("res://assets/sounds/frost.wav"),
@@ -214,13 +215,16 @@ func _exit_tree() -> void:
 	for voice in voices.values()+remote_voices.values():
 		voice.stop()
 
+func silk_flash(point: Vector2) -> void:
+	_plant_effect("silk_reflect",point+Vector2.UP*6,Color("73ffcf"))
+
 func _plant_effect(cue: String, point: Vector2, tint: Color) -> void:
 	var distance := point.distance_to(field.player.position)
 	if distance>=620 or DisplayServer.get_name()=="headless":
 		return
 	var voice: AudioStreamPlayer = voices[cue]
 	# Group simultaneous area hits into a single sound.
-	if not voice.playing or voice.get_playback_position()>0.08:
+	if cue=="silk_reflect" or not voice.playing or voice.get_playback_position()>0.08:
 		_sound(cue,linear_to_db(1.0-smoothstep(80.0,620.0,distance)))
 	if cue in ["bud_charge","witch_beam","hound_roll","coal_bite","sun_cast"]:
 		return

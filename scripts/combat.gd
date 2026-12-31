@@ -293,13 +293,14 @@ func update_grid() -> void:
 		$"../Waters".mark_grid(grid,hunt_blocks)
 		get_parent().highlands.mark_grid(grid,hunt_blocks)
 		for site in field.sites.values():
-			if not site.has("radius") or site.wait > 0:
+			var radius: float = field.site_radius(site)
+			if radius<=0 or site.wait > 0 or not site.pos.is_finite():
 				continue
 			var center := Vector2i((site.pos/CELL).floor())
 			for x in range(center.x-2,center.x+3):
 				for y in range(center.y-2,center.y+3):
 					var cell := Vector2i(x,y)
-					if grid.is_in_boundsv(cell) and grid.get_point_position(cell).distance_to(site.pos) < site.radius+16:
+					if grid.is_in_boundsv(cell) and grid.get_point_position(cell).distance_to(site.pos) < radius+16:
 						grid.set_point_solid(cell)
 						hunt_blocks.append(Rect2i(cell,Vector2i.ONE))
 		walls = []
@@ -354,8 +355,8 @@ func path(start: Vector2, end: Vector2,partial := true) -> PackedVector2Array:
 	grid.set_point_solid(from,was_solid)
 	return route.slice(1)
 
-func clear_path(start: Vector2, end: Vector2) -> bool:
-	var query := PhysicsRayQueryParameters2D.create(start,end,1)
+func clear_path(start: Vector2, end: Vector2, ignore: Array[RID] = []) -> bool:
+	var query := PhysicsRayQueryParameters2D.create(start,end,1,ignore)
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
 func boss_hit(body: CharacterBody2D,amount: float,source: Vector2,attacker: String,effect: String) -> void:
@@ -381,7 +382,15 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 		coop.damage(player,amount,source,attacker,knockback)
 		return
 	var w := implants.held(self)
-	if w.get("implant")=="silk" and amount>0 and source.is_finite() and randf()<implants.odds(w,0.12):
+	if w.get("implant")=="silk" and amount>0 and source.is_finite() and randf()<implants.odds(w,0.20):
+		$"../Effects".silk_flash(player.position)
+		if coop!=null:
+			coop.send_silk_flash(player.position)
+		var reflected := amount*implants.scale(w,"Potency")
+		for plant in garden.plants:
+			if plant.wild and plant.position.is_equal_approx(source):
+				garden.damage(plant,reflected)
+				return
 		var nearest: Node2D
 		var best := INF
 		for foe in enemies:
@@ -390,9 +399,9 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 				best = dist
 				nearest = foe
 		if nearest:
-			garden.plant_effect.emit("grass_spell",nearest.position,Color("a2f074"))
-			strike(nearest,amount*implants.scale(w,"Potency"))
-			return
+			strike(nearest,reflected)
+		# A projectile can outlive its attacker. The block still succeeds.
+		return
 	var armored: bool = field.armor>0
 	if not survival.damage(amount*pow(0.88,trials.levels.get("Bark",0))*garden.damage_factor(player.position)*(0.65 if armored else 1.0),"Overcome by "+attacker):
 		return
@@ -405,6 +414,34 @@ func hurt_player(amount: float, source := Vector2.INF, attacker := "briars",knoc
 	player.recoil = (source.direction_to(player.position) if source.is_finite() and source != player.position else -player.aim)*(320 if knockback else 210)
 	attacked.emit("thump")
 
+static func sun_key(target: Node2D) -> String:
+	return "plant"+str(target.position) if target is StaticBody2D else str(target.name)
+
+func sun_targets() -> Dictionary:
+	var marks := {}
+	for sun in implants.suns:
+		if sun.left>0 and is_instance_valid(sun.target):
+			marks[sun_key(sun.target)] = sun.left
+	for pet in garden.allies:
+		if pet.kind=="flare" and pet.remaining>0 and pet.focus!="":
+			marks[pet.focus] = maxf(marks.get(pet.focus,0.0),pet.remaining)
+	return marks
+
+func sun_multiplier(target: Node2D) -> float:
+	# Overlapping marks share one vulnerability until the last mark expires.
+	for sun in implants.suns:
+		if sun.left>0 and is_instance_valid(sun.target) and sun.target==target:
+			return 1.5
+	var key := sun_key(target)
+	for pet in garden.allies:
+		if pet.kind=="flare" and pet.remaining>0 and pet.focus==key:
+			return 1.5
+	if coop!=null and coop.host:
+		for id in coop.roster:
+			if id!=1 and coop.roster[id].get("sun_until",{}).get(key,0)>Time.get_ticks_msec():
+				return 1.5
+	return 1.0
+
 func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source := Vector2.INF, scaled := false, bell_hit := false, attacker: Node2D = null) -> void:
 	if enemy not in enemies:
 		return
@@ -416,9 +453,10 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		var slot: int = garden.allies.find(attacker)
 		var origin := {"slot":slot,"kind":attacker.kind} if slot>=0 else {}
 		coop.request("bell_hit" if bell_hit else "hit",str(enemy.name),enemy.position,amount,origin)
-		enemy.life.current = maxf(0,enemy.life.current-amount)
+		enemy.life.current = maxf(0,enemy.life.current-amount*sun_multiplier(enemy))
 		enemy.flash = 0.5
 		return
+	amount *= sun_multiplier(enemy)
 	var before_hit: float = enemy.life.current
 	if not enemy.life.hit(Vitality.Team.PLAYER,amount):
 		return
@@ -428,8 +466,9 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		if enemy.boss.damage_roll(enemy,before_hit-enemy.life.current):
 			$"../Effects".world_sound("ice_hit",enemy.position)
 	enemy.hit_stop = 0.0 if enemy.boss else 0.1
-	if bell_hit:
-		enemy.stunned = maxf(enemy.stunned,1.0)
+	var rolling_hit: bool = attacker is CharacterBody2D and attacker.get("kind")=="burr"
+	if bell_hit or rolling_hit:
+		enemy.stunned = maxf(enemy.stunned,1.6 if rolling_hit and not enemy.boss else 1.0)
 		if enemy.boss:
 			enemy.boss.room.state.bell_stun = true
 			enemy.velocity = Vector2.ZERO
@@ -453,6 +492,8 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		attacked.emit("growl")
 	# Only a direct hit broadcasts. Receiving an alert never broadcasts again.
 	for other in enemies:
+		if enemy.species in ["chicken","crab"] and other.species==enemy.species and enemy.position.distance_squared_to(other.position)<=190*190:
+			other.flee_from(player)
 		if not other.boss and not other.neutral() and enemy.position.distance_squared_to(other.position)<=60*60:
 			other.provoke(player,coop.bodies.find_key(player) if coop!=null and player_hit else 0)
 	if enemy.life.current <= 0:
@@ -631,6 +672,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		held = false
 		if event.pressed and not field.opened:
 			var id: String = field.bag.slots[field.selected].get("id","")
+			if id=="light_wire":
+				return
 			if id in Pack.HEAL or (id!="" and Pack.CATALOG[id].nutrition>0):
 				field.eat()
 				get_viewport().set_input_as_handled()

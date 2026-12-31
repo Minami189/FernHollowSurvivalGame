@@ -6,13 +6,13 @@ module.exports=function({start,save,rect,line,oval}){
   ['39252a','553134','784238','a96041','9e5739','c47642','edaa57'],
   ['40302c','614c42','806353','a78667','7d743e','a89a51','cdba69']
  ]
- for(let zone=0;zone<4;zone++)for(let variant=0;variant<3;variant++){
+ for(const low of [false,true])for(let zone=0;zone<4;zone++)for(let variant=0;variant<3;variant++){
   let seed=104+variant*79
   const rand=n=>Math.floor((seed=seed*16807%2147483647)*n/2147483647)
   const c=palettes[zone]
   start(64,68)
-  oval(31,53,30,12,'352424',.32)
   function rock(cx,cy,w,h){
+   if(low){cx=32+Math.round((cx-32)*.79);w=Math.round(w*.8);h=Math.round(h*.62)}
    const lean=rand(9)-4
    for(let x=-w;x<=w;x++){
     const u=x/w
@@ -26,6 +26,7 @@ module.exports=function({start,save,rect,line,oval}){
      const crack=(x+Math.round(y*.12+Math.cos(y*.26))+100)%11
      if(crack<2&&y>lip+rand(7))tone--
      if(y===lip+1)tone=1
+     if(y>lip+2 && y<foot-5 && crack===2 && x<lean)tone=3
      if(y<=lip)tone=y>lip-3?4:x<lean?6:5
      if(y<lip-1&&rand(21)==0)tone=5
      if(y==foot||y==top||Math.abs(x)==w)tone=0
@@ -48,9 +49,9 @@ module.exports=function({start,save,rect,line,oval}){
   rock(48,53,13,24+rand(9))
   rock(30,57,11,13+rand(6))
   for(let i=0;i<12;i++){
-   let x=7+rand(49),y=59+rand(5)
+   let x=low?12+rand(40):7+rand(49),y=59+rand(5)
    rect(x,y,3,2,c[1]);rect(x,y,2,1,c[3])
   }
-  save('crag'+zone+'_'+variant)
+  save((low?'ledge':'crag')+zone+'_'+variant)
  }
 }

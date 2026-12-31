@@ -308,8 +308,14 @@ func hold(id: String,step: float) -> void:
 		if (combat.slash if peer_state.is_empty() else remote_swing)>0:
 			angle += side*(1.1-(combat.slash if peer_state.is_empty() else remote_swing)*11)
 	var grip := Vector2(6*side,-6) if weapon else Vector2(3*side,-3)
-	draw_set_transform(hand+grip.rotated(angle),angle,Vector2(side,1)*(0.94 if weapon else 0.69))
-	Icons.paint(self,id)
+	if Icons.separate_hand_art(id):
+		draw_set_transform(hand+grip.rotated(angle),angle,Vector2(side,1)*(0.94 if weapon else Icons.HAND_SCALE))
+		Icons.paint(self,id)
+	else:
+		# Keep small pickups visible above the fingers, at their world size.
+		var lift := maxf(5,Icons.pickup_rect(id).size.y*0.4)
+		draw_set_transform(hand+Vector2(3*side,-lift).rotated(angle),angle,Vector2(side,1))
+		Icons.pickup(self,id,false)
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(hand-Vector2(4,3),Vector2(8,7)),PALETTE.b)
 	draw_rect(Rect2(hand-Vector2(2,1),Vector2(5,4)),PALETTE.h)

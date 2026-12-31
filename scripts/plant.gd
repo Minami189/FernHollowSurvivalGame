@@ -15,6 +15,7 @@ var hp: float
 var fuel := 0.0
 var chest_id := ""
 var post_on := true
+var wire_from := Vector2.INF
 const PRODUCTION_INTERVAL := 120.0
 var combat_left := 0.0
 var production_left := PRODUCTION_INTERVAL
@@ -273,7 +274,7 @@ func _draw() -> void:
 	var ink := Color("763e31") if wild else Color("374931")
 	var wet := Atlas.wading(global_position)
 	if not wet:
-		draw_rect(Rect2(-17,3,34,7),Color("44332756"))
+		draw_rect(Rect2(-14,2,28,5) if kind=="plant_box" else Rect2(-17,3,34,7),Color("44332756"))
 	match kind:
 		_ when kind in Atlas.FLORA:
 			if kind=="burr":
@@ -292,44 +293,18 @@ func _draw() -> void:
 					var spark := Vector2(side*20,-28+roundf(sin(motion*7+side)*3))
 					draw_polyline(PackedVector2Array([spark,spark+Vector2(4,-5),spark+Vector2(5,-2),spark+Vector2(9,-7)]),Color("bcffff"),2)
 		"plant_box":
-			draw_set_transform(Vector2(0,-12),0,Vector2.ONE*1.5)
+			draw_set_transform(Vector2(0,-8))
 			preload("res://scripts/icons.gd").paint(self,kind)
 			draw_set_transform(Vector2.ZERO)
 		"kitchen_kit":
-			draw_set_transform(Vector2(1,-8),0,Vector2(1.25,1.25))
-			preload("res://scripts/icons.gd").paint(self,"kitchen_kit")
-			draw_set_transform(Vector2.ZERO)
+			preload("res://scripts/station_art.gd").paint(self,kind)
 			for i in 3:
 				var t := fposmod(motion*0.65+i/3.0,1.0)
 				draw_rect(Rect2(-7+5*i+sin(t*6)*2,-20-t*13,3,3),Color(1,0.95,0.8,0.6*(1-t)))
 		"bench_kit","lab_kit","chest_kit":
-			var lab := kind=="lab_kit"
-			var chest := kind=="chest_kit"
-			var tone := Color("52847b" if lab else "bc7542")
-			draw_rect(Rect2(-18,-21,36,24),Color("643929"))
-			draw_rect(Rect2(-16,-19,32,18),tone)
-			draw_rect(Rect2(-19,-14,38,3),ink)
-			draw_rect(Rect2(-15,-19,30,3),tone.lightened(0.35))
-			for x in [-14,10]:
-				draw_rect(Rect2(x,-10,4,15),Color("774632"))
-			if lab:
-				draw_rect(Rect2(-5,-32,10,13),Color("acf2b9"))
-				draw_rect(Rect2(-3,-36,6,5),ink)
-			elif chest:
-				draw_rect(Rect2(-3,-15,6,7),Color("ffcf69"))
-			else:
-				draw_rect(Rect2(-15,-27,5,7),ink)
-				draw_rect(Rect2(-16,-29,18,5),Color("dba967"))
+			preload("res://scripts/station_art.gd").paint(self,kind)
 		"post":
-			draw_rect(Rect2(-4,-34,8,38),ink)
-			draw_rect(Rect2(-2,-32,4,34),Color("aa7949"))
-			draw_rect(Rect2(-12,-42,24,6),ink)
-			draw_rect(Rect2(-9,-45,18,5),ink)
-			draw_rect(Rect2(-7,-43,14,3),Color("c69460"))
-			draw_rect(Rect2(-11,-19,22,4),Color("ad7544"))
-			draw_rect(Rect2(-10,-36,20,19),ink)
-			draw_rect(Rect2(-8,-34,16,15),Color("ffd968" if powered else "9c8061"))
-			draw_rect(Rect2(-5,-32,8,8),Color("fffbc7" if powered else "d39c58"))
+			preload("res://scripts/station_art.gd").paint(self,"post_lit" if powered else "post")
 	if wild:
 		draw_colored_polygon(PackedVector2Array([Vector2(-5,-51),Vector2(5,-51),Vector2(0,-45)]),Color("e55242"))
 	if hp < maximum:

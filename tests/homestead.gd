@@ -229,6 +229,10 @@ func run() -> void:
 	quit()
 
 func free_area(c: Node,point: Vector2) -> bool:
+	# Navigation clearance alone does not guarantee that every wall can be built.
+	for offset in [Vector2(80,-40),Vector2(80,0),Vector2(80,40),Vector2(80,80),Vector2(40,80)]:
+		if not c.garden.valid(point+offset,"wall_kit") or c.garden.Atlas.flooded(point+offset):
+			return false
 	for x in range(-6,7):
 		for y in range(-6,10):
 			if c.grid.is_point_solid(Vector2i(point/20)+Vector2i(x,y)):

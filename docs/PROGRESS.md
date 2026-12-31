@@ -504,3 +504,26 @@ Night hunts beyond 800 units use one background path search at a time on a separ
 - One extra axe hit clears the stump and releases its building footprint. It costs one durability and gives no extra wood. Clearing persists until the normal regrowth timer relocates the tree.
 - Delete returns the matching kit for all buildings, including the initial fire, floors, walls, doors and posts. Remaining fuel and the post switch travel with the kit. Contents spill separately. Enemy destruction still destroys walls.
 - Run tests/recovery.gd and tests/chest_storage.gd for recovery and persistence. In co-op, a guest should be able to clear a stump and dismantle a workbench with the host seeing one kit.
+
+The Plant Box uses a smaller sprite and shadow. Its shaded 240-unit collection circle follows the placement preview and appears when hovering a placed box. Verify both states in tests/plant_box.gd.
+
+### Crafting, station art and scenery
+
+- Workbench, chest and deconstructor have dedicated pixel sprites. Inventory, hotbar, storage, recipe slots and ground pickups use native sprite dimensions with transparent padding excluded for centering. Slot limits only shrink art that exceeds its bounds. Verify all items with tests/catalog_ui.gd.
+- Select a highlighted ingredient or mixer input to see its unlocked recipe. Previous recipe returns to the prior selection and filter. Crafting still checks the nearby station, tutorial, materials and inventory space.
+- Terrain, water, trees, boulders, crags, grass and work stations use two world units per source pixel. Low ledges have their own silhouettes. Fiber grass uses the original bramble sprite with its original height and mirror variations. Regenerate with node tools/foliage.cjs and the terrain workflow in ATLAS.md. Keep the map editor brush preview at the same density.
+- Mineable stone samples each destination pixel to avoid gaps where the rock face tilts. tests/catalog_ui.gd checks all three rock silhouettes for enclosed transparency.
+- Sprite outlines use dark foliage, bark, rock or ice colors on exposed pixels. Bake the contour before the translucent shadow so shadows never have outlines.
+- Static contact shadows return on dry ground. Removed directional lighting and the video toggle. Wind, waterline tint, nighttime darkness and light radius gameplay remain independent. Run tests/catalog_ui.gd for density checks and tests/sun_bench.gd with --disable-vsync for a rendered movement sample in the clearing and near the swamp boss.
+
+### Light Wire
+
+- Craft three Light Wires at the workbench from one cord and one Light Plant matter. Select wire and click a Plant Box or post, then the receiving post. Each link costs one wire per 120 world units rounded up. The preview shows required and available wire. While holding wire, right-click to cancel, or right-click a post without an active preview to reclaim its input.
+- The host checks connected boxes once a second. Each Light Plant matter adds 60 seconds, distributed nearest in the chain first up to 120 seconds per post. Partial units carry forward to downstream posts. No matter is spent until at least 60 seconds fit across the network. Manually switched-off posts stay off. Moving or dismantling a node drops its connected wires.
+- Test crafting, priority, recovery and persistence with tests/light_wire.gd. Run tests/wire_coop.gd in separate local host and guest profiles to check guest wiring and host fueling.
+
+### Field resources and wildlife
+
+- Light posts have a copper lantern, with blue glass when unlit and a gold core when lit. Fiber grass and berry bushes block movement at the roots (6 and 19 world units). Passing within 36 units bends grass, which settles over 0.46 seconds. Harvest disables collision and regrowth moves it.
+- Plains use the original fiber grass. Swamp foliage, snow caps and cinder-colored variants use the resource's current biome, including after regrowth. Run tools/foliage.cjs to regenerate the sprites. Check tests/foliage_contact.gd for root collision and movement.
+- Chickens and crabs wander until damage makes them and same-species neighbors within 190 units flee for three seconds at 85% of player speed. Fatal hits also alarm the group. Check tests/gourmet.gd.

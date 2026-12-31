@@ -117,10 +117,8 @@ func shortcuts(ui: Control,field: Node) -> void:
 			badge(ui,box.get_center()+Vector2(13,-13))
 			break
 
-func icon(ui: Control,id: String,p: Vector2,scale: float,revealed := false) -> void:
-	ui.draw_set_transform(ui.origin()+p,0,Vector2.ONE*scale)
-	Icons.paint(ui,id,false,Color.WHITE if revealed or ui.field.crafting.discovered.has(id) else Color.BLACK)
-	ui.draw_set_transform(ui.origin())
+func icon(ui: Control,id: String,p: Vector2,revealed := false) -> void:
+	Icons.ui(ui,id,p,false,Color.WHITE if revealed or ui.field.crafting.discovered.has(id) else Color.BLACK)
 
 const PAPER := Color("f2deb0")
 const RUST := Color("864523")
@@ -182,7 +180,7 @@ func gourmet_page(ui: Control,mouse: Vector2) -> void:
 			select_dish(field,id)
 		var box := meal_row(i)
 		ui.draw_rect(box,Color("885333" if id==dish else "66422f" if box.has_point(mouse) else "51392c"))
-		icon(ui,id,box.position+Vector2(23,19),1.15,true)
+		icon(ui,id,box.position+Vector2(23,19),true)
 		text(ui,78,140+i*42,Pack.CATALOG[id].title,15,Art.CREAM)
 		for option in pot.options(id):
 			if pot.can_pay(field.bag,option):
@@ -198,7 +196,7 @@ func gourmet_page(ui: Control,mouse: Vector2) -> void:
 		return
 	variation %= rows.size()
 	var price: Dictionary = rows[variation]
-	icon(ui,dish,Vector2(430,68),2.0,true)
+	icon(ui,dish,Vector2(430,68),true)
 	text(ui,477,56,Pack.CATALOG[dish].title,19,Art.INK,260)
 	text(ui,477,82,Pack.description(dish),15,OLIVE)
 	ui.draw_line(Vector2(401,104),Vector2(742,104),Color("bb8950"),1)
@@ -213,7 +211,7 @@ func gourmet_page(ui: Control,mouse: Vector2) -> void:
 			var x := tile.position.x+20
 			for key in option:
 				for unit in option[key]:
-					icon(ui,key,Vector2(x,tile.get_center().y),0.92,true)
+					icon(ui,key,Vector2(x,tile.get_center().y),true)
 					x += 33
 			if not ready:
 				ui.draw_rect(tile.grow(-3),Color("e6c99755"))
@@ -226,7 +224,7 @@ func gourmet_page(ui: Control,mouse: Vector2) -> void:
 		var count: int = field.bag.total(key)
 		var x := 458+i*113
 		var y := 148 if rows.size()>1 else 218
-		icon(ui,key,Vector2(x,y),0.92 if rows.size()>1 else 1.65,true)
+		icon(ui,key,Vector2(x,y),true)
 		var title: String = Pack.CATALOG[key].title.trim_suffix(" Meat")
 		var line := "%s %d/%d"%[title,count,price[key]]
 		ui.draw_string(ThemeDB.fallback_font,Vector2(x-55,y+(29 if rows.size()>1 else 46)),line,HORIZONTAL_ALIGNMENT_CENTER,110,12,OLIVE if count>=price[key] else RUST)
@@ -287,7 +285,7 @@ func draw_book(ui: Control) -> void:
 		ui.draw_rect(box,Color("966337") if selected==id else (Color("735441") if hover else Color("51392c") if known.has(id) else Color("614e3d")))
 		if selected==id or hover:
 			ui.draw_rect(box,Art.BRASS,false,2)
-		icon(ui,id,box.get_center(),1.15)
+		icon(ui,id,box.get_center())
 		if known.has(id) and not field.read_items.has(id):
 			badge(ui,box.position+Vector2(39,6))
 	if ids.is_empty():
@@ -308,7 +306,7 @@ func draw_book(ui: Control) -> void:
 		paragraph(ui,298,"Select a discovery to see where to find it and what it makes. Gold marks show unread entries.")
 		return
 	ui.draw_circle(Vector2(431,65),32,Color("dcb980"))
-	icon(ui,selected,Vector2(431,65),1.8)
+	icon(ui,selected,Vector2(431,65))
 	text(ui,479,54,"FIELD NOTES",12,RUST)
 	text(ui,479,80,Pack.CATALOG[selected].title,19,Art.INK,265)
 	ui.draw_line(Vector2(401,108),Vector2(742,108),Color("bb8950"),1)
@@ -332,7 +330,7 @@ func draw_book(ui: Control) -> void:
 		var result := Rect2(397,y-19,351,40)
 		var revealed := revealed_recipe(row,known)
 		ui.draw_rect(result,Color("d7b070") if known.has(row[0]) and result.has_point(mouse) else Color("e2c690"))
-		icon(ui,row[0],Vector2(419,y),1.0,revealed)
+		icon(ui,row[0],Vector2(419,y),revealed)
 		if not revealed:
 			text(ui,443,y+5,"Undiscovered",13,RUST)
 			continue

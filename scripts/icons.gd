@@ -2,17 +2,22 @@ extends RefCounted
 
 # Each material has a separate contour color, including stems and tool handles.
 const ART := {
+	"light_wire":["        WHH ","   HHyy HyH ","  Hy  oyby  "," Hy HHyyyo  "," HyHy  oyyo "," HyHy HHyyyo"," oyHyHy  oyo","  oyHy   Hy ","   oyHHHHyo ","    oyyyoo  "," WHHy       "," HyH        "],
+	"quill":["     ww","    wcc","   wcd","  wcd"," ccg","sg","y"],
+	"plate":[" gggg ","gwsssg","gsggsd","gswwsd"," gssd","  gg"],
+	"crown":["W  W  W","HyHyHyH","yHHHHHy"," oyyyo"," ooooo"],
+	"pearl":["   uuUU  ","  uUWWWU "," uWWUUtUU"," uWtttttU"," uUtttccu"," mutccdum","  mmuuum ","   mmmm  "],
+	"cinder":["     Y   ","    YH   ","  Y YHy  "," yHYYWHy ","yHHHHHYyo","oYbbHYbbo"," bonbbon ","  nnnnn  "],
 	"chest_kit":["  jjjjjjjjj  "," eywwyyyywwye"," oyssyyyyssyo"," oegggeeegggo","nnnnnHHHnnnnn"," oessHyHsseeo"," obssnynssbbo"," oeooeeeoeeeo"," bnggnnnggnnb","  nn     nn  "],
 	"bench_kit":["       sww   "," jjjj  gs    "," oonn  eo   s"," ob    eo  sg","jjjjjjjjjjjjj","eeyeeeyeeeeye","nnonnnnnnnonn"," bo       ob "," bojjjjjjjob "," nobbbbbbbon "," nn       nn "],
 	"lab_kit":["     gsg     ","     tct     ","    tWtct    ","   tWllvct   ","   cvlvvvc   ","  gggsssggg  ","ttttttttttttt","cddcccccccddc","gggggsHsggggg"," dgcdddddcgd "," ng       gn "],
 	"plant_box":["   ll    ll  ","  lvvl  lvvl ","   vv llvv   "," ll vlvlv ll "," vllvvkvllvv ","jjjjjjjjjjjjj","oeeeoeeeoeeeo","nnnnnllvnnnnn"," beellvveeeb "," beeeveeeeeb "," nnnnnnnnnnn "],
 	"stone_wall":["wwwswwwswww","gggsgggsggg","sssssssssss","gsgggsgggsg","sssssssssss","gggsgggsggg","sssssssssss","gsgggsgggsg"],
-	"wall_kit":[" jb       jb "," jbejbejbejbe"," obeobeobeob "," obbbbbbbbbbo"," oeooeooeooe "," obeobeobeob "," sswsswsswss "],
+	"wall_kit":["j      j","ojjjjjjo","obobobob","oyyyyyyo","obobobob"],
 	"door_kit":["jjjjjjjjjjj","booooooooob","bojjbejjbob","bobeoebebob","boebebebWob","boebebebhob","bojjbbjjbob","boeeeeeeeob","ss       ss"],
 	"wood_floor":["jjjjjejjjjj","bbobboebbbb","ooooooooooo","jjjejjjjjjj","bbboebbbobb","ooooooooooo","jjjjjjjejjj","bbbbbbboebb"],
 	"stone_floor":["wwwwwswwwww","gggggsggggg","sssssssssss","wwswwwwwsww","ggsgggggsgg","sssssssssss","wwwwswwwwww","ggggsgggggg"],
 	"kitchen_kit":["         j   ","   sss  j    "," sswwwsjsss  ","ssggggggggss "," sgggggggs   "," sgggggggs   ","  sssssss    ","  j y y j    "," j yHWHy j   ","  ooooooo    "],
-
 	"sling":[" n       n "," ny     yn ","  no   on  ","  nngggnn  ","   nsssn   ","    nnn    ","    ny     ","    no     ","   ny      ","   no      "],
 	"splinter":["     y  h  y ","   nnonnonny "," ynjjjjjeeen "," nnnnooobbby ","  nobnnnnnn  "," nob  n      ","nbb          "],
 	"ice_blaster":["   t  t t    ","  ctctctctt  "," swwcccttccc "," ggdcctctttt ","  sggccccc   "," cd  g       "," dc          "],
@@ -20,41 +25,41 @@ const ART := {
 	"compass":["     yhy     ","   byhhhyy   ","  yhbbbbbhy  "," yhbddwddddy "," ybdddddrdby ","ybddddrrdddby","hwdddyhydddwh","ybddddycdddby"," ybddcddddby "," ybdcddwddby ","  yybbbbbby  ","   byhhhyy   ","     yyy     "],
 	"wrap":[" ww   ww "," whwwwhw ","  yyyyy  "," bbyhybb "," boohoob ","booohooob","bbbbbbbbb"],
 	"fire_kit":["    y    ","   yy  y "," y yhy y ","  yyhyy  ","  yhwhy  "," bbyhybb ","  obbbo  ","bbbo obbb"],
-	"post":["   bbb   ","  byhyb  ","  bhwhb  ","  byhyb  ","   bob   ","    b    ","    b    ","   bbb   "],
+	"post":["     H     ","    yyy    ","   csssg   ","  cssgggg  "," yHHHHHHHy ","  yHHWHHy  ","  yHWWWHy  ","  yHHWHHy  ","  oyyyyyo  ","    jez    ","    jez    ","   oyyyo   ","  sgggggg  "],
 	"cord":["  yyyy   "," yobbby  "," yo   by ","  yob by ","  byob y "," y  yoy  "," oy  bob ","  yyy ob "],
 	"ration":["  hhhhhh "," yoooyyyo"," byyyyyyb"," boyhhyob"," boyhhyob"," byyyyyyb","  bbbbbb "],
 	"melon":["  l l     ","  vll   vv"," lllvvvvll","llvlvvlll ","llvlvllv  "," lvvllv   ","  vvvv    "],
 	"pumpkin":["    vll   ","    v     "," yyoyyoyy ","yyooyyooyo","yyooyyooyo"," oooyyooo ","  bbbbbb  "],
 	"light_plant":["   hhh   ","  hwyyh  ","  hyyyh  ","   vvv   ","ll  v  ll"," vllvllv ","   vvv   "],
-	"glow":["      H","  H   H   H","     HWH","   HHWWWHH","  HHWWWWWYH","   HWWWWYY","HH HYWWYYH HH","    HYYYH","     HYH","  H   H   H","      H"],
-	"shell":["  h       h","  hyh  h hy","  yhhhhhhyb","  yoobbboyb","  hyoooooyb","  yhyyyyyob","   oyoyyob","    byyob","     bbb"],
-	"pulp":["     ppp","   pwwprrp","  prprrarrp"," pwrarrprrrp"," pprrrarrarp"," lppprrrrrrv"," vlppppppplv","  vlllllllv","   vvvvvvv"],
-	"nectar":["     bbb","     yyo","    cwwwc","     c d","    cwwcd","   cwwppcd","  cwpppprrd","  cwpprrrrd","  cprrrrrad","   draaaad","    ddddd"],
-	"silk":["   yhhhhhy","  oyyyyyyyo","   bsssssb","   swcwwws","   cwwwccs","   wwccwws","   ccwwwcs  w","   wwwccws s","   swwwwssw","  oyyyyyyyo","   obbbbbo"],
-	"sap":["   ll    ll","    vl  lv","     vvvv","      y","     yhyo","     yhyo","    yhyyob","   yhhyyoob","   yhyyooob","    oyoobb","     obbb"],
-	"barb":["          j","         je","       jjee","      jeez","    jjjeez","  jjjeeezz","     eznz","    jezn","   jez","  ez"," nz"],
-	"dew":["      t","      t","     tcc","    tcccC","   ttccCCd","  ttWccCCdd","  tWWccCCdd","  ctccCCddd","   cCCddtd","    ddddd"],
-	"chime":["     uuu","     u u","    uUUuu","   uUUUuum","   uUuuumm","   uUuuumm","  uUuuummmm","  UUUUUUuum"," ummmmmmmmmm","     hy","     yo"],
-	"ember":["        h","    y   yy","    yy  yho","   yhyoyhyo","  oywhyhyoo","  royyoyorr","   rbooorb","  nnnoonznn","  nzronnzrn","   nnrnorn","    nnnnn"],
-	"ray":["          H","   H     HWH","        HWH","       HWY","H     HWY  H","     HWY","    HWY","   HWY   H","  HWY"," HWY"," Y     H"],
+	"glow":["   H","   H","  HWH","HHWWWHH","  HWH","   H","   Y"],
+	"shell":["h    h","yhhhhb","hobbob","hyyyob"," oyob","  bb"],
+	"pulp":[" pppp","pwrarp","prarrp","lppppl"," vllv","  vv"],
+	"nectar":["  bb","  ww","  cd"," cwpc","cwprrd","cprrad"," dddd"],
+	"silk":["oyyyyo"," swws"," wccs"," ccwsw"," wwss","oyyyyo"],
+	"sap":["l   l"," vlv","  y","  hy"," yhyo","yhyyob"," ooob"],
+	"barb":["      j","    jje","   jez","jjjezz","  ezn"," jez","ez"],
+	"dew":["  t","  tc"," ttcC","tWccCd","ttCCdd"," CCdd","  dd"],
+	"chime":["  uu"," uUUu"," Uuum"," Uuum","Uuuumm","mmmmmm","  hy"],
+	"ember":["   h"," y yy"," yhyo","oywhyo","royoor"," nron","  nn"],
+	"ray":["      H","     HW","    HW","   HW","  HW"," HW","HY"],
 	"lab_core":["  sgggggs  "," ggwwwwwgg "," gclhhhvcg "," gvlwhhlvg "," gcvllvvcg ","  swgggws  ","   yoyoy   "],
-	"wing":["    wwww  ","  wwcccd  "," wcccdd   "," wccwwwww ","  ddcccccd","  dddcccd "," dd  ddd  "],
-	"carapace":["    ppp    ","  pprrrpp  "," prrra rrp "," prraaarrp "," arrraarra ","  arrrrra  ","   aaaaa   "],
-	"antler":["  w     w  ","  h w   h  ","  hyh  wy  ","   yy  hyhw","    y  yyh ","    yyyo   ","     oo    ","     b     "],
-	"veil":["   wwwww  ","  wcwccw  ","  wwwwccw "," cwcccwcc "," ccwccwd  "," cd ccwd  ","  d  cd   ","     d    "],
-	"fang":["  hhhhhhh ","  hwwhhyy ","  hhhhyy  ","  whhhy   ","  hhyy    ","  hyy     "," hy       "," h        "],
+	"wing":["  www"," wccd","wcddd","wcwww"," dcccd"," d dd"],
+	"carapace":["  pp"," prrp","prrarp","rraarr"," arra","  aa"],
+	"antler":["w    w","h w  h","hyh hyw"," yy yy","  yyo","   b"],
+	"veil":[" www","wcwcc","wwwccw","ccwcwd","cd cd"," d d"],
+	"fang":["hhhhh","hwhhy","hhyy","why","hy","h"],
 	"core":["  rrrr  "," rphhyr "," rahhyr ","  arra  ","   aa   "],
 	"caster":["       lll  ","    llvlhlv ","   vllyvllv ","  vlhrpvvv  ","  lvrarvv   ","  vllvv     ","  ovv       "," bo         ","bo          "],
 	"thorn":["          w ","        wlv ","       wllv ","      wllv  ","   l wllv   ","   lvllv    ","    vvvll   ","   ob  v    ","  ob        "," ob         "],
-	"husk":["  l      l  ","  vll  llv  ","   vvllvv   ","  rryyyrr   "," rryhhyrrr  "," arryyrraa  ","  aarraaa   ","   aaaaa    "],
+	"husk":["l    l"," vllv"," ryyr","ryhhyr","aryyra"," aaaa"],
 	"axe": ["       oo    ","      oo ss  ","     oo swss ","    bo swwws ","    obsswwwws","   ob  ssswws","  ob     sss "," ob          ","ob           ","b            "],
 	"pick":["   sswwss    ","  swssosss   "," sws oob ss  "," ss oo    ss "," s oo      s ","  oo         "," oo          ","oo           ","b            "],
-	"wood":["        oooo ","      ooyyyob","     oyyobbob","    oyyoobbob","   oyyoobbbb ","  yyyyobbb   "," yhhhybb     "," yhoyhyb     "," yhoohy      "," byhhy       ","  bbb        "],
-	"stone":["    wwwww   ","   wwwsssg  ","  wwwssssgg "," wwswssssgg "," ssssss sggg"," gsssggggggg","  ggggggggg "],
+	"wood":["     ooo","    oyyob","   oyoobb","  oyoobb"," yyyobb","yhhybb","yoyyb"," bbb"],
+	"stone":["  www"," wsssg","wwsssgg","ssssggg"," ggggg"],
 	"stick":["         hy","      b yo ","      oyo  ","     oyo   ","    oyo    "," b oyo     ","  yob      "," yo        ","ob         "],
 	"flint":["        c  ","       cc  ","      cwwc ","     cwwcd ","   ccwwccd ","  ccwwccdd "," ccwwccddd ","  ccccddd  ","   ddddd   "],
 	"vine":["       fii   ","      fi  i  ","     fi  ki  ","     i  ki fi","     kiffiii ","    jziiikk  ","   ejjnkkiif ","   nneznki   ","  jjeznn k   "," jjeejn      "," nejn        ","  nn         "],
-	"berries":["  lll   ll  ","  llll lll  ","    vlvlv   "," rrr vl rrr ","rprrr  rprrr","rrrrr  rrrrr"," raa rrr aa ","    rprrr   ","    rrrrr   ","     aaa    "],
+	"berries":[" ll  ll","  vlvl"," rp  rp","rprr rrr"," aa  aa","   rp","  rrr","   aa"],
 	"chest":[" ooyoooooyoo ","ooyhyoooyhyoo","bbbybbbbbybbb","oooyoooooyooo","bbbbbyyybbbbb","oooyoybyoyooo","bbbybyyybybbb","oooyooooooyoo","bbbbbbbbbbbbb"]
 }
 const MATERIALS := {
@@ -85,14 +90,88 @@ static func desaturated(id: String,texture: Texture2D) -> Texture2D:
 		gray[id] = ImageTexture.create_from_image(image)
 	return gray[id]
 
+# Scale the artwork by category while retaining the relative sizes within each group.
+const Atlas = preload("res://scripts/atlas.gd")
+const GROUND_SCALE := 1.25
+const HAND_SCALE := 0.69
+static var pickup_sizes := {}
+const UI_SCALE := 1.5
+const DROP_SCALE := 2.0
+static var drop_ids := {}
+static var bounds := {}
+
+static func ui_texture(id: String) -> Texture2D:
+	if id in Art.SHAPES:
+		return Art.sprite(id)
+	if not cache.has(id):
+		cache[id] = bake(id)
+	return cache[id]
+
+static func native_size(id: String) -> Vector2:
+	if not bounds.has(id):
+		ui_texture(id)
+		if id in Art.SHAPES:
+			bounds[id] = Art.visible_bounds[id]
+	return bounds[id].size
+
+static func ui_rect(id: String,center: Vector2,limit := 36.0) -> Rect2:
+	if drop_ids.is_empty():
+		for plant in Atlas.FLORA.values():
+			drop_ids[plant[1]] = true
+		for kind in Atlas.FAUNA:
+			if kind not in Atlas.GAME:
+				var enemy: Array = Atlas.FAUNA[kind]
+				drop_ids[enemy[1]] = true
+				drop_ids[enemy[2]] = true
+	var native := native_size(id)
+	var factor := DROP_SCALE if drop_ids.has(id) else UI_SCALE
+	var extent := (native*minf(factor,limit/maxf(native.x,native.y))).round()
+	return Rect2((center-extent*0.5).round(),extent)
+
+static func ui(canvas: CanvasItem,id: String,center: Vector2,missing := false,tint := Color.WHITE,limit := 36.0) -> void:
+	var tex := ui_texture(id)
+	var dest := ui_rect(id,center,limit)
+	canvas.draw_texture_rect_region(desaturated(id,tex) if missing else tex,dest,bounds[id],tint)
+
+static func separate_hand_art(id: String) -> bool:
+	var item: Resource = preload("res://scripts/pack.gd").CATALOG.get(id)
+	return id.begins_with("ally_") or id in ["compass","wrap","pick"] or (item!=null and (item.damage>0 or item.durability>0))
+
+static func paint_size(id: String,texture: Texture2D) -> Vector2:
+	var size := texture.get_size()
+	if id not in Art.SHAPES:
+		return size*(3 if id=="chest" else 2)
+	var longest := maxf(size.x,size.y)
+	var zoom := 28.0/longest if id in FOOD_AND_LOOT else minf(1.5,26.0/longest)
+	return (size*zoom).round()
+
+static func pickup_rect(id: String) -> Rect2:
+	if pickup_sizes.has(id):
+		return pickup_sizes[id]
+	var native := native_size(id)
+	var extent := (native*GROUND_SCALE).round()
+	if not separate_hand_art(id):
+		# Use the original held silhouette, excluding the transparent texture border.
+		var tex := ui_texture(id)
+		var held := native*paint_size(id,tex)/tex.get_size()*HAND_SCALE
+		extent = extent.max(held.round())
+	pickup_sizes[id] = Rect2((-extent*0.5).round(),extent)
+	return pickup_sizes[id]
+
+static func pickup(canvas: CanvasItem,id: String,wet: bool) -> void:
+	var rect := pickup_rect(id)
+	var texture := ui_texture(id)
+	if wet:
+		preload("res://scripts/atlas.gd").wet_sprite(canvas,texture,rect,bounds[id])
+	else:
+		canvas.draw_texture_rect_region(texture,rect,bounds[id])
+
 const FOOD_AND_LOOT := ["chicken_meat","boar_meat","crab_meat","roast_chicken","roast_boar","roast_crab","leech_sac","frost_eye","spines","fire_gill"]
 
 static func paint(canvas: CanvasItem, id: String, missing := false, tint := Color.WHITE, wet := false) -> void:
 	if id in Art.SHAPES:
 		var sprite := Art.sprite(id)
-		var fit := 28.0/maxi(sprite.get_width(),sprite.get_height())
-		var zoom := fit if id in FOOD_AND_LOOT else minf(1.5,26.0/maxi(sprite.get_width(),sprite.get_height()))
-		var extent := (sprite.get_size()*zoom).round()
+		var extent := paint_size(id,sprite)
 		if wet:
 			preload("res://scripts/atlas.gd").wet_sprite(canvas,sprite,Rect2((-extent/2).floor(),extent),Rect2(Vector2.ZERO,sprite.get_size()))
 			return
@@ -101,8 +180,7 @@ static func paint(canvas: CanvasItem, id: String, missing := false, tint := Colo
 	if not cache.has(id):
 		cache[id] = bake(id)
 	var texture: Texture2D = cache[id]
-	var scale := 3 if id == "chest" else 2
-	var size := texture.get_size()*scale
+	var size := paint_size(id,texture)
 	if wet:
 		preload("res://scripts/atlas.gd").wet_sprite(canvas,texture,Rect2((-size/2).floor(),size),Rect2(Vector2.ZERO,texture.get_size()))
 		return
@@ -136,4 +214,5 @@ static func bake(id: String) -> Texture2D:
 				var pixel := image.get_pixel(x,y)
 				if pixel.a>0:
 					image.set_pixel(x,y,color.darkened(1.0-pixel.v))
+	bounds[id] = Rect2(image.get_used_rect())
 	return ImageTexture.create_from_image(image)

@@ -21,144 +21,132 @@ const LEAVES := """
 .....ggvgg"""
 const SHAPES := {
 "gumbo": """
-...............j..j...
-...............Wj.y...
-..........vl...Wj.y...
-......joe.v...jWyoy...
-.....jWWeezzeeeywob...
-....jyyyezblgzbwwob...
-...noyyznzgeejjjyozn..
-..eozzzjjjebjWWjjjwb..
-..oyejjWyozzjoyyjjwo..
-..wWjoowbbvnzboyyywbo.
-.ewyozbbzvlzpezeoowjo.
-.eowbzjjjznbzznbbewWy.
-..zobzyWjozewyoznbjWy.
-..zpeoyyybzoWjobvebyw.
-...zzzzbnvzowobzvzzb..
-.....nzzgebzzzezzn....
-.......nzznzznn.......
-""",
+..w..........w
+.ow..w....w..wo
+.yw.oo....oo.wy
+oywooo....ooowyo
+.wwwo.....owww
+..oo.K....K.oo
+..boowwwwwwoob
+.dkbwyWyywwwbkd
+dkzowwwwwwwwozkd
+ckobbooooobbzoyk
+ktzwjzbvlbzwwzck
+dctobzvlgzzobtkd
+.dkcttttttttckd
+..dkkkkkkkkkkd
+...ddkkkkkkdd
+.....dddddd""",
 "afritada": """
-..........yyyw......
-.....li..yWWywo.....
-.....vpf.wwwwwo.....
-..yy.prrbowwwob.yl..
-.jWWyorrpboobbojyyo.
-.owyyboowyyorpoyywo.
-.ooworowyyywfpbwwor.
-..rblgowwwoopbjbor..
-..owwrrboorrbjWjol..
-.wjywoyyyywoyjjwovr.
-.owywoowwyywjwoorro.
-..booobowwwwobplgyw.
-..rrllroooobrrrowwo.
-...rvoobyjyyblrooo..
-....rppbwwwobvrrr...
-......bbroobbb......
-""",
+............WW
+...........jWW.W
+..........jWWWWW
+....wwww.oWW.jW
+..owyWWywoo
+.owyyyywwob.vll
+.owywwwoobglvg
+zowwwwoobb.pspp
+jbooooobb.rpfrpr
+jprbbbroorpprprj
+.woorppyoorrrroj
+.jywoobpowyyooj
+..WjjooooooyjW
+....eWjjjjWe
+......eeee""",
 "glazed_boar": """
-............vll....
-.......eeooe.lv.ll.
-.....eywobowwoevg..
-...eyooobowyyobrfp.
-..owobbroobbopprar.
-.owboooyobbwobrrab.
-.bywooobowojwobboz.
-.bobboowooobbboonz.
-.ewoorbbwoobrrozbn.
-.oyjyyrobbowobozn..
-..oysfjywrojwoznn..
-..bjsfssjjwowzbn...
-...zpfpssjyzobn....
-....zppffjzozn.....
-......zzjzzn.......
-""",
+......rrrrr
+....rppffpppr
+..rpfWWfpppprr
+.rpfppppprrppro
+.ppprrpprobrpro
+brrrjsrrwowrrob
+jsssssrjboowobb
+jsfffsfjzbowobn
+jsfppffszobbbbn
+jsfjWjfszboobn
+jsfppffszbbbn
+.jsfffsjbbnn
+..jjjjjnnn""",
 "stew": """
-...........ii.......
-......eez..vll......
-....oyyezwwvgezz....
-...oyWyoowogvzjjz...
-..eoyyozeoblvzejzo..
-..jeozjjbzglzzbowwo.
-.zeezeyezblveoboywo.
-.zwobbezzvgliwoobzz.
-.eoyzzooyvgzvobzjjz.
-.zbozoyjygozzzeejej.
-.zjyeoyywgoeowobezn.
-..bezbooezzbywzooww.
-..zowweezjjbozoyyww.
-...bwobeoyjebzowwon.
-....zzjzboboooezz...
-......nnzzzzzbn.....
-""",
+...........WW.WW
+............WWW
+....eeeee..jWW
+..eznnnznzoWj
+.zbfsssrnwwwoz
+.zsfpfsrooywwz
+.zfprrprnowwbz
+nzbobbbzryobbzn
+VnzywzpfprbzwnV
+VUnnnnnnnnnnnUV
+.VUUUUUUUUUUVV
+..VkkkkkkkkVV
+..VckkkkkkdVV
+...VkkkdddVV
+....VVVVVVV""",
 "mash": """
-...........iv.......
-......il..ilv...li..
-.....vilv.llg.lllv..
-......gvvvgvglvg....
-........affrapra....
-......afssfrfsfpr...
-....li.fppprppraaf..
-....vlpraaafsafpfpr.
-...rfrpfsfpfppsrprr.
-..rspaspffrrafpaavl.
-.ippparfarpfaaprglg.
-.lvrapprappparaavg..
-..gvaraararrragvg...
-...glvggaaggvvlv....
-......gvllvggg......
-""",
+....i.....ili
+.il.lv...ilvg
+.ivllv..lvvg
+..gvvvlvg.rpp
+...rppvg.pfppp
+..pfpfpr.rpprr
+..ppprrrpfppr
+.ilrrpfppppprli
+llvvppprrpppgvll
+gvllvrrpprgvlvvg
+.gvvlvvgvllvvg
+..ggvlllvvggg
+....ggvvggg
+......ggg""",
 "patties": """
-.............ilv....
-.........i..llv.ll..
-......yyyllyvvvllg..
-.....wWywwlyjyyoo...
-....wywoywwwowyywo..
-....ooooowooowowob..
-....bwoooooobbbob...
-...yjywyywyybbbo....
-..yWWyyowwywwwo.....
-.wywvwwyowyowwwv....
-.oywwoywlowwwwoo....
-.ooowwowowoyowob....
-..bowooooooobbb.....
-...bbobobbobb.......
-""",
+...........w..w
+.....l....ow.ow
+...illv...oyowo
+....vvglvioowob
+....yylvwwobo
+..wyWyyyywywo
+.owywyowywwwo
+.ooooowwoooob
+..bbbyyyyybbb
+..wyWyyygyywoo
+.owwygywwwwowo
+.booooowwwooob
+.glbbbbbbbbblvg
+llvvggvllvggvvll
+..ggggvvvvgggg""",
 "janzel": """
-..............WW....
-............jWWj....
-.....WW.....jW......
-.....jjW..ywwwwo....
-.......jywyyjywwo...
-.....wywjwWyywwwo...
-....wyWyowyywwwo....
-...owyywoywwwob.....
-...owwwoobboooyy....
-..vboooojyywwywwwo..
-.ilvgbboyWWywyywwo..
-..vlvgooyyywwwooojjW
-...gllvbwoooobb..jWW
-......ggbbb.........
-""",
+......WW.WW
+WW....WWWWW....WW
+.WW.W..jWj..W.WW
+.WWWW..jWj..WWWW
+..WW..owwwo..WW
+..jW.owyWWwo.Wj
+..owboyyywwobwo
+.oywobwwwwboowyo
+owyywobooobowyywo
+oyWywobbbobwyWywo
+oyywwoobboowwyywo
+.owwoobbbboowwwo
+..ooobboobboooo
+..gbbbboobbbbbg
+...glvvggvvlvg
+.....ggggggg""",
 "friendslee": """
-.............jj.....
-.........jj..WWj....
-.....jj..WW..jj.....
-.....WWj.jj.oywo....
-.....jjjowoooywo....
-....bywowwoooobo....
-...boyjoobobowobo...
-..bowwoooowwyooob...
-.ojwoobowwjwoobbb...
-.owobowwywooobopbo..
-.bobowwooobboofprz..
-.boowobboooofsspb...
-..owooboofsspppb....
-..bpppssssppprr.....
-...arpppppraa.......
-.....aaara..........
-""",
+.........jjjjjj
+........jsffpfsj
+.......jsfpjjpps
+.....jjjjjpfppfsb
+....jsfffsjsssjbb
+...jsppppfsjbbbn
+..jsfpjWjpfsbbn
+...jffpppfsbbn
+..jjjjjssjbbng
+.jsfffsjbbnglv
+jsspppfsjnglv
+sfpjWjpfsbgv
+sfppjppfsbg
+.jsfffsjbb
+..bbbbbbn""",
 "ally_witch": """
             uu
            umh
@@ -273,16 +261,13 @@ cTTTWTTTc
  c  T  c
     T""",
 "roast_crab": """
-.w.w.....w.w
-wy.ww...ww.yw
-wwywo...owyww
-.obbX...Xbbo
-..boywwwywbo
-.owyyWWWyywo
-..owyyyyywo
-.owwwyyywwwo
-o.owwooowwo.o
-..o.b...b.o""",
+w.w...w.w
+wyw...wyw
+.oX...Xo
+.oyyyyyo
+ooyWWwyoo
+.owyyywo
+o.o...o.o""",
 "cook_janzel": """
 .....WWW
 ..WWWWWWWWW
@@ -327,16 +312,13 @@ o.owwooowwo.o
 ...nn..nn
 ..nnn..nnn""",
 "crab_meat": """
-.w.w.....w.w
-ww.ow...wo.ww
-wwwwo...owwww
-.oooK...Kooo
-..bowwwwwwob
-.oowyywwwwoo
-..owwwwwwwo
-.obooyyyooobo
-o.owooooowo.o
-..o.b...b.o""",
+w.w...w.w
+owo...owo
+.oK...Ko
+.owwwwwo
+oowyywwoo
+.obooobo
+o.o...o.o""",
 "crab": """
 .ww.w.........w.ww.
 .wsww.........wwsw.
@@ -424,16 +406,18 @@ oy      ffpsWWWWWWsff
      f sssffsssf
     sf   sf   sf""",
 "sword": """
-        T
-       TU
-      TUV
-     TUV
- w  TUV
-  wTUV
-   wy
-  nw w
- n    w
-w""",
+...........T
+..........TU
+.........TUV
+........TUV
+.......TUV
+......TUV
+.w...TUV
+..w.TUV
+...wyy
+..nw.w
+.nz...w
+nz""",
 "seed_shot": """
     vlv
   vliillvvv
@@ -443,13 +427,11 @@ w""",
  zz  n
 zn""",
 "patch": """
-  vvvv
- vliilv
-viiWWilv
-viWWWWlv
-vilWWllv
- vlllvv
-  vvv""",
+.vlv
+vlWlv
+vWWWv
+vlWlv
+.vvv""",
 "pumpkin_armor": """
  ow   wo
 owwwgwwwo
@@ -501,17 +483,13 @@ UpfpppU
 UppprrU
  UUUUU""",
 "spines": """
-......W
-.....WW.....W
-W....Wj....Wj
-WW...jj...Wj
-.jW..je..Wje
-.jjW.je.jje
-..ejjezejz
-...ezwyyw
-....zoobz
-....wwyoz
-.....znn""",
+...W..W
+W..j.Wj
+jW.j.je
+.jjejz
+..eww
+..zob
+...n""",
 "needle": """
      W
     j
@@ -520,17 +498,13 @@ WW...jj...Wj
  z
 n""",
 "leech_sac": """
-.....vlv
-....glivg
-.....vgv
-...gvgggvg
-..gvpppprvg
-.gvpfsffprvg
-.gvfsWsfprgg
-.gvpfsspprgg
-.ggfppprrrgg
-..ggrrrrggg
-...ggvgggg""",
+..lv
+..vg
+.gppg
+gpfWpr
+gpsprr
+.grrg
+..gg""",
 "ichor": """
   p
  pp
@@ -538,17 +512,12 @@ n""",
 pppr
  pr""",
 "frost_eye": """
-....dcccd
-..dctttttck
-.kctcckkkcck
-dctkkpXpdkkcd
-ctkkpfXfrdkcc
-cckdpfXfrdkck
-kckddpXprdkck
-dckkddXddkkcd
-.dkcckkkkcck
-...dkccckd
-.....dcd""",
+..ccc
+.ctttc
+ckpXpkc
+kdpXrdk
+.kdddk
+..kkk""",
 "rime": """
    t
  c tc
@@ -592,16 +561,18 @@ wwoobnwWbnnww
 ...nnbbbbnn
 .....nnn""",
 "ice_sabre": """
-        t
-       tc
-      tck
-     tck
- w  tck
-  wtck
-   wy
-  nw w
- n    w
-w""",
+...........t
+..........tc
+.........tck
+........tck
+.......tck
+......tck
+.w...tck
+..w.tck
+...wyy
+..nw.w
+.nz...w
+nz""",
 "flare_gun": """
     owo
   owyywwooo
@@ -1084,6 +1055,7 @@ WWj         nzzzzzeejjjeznnnnnnzznnnnnzznnnnnnnnn
              bboobn""",
 }
 static var cache := {}
+static var visible_bounds := {}
 static var silhouettes := {}
 
 static func monochrome(color: Color) -> Color:
@@ -1142,6 +1114,7 @@ static func sprite(id: String) -> Texture2D:
 		var mask := BitMap.new()
 		mask.create_from_image_alpha(pixels)
 		silhouettes[id] = mask
+	visible_bounds[id] = Rect2(pixels.get_used_rect())
 	cache[id] = ImageTexture.create_from_image(pixels)
 	return cache[id]
 

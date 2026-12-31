@@ -18,6 +18,57 @@ var guided := -1
 var choice := 0
 var status := ""
 var timer := 0.0
+const RETURN := Rect2(305,7,202,31)
+var history: Array[Dictionary] = []
+var linked_station := ""
+var ingredient_links := {}
+
+func station_view() -> String:
+	return field.active_station if linked_station=="" else linked_station
+
+func ingredient_box(recipe: Book.Recipe,i: int) -> Rect2:
+	if recipe.station=="Deconstructor":
+		var columns := recipe.costs.size()
+		var gap := minf(166.0,348.0/columns)
+		var x := roundf(476+(i-(columns-1)*0.5)*gap)
+		return Rect2(x-gap/2+8,53,gap-16,133)
+	return Rect2(306,162+i*31,340,30)
+
+func ingredient_at(p: Vector2) -> int:
+	if choice<0:
+		return -1
+	var r: Book.Recipe = Book.RECIPES[choice]
+	for i in r.costs.size():
+		if ingredient_box(r,i).has_point(p):
+			return ingredient_links.get(r.costs.keys()[i],-1)
+	return -1
+
+func follow_recipe(index: int) -> void:
+	if index<0 or index==choice:
+		return
+	history.append({"index":choice,"query":filters.query,"tab":filters.tab,"station":linked_station})
+	var target: Book.Recipe = Book.RECIPES[index]
+	linked_station = target.station if target.station!="Pack" else ("Workbench" if field.active_station=="Workbench" else "Pack")
+	filters.query = ""
+	filters.tab = 0
+	select_link(index)
+
+func select_link(index: int) -> void:
+	_filter(field.active_station)
+	if index in rows:
+		choice = index
+		first = floori(rows.find(choice)/float(PAGE))*PAGE
+
+func go_back() -> void:
+	var last: Dictionary = history.pop_back()
+	linked_station = last.station
+	filters.tab = last.tab
+	filters.query = last.query
+	select_link(last.index)
+	if last.index not in rows:
+		filters.tab = 0
+		filters.query = ""
+		select_link(last.index)
 
 const COLS := 5
 const PAGE := COLS*5
@@ -40,6 +91,8 @@ func _ready() -> void:
 	field.recipes_opened.connect(func(station: String) -> void:
 		filters = preload("res://scripts/item_filter.gd").new()
 		filters.crafting = true
+		history.clear()
+		linked_station = ""
 		preferred.clear()
 		choice = -1
 		_filter(station,true))
@@ -54,6 +107,9 @@ func _filter(station: String,opening := false) -> void:
 	if field.crafting_open:
 		field.update_guide()
 	guided = -1 if not field.guiding() else field.guide.recipe_index
+	if linked_station!="":
+		station = linked_station
+	ingredient_links.clear()
 	rows.clear()
 	availability.clear()
 	var storage := field.reserve()
@@ -61,7 +117,11 @@ func _filter(station: String,opening := false) -> void:
 	first = 0
 	for i in Book.RECIPES.size():
 		var recipe: Book.Recipe = Book.RECIPES[i]
-		if recipe.refill or not field.crafting.unlocked(recipe) or (recipe.station!=station and (recipe.station!="Pack" or station=="Deconstructor")):
+		if recipe.refill or not field.crafting.unlocked(recipe):
+			continue
+		if not ingredient_links.has(recipe.output):
+			ingredient_links[recipe.output] = i
+		if recipe.station!=station and (recipe.station!="Pack" or station=="Deconstructor"):
 			continue
 		var words: String = recipe.title
 		for id in recipe.costs:
@@ -112,6 +172,10 @@ func _input(event: InputEvent) -> void:
 		_filter(field.active_station)
 		get_viewport().set_input_as_handled()
 		return
+	if not history.is_empty() and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and RETURN.has_point(event.position-origin()):
+		go_back()
+		get_viewport().set_input_as_handled()
+		return
 	if rows.is_empty():
 		return
 	var previous := choice
@@ -122,7 +186,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var p: Vector2 = event.position - origin()
-		if ACTION.has_point(p):
+		var link := ingredient_at(p)
+		if link>=0:
+			follow_recipe(link)
+		elif ACTION.has_point(p):
 			make()
 		elif rows.size()>PAGE and (BACK.has_point(p) or FORWARD.has_point(p)):
 			turn(-1 if BACK.has_point(p) else 1)
@@ -203,16 +270,18 @@ func draw_mixer(recipe: Book.Recipe) -> void:
 		var id: String = recipe.costs.keys()[i]
 		var need: int = recipe.costs[id]
 		var have := field.bag.total(id)+(stock.total(id) if stock!=null else 0)
-		var center := Vector2(roundf(middle+(i-(columns-1)*0.5)*spacing),97)
+		var hit := ingredient_box(recipe,i)
+		var center := Vector2(hit.get_center().x,97)
+		if id in ingredient_links:
+			draw_arc(center,45,0,TAU,48,GOLD if hit.has_point(get_local_mouse_position()-origin()) else Color("ab884d"),2)
+			Art.label(self,center+Vector2(40,-35),"↗",GOLD,15)
 		var tone := MINT if have>=need else Color("988e86")
 		if i>0:
 			Art.label(self,center-Vector2(spacing/2,0),"+",GOLD,22)
 		draw_circle(center,42,Art.INK)
 		draw_circle(center,41,tone,false,2)
 		draw_circle(center,36,tone.darkened(0.58),false,1)
-		draw_set_transform(origin()+center,0,Vector2.ONE*2)
-		Icons.paint(self,id,have<need)
-		draw_set_transform(origin())
+		Icons.ui(self,id,center,have<need)
 		var title: String = Pack.CATALOG[id].title
 		var font_size := 13
 		while font_size>10 and ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>spacing-3:
@@ -221,9 +290,7 @@ func draw_mixer(recipe: Book.Recipe) -> void:
 		Art.label(self,center+Vector2(0,79),"%d / %d" % [have,need],MINT if have>=need else ALERT,14)
 	draw_polyline(PackedVector2Array([Vector2(470,187),Vector2(476,193),Vector2(482,187)]),GOLD,2)
 	Art.panel(self,Rect2(321,199,310,54),10,Art.INK)
-	draw_set_transform(origin()+Vector2(357,226),0,Vector2.ONE*1.6)
-	Icons.paint(self,recipe.output)
-	draw_set_transform(origin())
+	Icons.ui(self,recipe.output,Vector2(357,226))
 	label(391,219,"RESULT",GOLD,11)
 	label(391,240,"%s  ×%d" % [Pack.CATALOG[recipe.output].title,recipe.amount],Art.CREAM,15)
 	$"../../Effects".bubbles(self,Vector2(618,238))
@@ -239,8 +306,12 @@ func _draw() -> void:
 	draw_set_transform(origin())
 	Art.panel(self,Rect2(0,-44,672,420))
 	filters.paint(self,Vector2(40,-35))
-	label(20,31,"HAND CRAFTING" if field.active_station == "" else field.active_station.to_upper(),MINT,17)
-	label(306,30,"Pack + nearby chest" if field.reserve()!=null else "Pack only",GOLD)
+	label(20,31,"HAND CRAFTING" if station_view() in ["","Pack"] else station_view().to_upper(),MINT,17)
+	if history.is_empty():
+		label(306,30,"Pack + nearby chest" if field.reserve()!=null else "Pack only",GOLD)
+	else:
+		Art.panel(self,RETURN,7,Art.INK)
+		Art.label(self,RETURN.get_center(),"<  Previous recipe",GOLD,14)
 	Art.prompt(self,Vector2(599,23),"Esc Close",DIM,13)
 	if field.guiding():
 		guidance()
@@ -269,9 +340,7 @@ func _draw() -> void:
 			hovered = r.title
 		draw_rect(box,Color("796043") if choice==i else Color("604636") if hot else Color("41442b") if ready else Art.INK)
 		draw_rect(box,GOLD if choice==i or hot else MINT if ready else Color("705241"),false,2 if choice==i else 1)
-		draw_set_transform(origin()+box.get_center().floor(),0,Vector2.ONE*1.3)
-		Icons.paint(self,r.output)
-		draw_set_transform(origin())
+		Icons.ui(self,r.output,box.get_center())
 		if not ready:
 			draw_rect(box.grow(-2),Color("291b1c70" if locked else "291b1c33"))
 		else:
@@ -286,12 +355,10 @@ func _draw() -> void:
 	Art.label(self,Vector2(146,337),hovered if hovered!="" else "%d / %d"%[1+floori(first/float(PAGE)),ceili(rows.size()/float(PAGE))] if rows.size()>PAGE else "✓  Ready to craft" if true in availability.values() else "Select a recipe",DIM,12)
 	draw_rect(Rect2(290,47,1,308),Color("715741"))
 	var recipe: Book.Recipe = Book.RECIPES[choice]
-	if field.active_station=="Deconstructor":
+	if recipe.station=="Deconstructor":
 		draw_mixer(recipe)
 		return
-	draw_set_transform(origin()+Vector2(328,72),0,Vector2.ONE*1.5)
-	Icons.paint(self,recipe.output)
-	draw_set_transform(origin())
+	Icons.ui(self,recipe.output,Vector2(328,72))
 	var product: String = Pack.CATALOG[recipe.output].title
 	var title := product + "  ×" + str(recipe.amount)
 	if recipe.refill:
@@ -307,17 +374,20 @@ func _draw() -> void:
 	Art.paragraph(self,Vector2(476,95),Pack.purpose(recipe.output),334,13)
 	label(308,151,"Ingredients",DIM,13)
 	label(553,151,"Have / need",DIM,13)
-	var row := 181
+	var ingredient_index := 0
 	for id in recipe.costs:
+		var hit := ingredient_box(recipe,ingredient_index)
+		var row := hit.get_center().y+5
+		if id in ingredient_links:
+			draw_rect(hit,Color("72553e") if hit.has_point(mouse) else Color("493528"))
+			label(625,row,">",GOLD,15)
 		var count := field.bag.total(id)
 		if field.reserve()!=null:
 			count += field.chest.total(id)
-		draw_set_transform(origin()+Vector2(322,row-5),0,Vector2(0.8,0.8))
-		Icons.paint(self,id)
-		draw_set_transform(origin())
-		label(344,row,Pack.CATALOG[id].title)
+		Icons.ui(self,id,Vector2(322,hit.get_center().y),false,Color.WHITE,28)
+		label(344,row,Pack.CATALOG[id].title,GOLD if id in ingredient_links else Art.CREAM)
 		label(558,row,"%d / %d" % [count,recipe.costs[id]],MINT if count>=recipe.costs[id] else ALERT)
-		row += 28
+		ingredient_index += 1
 	var reason := field.craft(choice,false)
 	if timer > 0:
 		label(308,307,status,MINT)

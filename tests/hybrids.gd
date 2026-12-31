@@ -95,24 +95,37 @@ func run() -> void:
 	var fourth = c._spawn("Fourth",Vector2(1004,480))
 	var first_hp: float = foe.life.current
 	bird._physics_process(0.016)
-	check(bird.bolts.size()==4 and foe.life.current==first_hp-7 and second.life.current==41 and third.life.current==41 and fourth.life.current==48,"three lightning targets only")
+	check(bird.bolts.size()==4 and foe.life.current==first_hp-10 and second.life.current==43 and third.life.current==43 and fourth.life.current==48,"lightning primary and two smaller bounces")
 	g.restore_party(empty)
 	var cub = g.add_pet("coal",point)
 	var before: float = foe.life.current
 	cub._physics_process(0.016)
 	for i in 32:
 		cub._physics_process(0.016)
-	check(cub.remaining>2 and foe.life.current==before-5,"bite and burn")
+	check(cub.remaining>2 and foe.life.current==before-6.5,"bite and burn")
+	g.hit_ally(cub,20)
+	check(cub.hp==cub.maximum,"latched cub is invulnerable")
+	cub.remaining = 0
+	g.hit_ally(cub,20)
+	check(cub.hp<cub.maximum,"cub takes damage after unlatching")
 	g.restore_party(empty)
 	var wisp = g.add_pet("flare",point)
 	wisp._physics_process(0.016)
 	foe.position.x += 8
 	wisp.channel(0.2)
 	check(wisp.mark==foe.position and g.in_light(wisp.position) and wisp.cooldown==5,"moving sun mark and permanent light")
+	check(c.sun_multiplier(foe)==1.5 and c.sun_multiplier(second)==1.0,"sun vulnerability is target specific")
+	c.implants.mark(foe,foe.position,1.0)
+	var marked_hp: float = foe.life.current
+	c.strike(foe,2)
+	check(foe.life.current==marked_hp-3,"overlapping marks grant one 50% bonus")
 	life.health = 10
 	wisp.hp = 10
 	before = foe.life.current
 	wisp.channel(2)
+	check(c.sun_multiplier(foe)==1.5,"implant mark persists after wisp")
+	c.implants.suns.clear()
+	check(c.sun_multiplier(foe)==1.0,"vulnerability ends with last mark")
 	check(foe.life.current==before and life.health==28 and wisp.hp==28,"sun heals without harming enemies")
 	g.restore_party(empty)
 	var coal = g.spawn("coal",point,false)
@@ -173,9 +186,9 @@ func run() -> void:
 	var outside = c._spawn("BeyondBeam",point+Vector2(152,6))
 	far.position.y += 4
 	witch.channel(1)
-	check(witch.mark==far.position and close.life.current==43 and far.life.current==43,"piercing beam tracks and deals 5 DPS")
+	check(witch.mark==far.position and close.life.current==38 and far.life.current==38,"piercing beam tracks and deals 10 DPS")
 	check(witch.beam_end().is_equal_approx(witch.position+(far.position-witch.position)*1.3),"beam tracks 30 percent past target")
-	check(behind.life.current==43 and outside.life.current==48,"overshoot hits second row only within reach")
+	check(behind.life.current==38 and outside.life.current==48,"overshoot hits second row only within reach")
 	for extra in [behind,outside]:
 		c.enemies.erase(extra)
 		extra.free()
@@ -183,7 +196,9 @@ func run() -> void:
 	witch.channel(1)
 	g.hit_ally(witch,1)
 	witch.channel(1)
-	check(witch.remaining==0 and far.life.current==33,"hits end beam after two seconds without extending it")
+	check(witch.remaining==0 and far.life.current==18,"hits end beam after two seconds without extending it")
+	for target in [close,far]:
+		target.life.current = 33
 	witch.position = point
 	# Test the leash along an unobstructed lane, independent of tree placement.
 	for i in 16:

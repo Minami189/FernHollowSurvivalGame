@@ -101,24 +101,25 @@ func open_vault() -> void:
 
 func treasure(i: int) -> void:
 	draw_set_transform(Atlas.VAULTS[i])
-	var ink := Color("402433")
+	var ink := Color("482638")
 	var gold := Color("ffcc61")
-	draw_rect(Rect2(-31,2,62,9),Color("34253866"))
-	draw_rect(Rect2(-24,-21,48,28),ink)
-	draw_rect(Rect2(-21,-16,42,20),Color("995034"))
-	var top := -39 if looted[i] else -29
-	draw_rect(Rect2(-22,top,44,16),ink)
-	draw_rect(Rect2(-19,top+3,38,9),Color("cc7241"))
-	for x in [-18,13]:
-		draw_rect(Rect2(x,top+2,5,11),gold)
-		draw_rect(Rect2(x,-12,5,16),gold)
+	draw_rect(Rect2(-30,2,60,8),Color("34253866"))
+	draw_rect(Rect2(-24,-22,48,30),ink)
+	draw_rect(Rect2(-22,-16,44,22),Color("995034"))
+	var top := -40 if looted[i] else -30
+	draw_rect(Rect2(-24,top,48,18),ink)
+	draw_rect(Rect2(-22,top+2,44,12),Color("cc7241"))
+	draw_rect(Rect2(-20,top+2,40,2),Color("f4a55d"))
+	for x in [-18,12]:
+		draw_rect(Rect2(x,top+2,6,12),gold)
+		draw_rect(Rect2(x,-12,6,18),gold)
 	if looted[i]:
 		draw_rect(Rect2(-20,-20,40,8),Color("2b1a27"))
 	else:
-		draw_rect(Rect2(-24,-16,48,3),gold)
-		draw_rect(Rect2(-6,-19,12,12),ink)
-		draw_rect(Rect2(-4,-17,8,8),gold)
-		draw_rect(Rect2(-1,-15,2,4),ink)
+		draw_rect(Rect2(-22,-16,44,4),gold)
+		draw_rect(Rect2(-6,-20,12,12),ink)
+		draw_rect(Rect2(-4,-18,8,8),gold)
+		draw_rect(Rect2(-2,-16,4,4),ink)
 		for x in [-15,9]:
 			draw_rect(Rect2(x,-48+x/2.0,2,12),gold)
 			draw_rect(Rect2(x-3,-44+x/2.0,8,3),Color("fff6c0"))
@@ -578,18 +579,18 @@ func _draw() -> void:
 			continue
 		draw_set_transform(den.pos)
 		var hue := Color(Atlas.FAUNA[den.species][8])
-		draw_rect(Rect2(-32,-13,64,25),Color("574731"))
-		draw_rect(Rect2(-24,-21,48,34),Color("41342d"))
+		draw_rect(Rect2(-32,-14,64,26),Color("574731"))
+		draw_rect(Rect2(-24,-22,48,34),Color("41342d"))
 		for i in 11:
-			var p := Vector2(roundf(30*cos(PI*i/10)),roundf(-22*sin(PI*i/10)))
-			draw_rect(Rect2(p-Vector2(7,7),Vector2(15,13)),Color("554431"))
+			var p := Vector2(2*roundf(15*cos(PI*i/10)),2*roundf(-11*sin(PI*i/10)))
+			draw_rect(Rect2(p-Vector2(8,8),Vector2(16,14)),Color("554431"))
 			draw_rect(Rect2(p-Vector2(6,6),Vector2(12,8)),Color("988458"))
-			draw_rect(Rect2(p-Vector2(5,6),Vector2(9,3)),Color("bfaf7a"))
-		draw_rect(Rect2(-17,-10,34,18),Color("271e23"))
+			draw_rect(Rect2(p-Vector2(6,6),Vector2(10,2)),Color("bfaf7a"))
+		draw_rect(Rect2(-18,-10,36,18),Color("271e23"))
 		for sign_x in [-1,1]:
-			draw_rect(Rect2(sign_x*9-2,-4,5,3),hue.lightened(0.4))
+			draw_rect(Rect2(sign_x*10-2,-4,4,4),hue.lightened(0.4))
 			for i in 3:
-				draw_rect(Rect2(sign_x*(22+6*i),6-i*3,4,10),hue.darkened(i*0.12))
+				draw_rect(Rect2(sign_x*(22+6*i),6-i*4,4,10),hue.darkened(i*0.12))
 		draw_string(ThemeDB.fallback_font,Vector2(-90,-36),Atlas.FAUNA[den.species][0]+" den",HORIZONTAL_ALIGNMENT_CENTER,180,13,Color("fff1c1"))
 
 

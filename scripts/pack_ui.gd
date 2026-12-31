@@ -442,9 +442,7 @@ func slots(bag: Pack, count: int) -> void:
 			var shade := Color(Implants.TINT[Implants.level(stack)])
 			draw_circle(rect.get_center(),21,Color(shade,0.22))
 			draw_circle(rect.get_center(),21,shade,false,1.5)
-		draw_set_transform(rect.get_center()+Vector2(1,-2),0,slot_scale(stack.id))
-		Icons.paint(self,stack.id)
-		draw_set_transform(Vector2.ZERO)
+		Icons.ui(self,stack.id,rect.get_center())
 		var cap: int = Pack.max_durability(stack)
 		var remaining := field.pet_recovery(stack)
 		if remaining>0:
@@ -455,8 +453,8 @@ func slots(bag: Pack, count: int) -> void:
 			if stack.count>1:
 				Art.label(self,rect.position+Vector2(38,34),str(stack.count),Art.CREAM,12)
 		elif cap > 0:
-			draw_rect(Rect2(rect.position+Vector2(11,40),Vector2(28,3)),Color("ce4259"))
-			draw_rect(Rect2(rect.position+Vector2(11,40),Vector2(28.0*stack.durability/cap,3)),MINT)
+			draw_rect(Rect2(rect.position+Vector2(11,42),Vector2(28,3)),Color("ce4259"))
+			draw_rect(Rect2(rect.position+Vector2(11,42),Vector2(28.0*stack.durability/cap,3)),MINT)
 		else:
 			var item: Resource = Pack.CATALOG[stack.id]
 			if item.stack_limit>1 or item.ammo_capacity>0:
@@ -481,9 +479,7 @@ func _draw() -> void:
 			if i>=0 and not excluded(bag.slots[i]):
 				draw_circle(box(i,bag==field.chest).get_center(),24,GOLD,false,2)
 		draw_circle(drag_point,21,INK)
-		draw_set_transform(drag_point,0,slot_scale(drag_stack.id))
-		Icons.paint(self,drag_stack.id)
-		draw_set_transform(Vector2.ZERO)
+		Icons.ui(self,drag_stack.id,drag_point)
 
 func tooltip() -> void:
 	var point := get_local_mouse_position()
@@ -514,9 +510,6 @@ func tooltip() -> void:
 		draw_string(ThemeDB.fallback_font,pos+Vector2(12,24),title,HORIZONTAL_ALIGNMENT_LEFT,300 if item.damage>0 else 326,14,GOLD)
 		draw_string(ThemeDB.fallback_font,pos+Vector2(12,47),Pack.description(stack.id,$"../../Combat".trials.attack_rate()),HORIZONTAL_ALIGNMENT_LEFT,326,13,Art.CREAM)
 		return
-
-func slot_scale(id: String) -> Vector2:
-	return Vector2.ONE*({"sword":2.0,"thorn":1.25,"ice_sabre":2.0}.get(id,1.0))
 
 func pack_panel() -> Rect2:
 	var width := 716 if field.storing else 582
@@ -554,9 +547,7 @@ func draw_pack() -> void:
 	if not held.is_empty():
 		var point := Vector2(48,size.y-43)
 		Art.rim(self,point,30)
-		draw_set_transform(point,0,Vector2.ONE*1.5)
-		Icons.paint(self,held.id)
-		draw_set_transform(Vector2.ZERO)
+		Icons.ui(self,held.id,point)
 		if point.distance_to(get_local_mouse_position())<=30:
 			Art.label(self,Vector2(100,size.y-86),Pack.CATALOG[held.id].title)
 	var hint := ""
@@ -564,6 +555,8 @@ func draw_pack() -> void:
 	var drop := field.nearby(field.drops)
 	if field.notice_left > 0:
 		hint = field.notice
+	elif held.get("id","")=="light_wire":
+		hint = "Click   Plant Box or post, then another post   •   Right-click   Cancel / unplug"
 	elif drop!="" and field.drops[drop].get("harvest",false) and field.closest_building(true)=="":
 		hint = "F   Gather nearby produce    •    Click   Take one stack"
 	elif held.get("id","") in Pack.ROAST:

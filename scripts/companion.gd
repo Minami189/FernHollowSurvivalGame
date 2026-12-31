@@ -123,7 +123,7 @@ func chain(first: Node2D) -> void:
 	for i in 3:
 		hit.append(target)
 		bolts.append(target.position)
-		garden.hurt_foe(target,Atlas.BELL_DAMAGE,position,self)
+		garden.hurt_foe(target,10.0 if i==0 else 5.0,position,self)
 		var next: Node2D
 		for enemy in garden.targets(target,target.position,110):
 			if enemy not in hit and garden.boss_engaged(enemy):
@@ -213,9 +213,15 @@ func beam(foe: Node2D,delta: float) -> void:
 				continue
 			var contact := Geometry2D.get_closest_point_to_segment(enemy.position,position,tip)
 			if contact.distance_to(enemy.position)<=BEAM_RADIUS:
-				fixed_hit(enemy,2.5)
+				fixed_hit(enemy,5.0)
 	if remaining<0.00001:
 		remaining = 0
+
+func latched() -> bool:
+	if kind!="coal" or remaining<=0 or garden.order==2 or garden.session.state.health<=0:
+		return false
+	var foe := find_focus()
+	return foe!=null and position.distance_to(foe.position)<=42 and garden.visible_target(self,foe)
 
 func channel(delta: float) -> bool:
 	combat_left = garden.REGEN_DELAY
@@ -240,9 +246,6 @@ func channel(delta: float) -> bool:
 		if offset.length()<32:
 			# Roll strikes use the full base value before ally augments.
 			garden.hurt_foe(foe,Atlas.BURR_DAMAGE,position,self)
-			if foe is CharacterBody2D and not foe.boss:
-				foe.stunned = 1.6
-				foe.windup = 0
 			garden.companion_effect("burr_snap",mark,Color("edb670"))
 			remaining = 0
 			flash = 0.24
@@ -251,11 +254,13 @@ func channel(delta: float) -> bool:
 			move_and_slide()
 	elif kind=="coal":
 		travel(mark+mark.direction_to(position)*16,delta)
-		pulse -= delta
-		if pulse<=0 and offset.length()<=42:
-			pulse = 0.5
-			garden.hurt_foe(foe,1.5,position,self)
+		pulse -= minf(delta,remaining)
+		while pulse<=0.00001 and latched():
+			pulse += 0.5
+			garden.hurt_foe(foe,3.0,position,self)
 			garden.companion_effect("fire",mark,Color("ff7839"))
+		if pulse<=0.00001:
+			pulse = 0.0
 	remaining = maxf(0,remaining-delta)
 	return true
 
@@ -470,7 +475,8 @@ func advance_party(delta: float) -> void:
 					tracer = 0.16
 					if kind=="melon":
 						cooldown = 0.9
-					garden.hurt_foe(foe,7.0 if Atlas.FLORA[kind][3] in Atlas.BOSSES else 4.0,position,self)
+					var damage := 7.0 if kind=="melon" or Atlas.FLORA[kind][3] in Atlas.BOSSES else 4.0
+					garden.hurt_foe(foe,damage,position,self)
 	var strolling: bool = focus=="" and not evading and not melee and garden.player.velocity.length()<5 and position.distance_to(hero)<120
 	travel(anchor,delta,78.0 if strolling else 205.0)
 

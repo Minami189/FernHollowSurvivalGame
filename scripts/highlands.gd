@@ -8,6 +8,12 @@ const ROCKS := [
 	[preload("res://assets/crag2_0.png"),preload("res://assets/crag2_1.png"),preload("res://assets/crag2_2.png")],
 	[preload("res://assets/crag3_0.png"),preload("res://assets/crag3_1.png"),preload("res://assets/crag3_2.png")],
 ]
+const LEDGES := [
+	[preload("res://assets/ledge0_0.png"),preload("res://assets/ledge0_1.png"),preload("res://assets/ledge0_2.png")],
+	[preload("res://assets/ledge1_0.png"),preload("res://assets/ledge1_1.png"),preload("res://assets/ledge1_2.png")],
+	[preload("res://assets/ledge2_0.png"),preload("res://assets/ledge2_1.png"),preload("res://assets/ledge2_2.png")],
+	[preload("res://assets/ledge3_0.png"),preload("res://assets/ledge3_1.png"),preload("res://assets/ledge3_2.png")],
+]
 static var RIDGES: Array = preload("res://scripts/world_layout.gd").data["RIDGES"]
 const VAULT_LEDGES := [
 	[[Vector2(-206,-109),Vector2(-60,-215),Vector2(157,-162),Vector2(213,59),Vector2(96,232)],
@@ -22,6 +28,7 @@ const GATES := [[1.76,2.75,-0.48],[3.12,1.18],[2.90,2.08]]
 var rocks: Array[Vector2] = []
 var buckets := {}
 var cliffs: Array[Sprite2D] = []
+var cliff_heights := PackedFloat32Array()
 var rock_index := {}
 var last_cell := Vector2i.MAX
 var last_player := Vector2.INF
@@ -102,19 +109,15 @@ func add_rock(world: Node2D,body: StaticBody2D,p: Vector2,region: int,vault := f
 	var sprite := Sprite2D.new()
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	sprite.material = world.still_art
-	sprite.texture = VAULT[index%3] if vault else ROCKS[region][index%3]
-	var height := 1.45+0.75*(0.5+0.5*sin(index*14.78))
-	if low:
-		height = 1.05+0.32*(1+sin(index*4.2))
+	sprite.texture = VAULT[index%3] if vault else (LEDGES if low else ROCKS)[region][index%3]
 	sprite.position = p+Vector2(0,23)
-	sprite.offset = Vector2(0,-19-23/height)
-	if vault:
-		sprite.offset.y = -18-23/height
+	sprite.offset = Vector2(0,-29.5 if vault else -30.5)
 	sprite.flip_h = index%5<2
-	sprite.scale = Vector2((1.55 if low else 2.0)+0.1*cos(index*8.1),height)
+	sprite.scale = Vector2.ONE*2
 	sprite.modulate = Color.WHITE.darkened(0.09*(0.5+0.5*sin(index*3.7)))
 	world.add_child(sprite)
 	cliffs.append(sprite)
+	cliff_heights.append(76.0 if low else 108.0)
 
 func reserved_for_layout(p: Vector2) -> bool:
 	for boss in Atlas.LAIRS:
@@ -172,5 +175,5 @@ func reveal_player(p: Vector2) -> void:
 			if cliffs[i].self_modulate.a<1.0:
 				cliffs[i].self_modulate.a = 1.0
 			continue
-		var edge := maxf(absf(offset.x)/78.0,offset.y/(54*cliffs[i].scale.y))
+		var edge := maxf(absf(offset.x)/78.0,offset.y/cliff_heights[i])
 		cliffs[i].self_modulate.a = lerpf(0.33,1.0,smoothstep(0.76,1.0,edge))

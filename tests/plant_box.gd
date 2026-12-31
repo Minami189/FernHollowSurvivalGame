@@ -16,6 +16,19 @@ func run() -> void:
 	var point: Vector2 = f.player.position+Vector2(80,0)
 	var box = g.spawn("plant_box",point,false)
 	var key: String = box.chest_id
+	g.pointer = g.get_canvas_transform()*(point+Vector2.UP*16)
+	g._process(0.0)
+	assert(g.box_highlight==point)
+	await process_frame
+	g.pointer = g.get_canvas_transform()*(point+Vector2.LEFT*60)
+	g._process(0.0)
+	assert(not g.box_highlight.is_finite())
+	f.bag.slots[f.selected] = Pack.make("plant_box")
+	g._process(0.0)
+	assert(g.active and g.preview.kind=="plant_box" and g.preview.position==g.cursor())
+	await process_frame
+	f.bag.slots[f.selected] = {}
+	g._process(0.0)
 	var stock: Pack = f.storage[key]
 	assert(stock.slots.size()==15 and not stock.insert(Pack.make("wood")))
 	var bag := Pack.new()
@@ -31,6 +44,7 @@ func run() -> void:
 	var data: Dictionary = journal.snapshot()
 	assert(journal.check.valid(data))
 	journal.restore(data)
+	assert(g.plant_boxes.size()==1)
 	assert(f.storage[key].total("ember")==1 and f.storage[key].extracts_only)
 	f._menu("Plant Box")
 	assert(f.storing and f.chest==f.storage[key])

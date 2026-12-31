@@ -92,6 +92,7 @@ func camps(v: Node2D) -> void:
 			if row==0:
 				continue
 			v.draw_rect(Rect2(ridge,y,right-ridge,1),shade)
+			v.draw_rect(Rect2(right,y,1,1),ink)
 			v.draw_rect(Rect2(ridge,y,1,1),sun)
 			for seam in [6,14]:
 				v.draw_rect(Rect2(ridge+seam,y,1,1),cloth)
@@ -106,6 +107,7 @@ func camps(v: Node2D) -> void:
 				v.draw_rect(Rect2(-6+gap,y,1,1),shade)
 				if row>=19:
 					v.draw_rect(Rect2(-6-gap,y,2*gap-1,1),Color("784130" if row<23 else "a35938"))
+		v.draw_rect(Rect2(-8,-25,22,1),ink)
 		v.draw_rect(Rect2(-7,-24,20,1),sun)
 		for post in [-7,12]:
 			v.draw_rect(Rect2(post,-26,2,3),ink)

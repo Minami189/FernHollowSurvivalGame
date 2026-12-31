@@ -33,7 +33,7 @@ func _draw() -> void:
 		lab_marker(p)
 	var forest := get_parent()
 	for key in forest.get_node("Foraging").view_sites():
-		if not forest.obstacles.has(key):
+		if not forest.scenery.has(key):
 			continue
 		var obstacle: CollisionShape2D = forest.obstacles[key]
 		var tree: bool = forest.get_node("Foraging").sites[key].id=="wood"
@@ -72,12 +72,12 @@ func landmarks() -> void:
 			if $"../Waters".touches_water(spot,15):
 				continue
 			for j in 3:
-				var base := (spot+Vector2(rng.randi_range(-10,10),rng.randi_range(-7,7))).round()
-				draw_rect(Rect2(base,Vector2(2,9)),Color("496337"))
-				draw_rect(Rect2(base+Vector2(-3,4),Vector2(6,3)),Color("748936"))
-				draw_rect(Rect2(base-Vector2(3,2),Vector2(8,5)),bloom.darkened(0.34))
-				draw_rect(Rect2(base-Vector2(2,4),Vector2(6,5)),bloom)
-				draw_rect(Rect2(base-Vector2(1,4),Vector2(3,2)),Color("fff6cc"))
+				var base := (spot+Vector2(rng.randi_range(-10,10),rng.randi_range(-7,7))).snapped(Vector2.ONE*2)
+				draw_rect(Rect2(base,Vector2(2,10)),Color("496337"))
+				draw_rect(Rect2(base+Vector2(-2,4),Vector2(6,4)),Color("748936"))
+				draw_rect(Rect2(base-Vector2(4,2),Vector2(8,6)),bloom.darkened(0.34))
+				draw_rect(Rect2(base-Vector2(2,4),Vector2(6,6)),bloom)
+				draw_rect(Rect2(base-Vector2(2,4),Vector2(4,2)),Color("fff6cc"))
 
 # The white flask recurs on both branches of the abandoned survey trail.
 func lab_marker(point: Vector2) -> void:

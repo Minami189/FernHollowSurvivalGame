@@ -574,7 +574,7 @@ func local_state() -> Dictionary:
 	for pet in garden.allies:
 		pets.append([pet.kind,pet.position,pet.facing,pet.remaining,pet.mark,pet.flash,pet.tracer,pet.goal,pet.bolts,pet.hp,pet.maximum])
 	var effects := Vector3(hero.shield_time,hero.grass_time,c.implants.roll_left)
-	return {"view":hero.position+ghost_offset,"passive":garden.order==2,"flame":c.flame_left,"riding":hero.riding,"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
+	return {"suns":c.sun_targets(),"view":hero.position+ghost_offset,"passive":garden.order==2,"flame":c.flame_left,"riding":hero.riding,"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func update_player(epoch: int,data: Dictionary) -> void:
@@ -606,6 +606,14 @@ func update_player(epoch: int,data: Dictionary) -> void:
 	var effects: Variant = data.get("effects",Vector3.ZERO)
 	if not effects is Vector3 or not effects.is_finite():
 		return
+	var suns: Variant = data.get("suns",{})
+	if not suns is Dictionary or suns.size()>128:
+		return
+	var deadlines := {}
+	for key in suns:
+		if key is String and suns[key] is float and is_finite(suns[key]):
+			deadlines[key] = Time.get_ticks_msec()+roundi(clampf(suns[key],0,2)*1000)
+	roster[id].sun_until = deadlines
 	roster[id].passive = data.get("passive",false)==true
 	roster[id].effects = effects.clamp(Vector3.ZERO,Vector3(5,2,7))
 	roster[id].riding = data.get("riding",false)==true
@@ -877,6 +885,27 @@ func send_world_sound(kind: String,point: Vector2,sender := 1) -> void:
 func play_world_sound(epoch: int,kind: String,point: Vector2) -> void:
 	if epoch==revision:
 		$"../Effects".world_sound(kind,point,false)
+
+func send_silk_flash(point: Vector2,sender := 1) -> void:
+	if host:
+		for id in roster:
+			if id!=1 and id!=sender:
+				receive_silk_flash.rpc_id(id,revision,point)
+	elif ready_to_play:
+		receive_silk_flash.rpc_id(1,revision,point)
+
+@rpc("any_peer","call_remote","reliable")
+func receive_silk_flash(epoch: int,point: Vector2) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if epoch!=revision or not point.is_finite():
+		return
+	if host:
+		if not roster.has(sender) or point.distance_to(roster[sender].pos)>650:
+			return
+		send_silk_flash(point,sender)
+	elif sender!=1:
+		return
+	$"../Effects".silk_flash(point)
 
 func companion_effect(cue: String,point: Vector2,tint: Color) -> void:
 	if cue.begins_with("heal_") and $"../Effects".petal_wait>0:
@@ -1275,6 +1304,8 @@ func sync_world() -> void:
 			plants[site].append(plant.angle!=0)
 		if plant.kind=="post":
 			plants[site].append(plant.post_on)
+			if plant.wire_from.is_finite():
+				plants[site].append(plant.wire_from)
 		if plant.kind in Atlas.CONTAINERS:
 			plants[site].append(plant.chest_id)
 		if plants[site]!=previous_plants.get(site):
@@ -1343,6 +1374,8 @@ func apply_changes(epoch: int,size: int,data: PackedByteArray) -> void:
 				garden.changed()
 			elif info.size()>4 and plant.kind=="post":
 				plant.post_on = info[4]
+				plant.wire_from = info[5] if info.size()>5 else Vector2.INF
+				garden.queue_redraw()
 			elif info.size()>4:
 				plant.production_left = info[4]
 				if info.size()>5:
@@ -1445,6 +1478,32 @@ func request_hex() -> void:
 func request(action: String,key := "",point := Vector2.ZERO,amount := 0.0,stack := {}) -> void:
 	command.rpc_id(1,revision,action,key,point,float(amount),stack)
 
+func request_wire(a: Vector2,b: Vector2) -> void:
+	var state: Dictionary = Profiles.capture(self)
+	if f.bag.spend("light_wire",garden.wires.cost(a,b)):
+		request("wire","",b,0.0,{"from":a,"state":state})
+
+func wire_request(id: int,b: Vector2,data: Dictionary) -> void:
+	if not data.get("from") is Vector2 or not Atlas.BOUNDS.has_point(data.from) or not Atlas.BOUNDS.has_point(b) or not data.get("state") is Dictionary or not Profiles.acceptable(data.state,journal.check):
+		return
+	var bag := Pack.new()
+	bag.restore_slots(data.state.life.items)
+	var count: int = garden.wires.cost(data.from,b)
+	if count<=0 or bag.total("light_wire")<count:
+		return
+	if roster[id].hp>0 and roster[id].pos.distance_to(b)<=230 and garden.wires.link(garden,data.from,b,bag):
+		data.state.life.items = bag.snapshot()
+		profiles.accounts[roster[id].username.to_lower()].state = data.state
+		sync_world()
+		vault_notice.rpc_id(id,"Light Wire placed")
+	else:
+		# Another builder may have connected or moved the endpoint first.
+		vault_notice.rpc_id(id,"Connection failed • Wire returned")
+		while count>0:
+			var amount := mini(count,Pack.CATALOG.light_wire.stack_limit)
+			grant.rpc_id(id,Pack.make("light_wire",amount))
+			count -= amount
+
 func cook_request(id: int,action: String,payment: Dictionary) -> void:
 	var pot = f.crafting.gourmet
 	var accepted: bool = roster[id].hp>0 and pot.quest_distance(roster[id].pos)<=f.station_reach+12
@@ -1485,6 +1544,9 @@ func cook_reply(epoch: int,action: String,accepted: bool) -> void:
 func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stack: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not host or revision!=epoch or not roster.has(id) or not p.is_finite() or not is_finite(amount):
+		return
+	if action=="wire":
+		wire_request(id,p,stack)
 		return
 	if action=="cookbook":
 		cook_request(id,key,stack)
@@ -1562,6 +1624,10 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 		"door":
 			if garden.panels.has(p) and pos.distance_to(garden.panels[p].footprint())<=f.station_reach+12:
 				garden.toggle_door(p,id)
+		"unplug":
+			if pos.distance_to(p)<=230:
+				garden.wires.unplug(garden,p)
+				sync_world()
 		"shift_hearth":
 			if not stack.get("from") is Vector2 or pos.distance_to(stack.from)>235 or pos.distance_to(p)>230 or not garden.valid(p,key):
 				return
@@ -1571,6 +1637,7 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 				if garden.breakable(plant) or ((plant.kind in Atlas.KITS or plant.kind=="post") and not Atlas.flooded(p)):
 					if garden.piece(plant.kind):
 						plant.configure_piece(amount!=0,plant.fuel>0)
+					garden.wires.detach(garden,plant.position)
 					plant.position = p
 					garden.changed()
 					sync_world()

@@ -1,5 +1,8 @@
 extends RefCounted
 
+signal request_ingredients
+signal rewarded
+
 const BOOK := Vector2(2860,-170)
 const COOKS := "Janzel & Friendslee"
 const SPECIAL := "glazed_boar"
@@ -101,6 +104,7 @@ func talk(field: Node) -> void:
 	elif asked:
 		var price := price_of_special()
 		if not can_pay(field.bag,price):
+			request_ingredients.emit()
 			field.tell("Janzel   •   Bring 1 raw boar meat and 2 berries.")
 			return
 		if field.guest():
@@ -108,6 +112,8 @@ func talk(field: Node) -> void:
 		for id in price:
 			field.bag.spend(id,price[id])
 		action = "deliver"
+	if action=="talk":
+		request_ingredients.emit()
 	if field.guest():
 		pending = action
 		field.network().request("cookbook",action,BOOK,0.0,payment)

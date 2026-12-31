@@ -56,19 +56,19 @@ const PLANTED := {
 	"flare":"Provides permanent light. When hit, it releases a growing circle of heat that damages enemies for 5 seconds."
 }
 const SKILLS := {
-	"witch":"Tracks for 10s at 5 DPS and pierces 30% past the target. Ends 2s after a hit. 25s cooldown.",
+	"witch":"Tracks for 10s, dealing 5 damage every 0.5s. Pierces 30% past the target. Ends 2s after a hit. 25s cooldown.",
 	"ghost":"Echoes 100% of HP lost by you or nearby plant allies. Stuns foes, including bosses, for 1s. 370 range, 3s cooldown.",
 	"light_plant":"Lights the way. Riding grants you and your mobile allies +10% movement speed.",
 	"pumpkin":"Taunts nearby foes and slams when hit",
-	"melon":"Fires seeds from a distance",
+	"melon":"Fires a seed for 7 damage every 0.9s.",
 	"balm":"Heals 5 HP every 2 seconds",
 	"loom":"Reduces incoming damage by 25%",
 	"hazel":"Grass shield • 5 s immunity, 20 s cooldown",
-	"burr":"Rolls for 15 damage and stuns, then stays close during its 10 s cooldown.",
+	"burr":"Rolls for 15 damage. Stuns bosses for 1s and other enemies for 1.6s. 10s cooldown.",
 	"reed":"Heals the player and nearby allies",
-	"bell":"Lightning strikes up to 3 foes for 7 damage each every 1.1 seconds.",
-	"coal":"Bites, latches on and burns foes",
-	"flare":"Lights the way and pulses 18 healing around a mark"
+	"bell":"Lightning deals 10 damage, then 5 each to up to two more foes. 1.1s cooldown.",
+	"coal":"Bites for 3.5 damage. While latched, becomes invulnerable and burns for 3 damage every 0.5s for up to 3s.",
+	"flare":"Lights the way. Marked foes take 50% more damage for 2s, then the mark heals nearby allies for 18 HP."
 }
 # Title, matter, role, partner, hybrid name, petal colour.
 const FLORA := {

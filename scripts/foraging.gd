@@ -73,6 +73,12 @@ var sites: Dictionary = {}
 var chunks := preload("res://scripts/world_chunks.gd").new()
 var pending_growth := {}
 
+static func site_radius(site: Dictionary) -> float:
+	match site.id:
+		"berries": return 19.0
+		"vine": return 6.0
+	return site.get("radius",0.0)
+
 func local_sites(p: Vector2,radius: float) -> Array:
 	if not chunks.indexed:
 		return sites.keys()
@@ -462,6 +468,7 @@ func sweep_grass(origin: Vector2,aim: Vector2,weapon: String,peer := 0) -> void:
 	var item: Item = Pack.CATALOG[weapon]
 	var radius := item.reach+12.0
 	var half_arc := deg_to_rad(item.arc_degrees)*0.5
+	var ignore: Array[RID] = [get_parent().grass_roots.get_rid()]
 	for key in local_sites(origin,radius):
 		var site: Dictionary = sites[key]
 		if site.id!="vine" or site.wait>0:
@@ -469,7 +476,7 @@ func sweep_grass(origin: Vector2,aim: Vector2,weapon: String,peer := 0) -> void:
 		var delta_pos: Vector2 = site.pos-origin
 		if delta_pos.length()>radius or (delta_pos.length()>12 and absf(aim.angle_to(delta_pos))>half_arc):
 			continue
-		if not $"../Combat".clear_path(origin,site.pos):
+		if not $"../Combat".clear_path(origin,site.pos,ignore):
 			continue
 		var fiber := take_grass(key)
 		if peer!=0:
@@ -586,6 +593,7 @@ func unlock_cookbook() -> void:
 	materials.clear()
 	discover()
 	processed.emit("discover")
+	crafting.gourmet.rewarded.emit()
 	tell("Cookbook received • Gourmet unlocked • Craft a Cooking Station at the workbench")
 	queue_redraw()
 
@@ -673,7 +681,79 @@ func tick(seconds: float) -> void:
 			drops.erase(key)
 			queue_redraw()
 
+# Resolve biome on placement and regrowth, outside the draw loop.
+const HABITATS := [
+	[preload("res://assets/berry_bush.png"),
+	 preload("res://assets/bramble.png"),
+	 preload("res://assets/stone0.png"),
+	 preload("res://assets/stone1.png"),
+	 preload("res://assets/stone2.png")],
+	[preload("res://assets/frost_berry_bush.png"),
+	 preload("res://assets/frost_bramble.png"),
+	 preload("res://assets/frost_stone0.png"),
+	 preload("res://assets/frost_stone1.png"),
+	 preload("res://assets/frost_stone2.png")],
+	[preload("res://assets/cinder_berry_bush.png"),
+	 preload("res://assets/cinder_bramble.png"),
+	 preload("res://assets/cinder_stone0.png"),
+	 preload("res://assets/cinder_stone1.png"),
+	 preload("res://assets/cinder_stone2.png")],
+	[preload("res://assets/marsh_berry_bush.png"),
+	 preload("res://assets/marsh_bramble.png"),
+	 preload("res://assets/marsh_stone0.png"),
+	 preload("res://assets/marsh_stone1.png"),
+	 preload("res://assets/marsh_stone2.png")]
+]
+var site_art := {}
+
+func refresh_art(key: String) -> void:
+	var site: Dictionary = sites[key]
+	if not site.pos.is_finite() or site.get("loose",false):
+		return
+	if site.id in PLANTS:
+		site_art[key] = HABITATS[scatter.region(site.pos)][0 if site.id=="berries" else 1]
+
+# A short impulse bends the blades away from passing feet. The root stays put.
+var grass_sway := {}
+var last_steps := {}
+
+func brush_grass(body: CharacterBody2D) -> void:
+	var p := body.position
+	var step: Vector2 = p-last_steps.get(body.get_instance_id(),p)
+	last_steps[body.get_instance_id()] = p
+	if step.is_zero_approx() or step.length_squared()>64*64:
+		return
+	for key in local_sites(p,36):
+		var site: Dictionary = sites[key]
+		if site.id!="vine" or site.wait>0:
+			continue
+		var gap: Vector2 = site.pos-p
+		if gap.length_squared()>=36*36:
+			continue
+		var side := signf(gap.x) if absf(gap.x)>4 else signf(step.x)
+		if side==0:
+			side = 1.0
+		grass_sway[key] = Vector2(side*(1.0-smoothstep(16,36,gap.length())),0)
+
+func update_grass(delta: float) -> void:
+	if session.state.health>0:
+		brush_grass(player)
+	var net := network()
+	if net!=null:
+		for body in net.live_players():
+			if body!=player and chunks.covers(body.position):
+				brush_grass(body)
+	if grass_sway.is_empty():
+		return
+	queue_redraw()
+	for key in grass_sway.keys():
+		grass_sway[key].y += delta
+		if grass_sway[key].y>=0.46 or not sites.has(key) or sites[key].wait>0:
+			grass_sway.erase(key)
+
 func _physics_process(delta: float) -> void:
+	if DisplayServer.get_name()!="headless":
+		update_grass(delta)
 	box_tip = maxf(0,box_tip-delta)
 	advance_use(delta)
 	crafting.gourmet.advance(self,delta)
@@ -869,6 +949,8 @@ func snapshot() -> Dictionary:
 		"selected":selected,"chest":legacy_chest.snapshot(),"containers":storage_snapshot(),"cooldown":cooldown}
 
 func restore(data: Dictionary) -> void:
+	grass_sway.clear()
+	last_steps.clear()
 	crafting.gourmet.pending = ""
 	crafting.gourmet.left = 0
 	crafting.gourmet.sync(data.get("gourmet",{}))
@@ -952,16 +1034,19 @@ func _draw() -> void:
 					draw_circle(Vector2.ZERO,1,Color("413a2370"))
 					draw_set_transform(site.pos+$"../Effects".shift(key))
 				if site.get("loose",false):
-					Icons.paint(self,site.id,false,Color.WHITE,wet)
+					Icons.pickup(self,site.id,wet)
 				else:
-					var texture: Texture2D = PLANTS[site.id]
+					var texture: Texture2D = site_art.get(key,PLANTS[site.id])
 					var rect := Rect2(-32,-38,64,52)
 					var variant := hash(key)
 					var height := 46+4*(variant%4)
 					if site.id=="vine":
 						rect = Rect2(-32,12-height,64,height)
-						if variant&4:
-							draw_set_transform(site.pos+$"../Effects".shift(key),0,Vector2(-1,1))
+						var bend := 0.0
+						if grass_sway.has(key):
+							var sway: Vector2 = grass_sway[key]
+							bend = sway.x*0.26*cos(sway.y*16)*pow(1.0-sway.y/0.46,2)
+						draw_set_transform(site.pos+$"../Effects".shift(key),bend,Vector2(-1 if variant&4 else 1,1))
 					if wet:
 						Pack.Atlas.wet_sprite(self,texture,rect,Rect2(Vector2.ZERO,texture.get_size()))
 					else:
@@ -975,8 +1060,8 @@ func _draw() -> void:
 		if not available(entry):
 			continue
 		if entry.get("harvest",false):
-			draw_set_transform(entry.pos+Vector2(0,-5),0,Vector2.ONE*0.68)
-			Icons.paint(self,entry.item.id)
+			draw_set_transform(entry.pos+Vector2(0,-5))
+			Icons.pickup(self,entry.item.id,Pack.Atlas.wading(entry.pos))
 			if entry.item.count>1:
 				draw_set_transform(entry.pos)
 				preload("res://scripts/hud_art.gd").label(self,Vector2(9,1),str(entry.item.count),Color("ffedaf"),10)
@@ -985,12 +1070,10 @@ func _draw() -> void:
 		var wet := Pack.Atlas.wading(entry.pos)
 		if not wet:
 			_shadow()
-		if entry.item.id in ["crab_meat","spines","leech_sac","frost_eye"]:
-			draw_set_transform(entry.pos + Vector2(0,-5),0,Vector2.ONE*0.65)
-		Icons.paint(self,entry.item.id,false,Color.WHITE,wet)
+		Icons.pickup(self,entry.item.id,wet)
 
 
 func _shadow() -> void:
-	draw_rect(Rect2(-10,8,20,6),Color("45422455"))
+	draw_rect(Rect2(-6,5,12,3),Color("45422455"))
 	for side in [-1,1]:
-		draw_rect(Rect2(10 if side == 1 else -14,10,4,2),Color("45422455"))
+		draw_rect(Rect2(6 if side == 1 else -8,6,2,1),Color("45422455"))

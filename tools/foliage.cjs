@@ -1,24 +1,88 @@
 // Run with Node from any directory. Use --trees to regenerate only trees.
-// Retain the 88-unit design grid and sample the original shapes at 96 pixels.
-const treeSize=96
-let density=1
-const grid=v=>Math.round(v*density)
+// One source pixel covers two world units across all habitats.
+const treeSize=88
 process.chdir(require('path').resolve(__dirname,'..'))
 const fs=require('fs'),z=require('zlib')
 fs.mkdirSync('assets',{recursive:true})
 let seed=345,w,h,b
 const rand=()=> (seed=seed*16807%2147483647)/2147483647,r=n=>Math.floor(rand()*n)
 function start(x,y){w=x;h=y;b=Buffer.alloc((w*4+1)*h)}
+// Repaint only opaque pixels. Never cover the red fruit or change the silhouette.
+function habitatVariants(name){
+ const base=Buffer.from(b)
+ const stone=name.startsWith('stone'), grass=name==='bramble'
+ const palette=stone?'49372c 362c2b 55483f 796650 99846a b89f7d dac69d c7ae88 8b755f':
+   grass?'2b2715 40391b 625e29 858b35 b4ba55 e4df85':'233113 192012 273719 3e5224 596f30 829542 acb952 657c32 455f2b b5c458 647934'
+ const ramps={
+  frost:stone?'29364f 35425b 455e7b 607d9b 82a4bd b2d8e3 e1f6fa f3ffff 728fbb':
+   grass?'26384b 3e5964 557b83 71a1ac b4dee0 f1ffff':'233648 1d2e44 324855 416968 598d86 88b6a4 bee2d4 70a194 517369 bde0d9 709482',
+  cinder:stone?'38202a 421f25 532631 693236 8d4540 b65a3c d88947 f7a44a a5442b':
+   grass?'471e29 75302b 9c3e25 c5592c eb8e37 ffda6d':'361929 462132 572637 733035 994431 b9622c f89f42 9d412b 612332 f6ab48 9e462e',
+  marsh:stone?'23312f 263935 364736 4f5941 6e7751 93a252 b2bb65 cccc79 768d4e':
+   grass?'182e27 244938 366353 53834a 96b85d d1dc84':'162922 162820 193d30 24553e 327356 559357 90b958 578e50 395e40 bad365 508746'
+ }
+ for(const [zone,colors] of Object.entries(ramps)){
+  b=Buffer.from(base)
+  const tint=colors.split(' '),map=new Map(palette.split(' ').map((k,i)=>[parseInt(k,16),tint[i]]))
+  for(let x=0;x<w;x++){
+   let top=-1
+   for(let y=0;y<h;y++){
+    const p=y*(w*4+1)+1+x*4
+    if(!base[p+3])continue
+    if(top<0)top=y
+    const color=map.get(base.readUIntBE(p,3))
+    if(!color){
+     if(zone==='cinder' && name==='berry_bush'){
+      const fruit={0x501e2a:0x421228,0xc53336:0xff3d44,0xff9656:0xffec8b}
+      const paint=fruit[base.readUIntBE(p,3)]
+      if(paint)b.writeUIntBE(paint,p,3)
+     }
+     continue
+    }
+    const depth=y-top
+    let c=color
+    if(zone==='frost'&&depth>0&&color!=='29364f'&&color!=='26384b'&&color!=='233648'){
+     const cap=grass?2:3+Math.round(Math.sin(x*.52)*1.4+Math.cos(x*.84))
+     if(depth<=cap)c=depth===cap?'a2c6dd':'eefbff'
+    }else if(zone==='marsh'&&stone&&depth>0&&depth<3+2*Math.sin(x*.61)){
+     c=depth===1?'afbe59':'748432'
+    }else if(zone==='cinder'&&stone&&depth>4&&depth<13&&x===14+Math.floor(depth*.45)+Math.round(Math.sin(depth))){
+     c=depth<10?'ffab44':'f06b26'
+    }else if(zone==='marsh'&&grass&&depth===2&&x%5===0)c='efb758'
+    b.writeUIntBE(parseInt(c,16),p,3)
+   }
+  }
+  save(zone+'_'+name)
+ }
+ b=base
+}
 function save(name){
+ const outline=require('./contour.cjs')
+ if(/^(crown|fir|swamp|cinder)/.test(name)){
+  const foliage=[0x30391b,0x182a20,0x25334d,0x411c23][region]
+  const trunk=new Set(B.map(c=>parseInt(c,16)))
+  outline(b,w,h,color=>trunk.has(color)?parseInt(B[0],16):foliage)
+ }else if(name.startsWith('stone')){
+  outline(b,w,h,()=>0x49372c)
+ }else if(name==='berry_bush'){
+  outline(b,w,h,()=>name==='berry_bush'?0x233113:0x353618)
+ }else if(/^(crag|ledge)/.test(name)){
+  const zone=Number(name.at(-3))
+  outline(b,w,h,()=>[0x372f22,0x332f41,0x401e24,0x433126][zone])
+  // Add the translucent contact patch after inking to keep it borderless.
+  const radius=name.startsWith('ledge')?24:30
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const p=y*(4*w+1)+1+4*x
+   if(!b[p+3] && ((x-31)/radius)**2+((y-54)/11)**2<=1)
+    b.writeUInt32BE(0x35242451,p)
+  }
+ }
+ if(/^(stone[0-2]|bramble|berry_bush)$/.test(name))habitatVariants(name)
  const u=n=>{let a=Buffer.alloc(4);a.writeUInt32BE(n);return a}
  const chunk=(s,d)=>{let a=Buffer.concat([Buffer.from(s),d]);return Buffer.concat([u(d.length),a,u(z.crc32(a))])}
  fs.writeFileSync('assets/'+name+'.png',Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([u(w),u(h),Buffer.from([8,6,0,0,0])])),chunk('IDAT',z.deflateSync(b)),chunk('IEND',Buffer.alloc(0))]))
 }
 function rect(x,y,a,d,c,t=1){
- const u=grid(x),v=grid(y)
- fill(u,v,grid(x+a)-u,grid(y+d)-v,c,t)
-}
-function fill(x,y,a,d,c,t=1){
  x=Math.round(x);y=Math.round(y)
  let v=parseInt(c,16)
  for(let j=Math.max(0,y);j<Math.min(h,y+d);j++)for(let i=Math.max(0,x);i<Math.min(w,x+a);i++){
@@ -27,10 +91,10 @@ function fill(x,y,a,d,c,t=1){
  b[k+3]=255
  }}
 function oval(x,y,a,d,c,t=1){
- const rx=a*density,ry=d*density
+ const rx=a,ry=d
  for(let j=-Math.floor(ry);j<=ry;j++){
   const q=Math.round(rx*Math.sqrt(1-(j/ry)**2))
-  fill(grid(x)-q,grid(y)+j,2*q+1,1,c,t)
+  rect(Math.round(x)-q,Math.round(y)+j,2*q+1,1,c,t)
  }
 }
 function line(x,y,X,Y,c,n=1){let d=Math.max(1,Math.abs(X-x),Math.abs(Y-y));for(let j=0;j<=d;j++)rect(x+(X-x)*j/d,y+(Y-y)*j/d,n,n,c)}
@@ -84,7 +148,7 @@ function cluster(x,y,a,d,light,hang=false){
   rect(u,v,3,2,L[c-1])
   rect(u-1,v-2,3,3,L[c])
   rect(u+1,v-1,2,2,L[c])
-  if(r(2))rect(u,v-2,2,1,L[c+1])
+  if(r(2)){rect(u-1,v-2,2,1,L[c+1]);rect(u+1,v-1,1,1,L[c+1])}
  }
  if(hang)for(let j=-a;j<a;j+=3+r(5)){
   let tip=y+d-2+r(13),u=x+j
@@ -105,6 +169,7 @@ function trunk(top,lean,width){
   rect(x-w,y,2*w+1,1,B[1])
   rect(x-w,y,w+1,1,B[2])
   if(y%14<11)rect(x-w,y,1,1,B[3])
+  if(y%18<5)rect(x-w+2,y,1,1,B[1])
   if(y%17<10)rect(x+1,y,1,1,B[0])
  }
  rect(43-width,72,2*width+3,1,B[0])
@@ -170,14 +235,12 @@ function tree(i,v){
  if(v%2)for(let k=0;k<14;k++)rand()
  if(v%3===2)for(let k=0;k<10;k++)rand()
 }
-density=treeSize/88
 for(let i=0;i<4;i++)for(let v=0;v<6;v++){
  tree(i,v)
  save(['crown','swamp','fir','cinder'][i]+v)
 }
 
 if(process.argv.includes('--trees'))process.exit(0)
-density=1
 
 // Interlocking leaf lobes with a continuous highlight across the top.
 function stamp(rows,inks){
@@ -212,11 +275,17 @@ stamp([
 '......00..00......00'
 ],['192012','273719','3e5224','596f30','829542'])
 for(const [x,y] of [[11,6],[21,8],[5,15],[12,18],[22,15]]){
+ rect(x-2,y-3,3,1,'b5c458')
+ rect(x-3,y-2,2,1,'647934')
+ rect(x+1,y-3,2,1,'455f2b')
  for(let j=0;j<(x<12?2:1);j++){
   oval(x+j*3,y+j,2,2,'501e2a')
   rect(x-1+j*3,y-1+j,3,3,'c53336')
   rect(x-1+j*3,y-1+j,2,1,'ff9656')
  }
+}
+for(const [x,y] of [[14,3],[9,9],[19,13],[5,12],[16,16],[21,5]]){
+ rect(x,y,2,1,'acb952');rect(x+2,y+1,1,1,'657c32')
 }
 save('berry_bush')
 stamp([
@@ -250,16 +319,17 @@ function rock(x,y,a,d){
  const pal='362c2b 55483f 796650 99846a b89f7d dac69d'.split(' ')
  let lean=rand()*.5-.25
  let tilt=rand()*.5-.25
- for(let j=-d;j<=d;j++){
-  let t=j/d,w=Math.round(a*Math.min(1.0,1.36+.84*t,1.47-t*.7))
-  let u=Math.round(x+lean*j)
-  for(let k=-w;k<=w;k++){
-   const q=k/a
-   let c=t>.76-q*.15?1:q>.51+t*.21?2:t<-.32-q*.18?5:q<-.3+t*.36?4:3
-   if(j===-d||j===d||Math.abs(k)===w)c=0
-   else if(t>-.25 && Math.abs(q-.18+t*.4)<.05)c=2
-   rect(u+k,y+j+Math.round(tilt*k),1,1,pal[c])
-  }
+ // Inverse-map the tilted facets. Rounding two forward shears left holes.
+ for(let py=0;py<h;py++)for(let px=0;px<w;px++){
+  const j=(py-y-tilt*(px-x))/(1-lean*tilt)
+  const k=px-x-lean*j
+  const t=j/d,q=k/a,edge=Math.min(1,1.36+.84*t,1.47-t*.7)
+  if(Math.abs(j)>d+.5||Math.abs(k)>a*edge+.5)continue
+  let c=t>.76-q*.15?1:q>.51+t*.21?2:t<-.22-q*.18?5:q<-.3+t*.36?4:3
+  if(Math.abs(j)>d-.5||Math.abs(k)>a*edge-.5)c=0
+  else if(t>.5&&q>.28)c=1
+  else if(t>-.25&&Math.abs(q-.18+t*.4)<.05)c=2
+  rect(px,py,1,1,pal[c])
  }
 }
 for(let v=0;v<3;v++){
@@ -267,5 +337,8 @@ for(let v=0;v<3;v++){
  rock(16+v*2,14,13,9+v)
  rock(v===1?27:8,20,6,4)
  rock(v===1?5:29,22,4,3)
+ for(const [x,y] of [[11,11],[14,10],[19,14],[9,20],[25,21]]){rect(x,y,2,1,'c7ae88');rect(x+2,y+1,1,1,'8b755f')}
  save('stone'+v)
 }
+
+require('./crags.cjs')({start,save,rect,line,oval})

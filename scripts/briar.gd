@@ -114,6 +114,13 @@ func _ready() -> void:
 	waypoint = position
 	idle = wander_rng.randf_range(stats.idle_min,stats.idle_max)
 
+var panic_left := 0.0
+var threat: Node2D
+
+func flee_from(body: Node2D) -> void:
+	panic_left = 3.0
+	threat = body
+
 func neutral() -> bool:
 	return species in ["chicken","crab"] or (species=="boar" and not angry)
 
@@ -280,8 +287,10 @@ func advance(delta: float, arena: Node2D) -> void:
 			swing = 0.22
 			arena.hurt_player(stats.damage,position,species,false)
 		return
-	if species in ["chicken","crab"] and position.distance_squared_to(arena.player.position)<190*190:
-		var escape: Vector2 = arena.player.position.direction_to(position)
+	if panic_left>0:
+		panic_left = maxf(0,panic_left-delta)
+		var danger: Vector2 = threat.position if is_instance_valid(threat) else arena.player.position
+		var escape := danger.direction_to(position)
 		if escape==Vector2.ZERO:
 			escape = Vector2.RIGHT
 		for turn in [0.0,0.72,-0.72,1.42,-1.42]:
