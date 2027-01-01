@@ -143,7 +143,19 @@ func run() -> void:
 	ui.choice = blocked
 	click(ui.origin()+ui.ACTION.get_center())
 	check(bag.total("melon")==1 and ui.choice==ui.guided,"wrong mix blocked and guide refocused")
-	for output in ["glow","glow","ally_light_plant"]:
+	# The first extract funds the compass. Return to the lab for the Imp.
+	bag.insert(Pack.make("stick",3))
+	bag.insert(Pack.make("flint",2))
+	bag.insert(Pack.make("cord",2))
+	for output in ["glow","compass","glow","ally_light_plant"]:
+		if output=="compass":
+			press(KEY_ESCAPE)
+			press(KEY_C)
+			check(f.active_station=="Workbench","visit workbench before mixing Imp")
+		elif output=="glow" and bag.total("compass")>0:
+			press(KEY_ESCAPE)
+			press(KEY_F)
+			check(f.active_station=="Deconstructor","return to deconstructor")
 		check(ui.choice==ui.guided and Book.RECIPES[ui.choice].output==output,"guide selects "+output)
 		await capture("Guided_"+output)
 		click(ui.origin()+ui.ACTION.get_center())
