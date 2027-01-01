@@ -262,6 +262,9 @@ func restore(data: Dictionary) -> void:
 		if actor.boss and not actor.boss.room.state.get("awake",false) and id in ["stag","queen"]:
 			actor.position = Atlas.resting_point(id,actor.home)
 		actor.life.current = record.hp*0.5 if record.giant and actor.origin=="icefall" else record.hp
+		# Keep the same injury percentage when importing a pre-balance creature.
+		if not actor.boss and actor.species in Atlas.BODY_SIZE and record.has("hp_cap") and record.hp_cap>0 and not (actor.origin=="icefall" and record.giant):
+			actor.life.current = clampf(record.hp/record.hp_cap,0,1)*actor.life.maximum
 		if actor.boss:
 			actor.life.current = clampf(record.hp*actor.life.maximum/float(record.get("hp_cap",Atlas.FAUNA[actor.species][3])),0,actor.life.maximum)
 		actor.alerted = record.alerted
@@ -510,7 +513,10 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		field.learned["fought_"+str(enemy.species)] = true
 	if not scaled:
 		amount = trials.damage(amount,player_hit)
+	var away := (source if source.is_finite() else player.position).direction_to(enemy.position)
+	var contact := enemy.position-Vector2(0,50 if enemy.boss else 16)
 	if coop!=null and not coop.host:
+		$"../Effects".impacts.burst(contact,away,minf(enemy.life.current,amount*sun_multiplier(enemy)),enemy.get_instance_id())
 		var slot: int = garden.allies.find(attacker)
 		var origin := {"slot":slot,"kind":attacker.kind} if slot>=0 else {}
 		coop.request("bell_hit" if bell_hit else "hit",str(enemy.name),enemy.position,amount,origin)
@@ -536,7 +542,7 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		else:
 			enemy.windup = 0
 			enemy.charge = Vector2.ZERO
-	var away := (source if source.is_finite() else player.position).direction_to(enemy.position)
+	$"../Effects".impacts.burst(contact,away,before_hit-enemy.life.current,enemy.get_instance_id())
 	enemy.push = Vector2.ZERO if enemy.boss else (away if not away.is_zero_approx() else player.aim)*160
 	enemy.flash = 0.5
 	enemy.calm = 0
@@ -647,13 +653,16 @@ func burn(item: Item,slot: Dictionary) -> void:
 func shatter(shot: Dictionary,at: Vector2,origin = null) -> void:
 	if not shot.get("split",false):
 		return
+	$"../Effects".fracture(at)
+	if coop!=null:
+		coop.weapon_cue("ice_break",at)
 	for i in 10:
 		var dir: Vector2 = shot.direction.rotated(i*TAU/10.0)
 		spores.append({"point":at+dir*6,"direction":dir,"left":132.0,"item":shot.item,"weapon":shot.weapon,"power":6.0,"origin":origin})
 
 const SHOT_CUES := {
 	"caster":"spore", "seed_shot":"seed_cast", "sling":"sling_cast",
-	"splinter":"splinter_cast", "ice_blaster":"ice_cast", "flare_gun":"flame_cast"
+	"thornburst":"burr_cast", "splinter":"splinter_cast", "ice_blaster":"ice_cast", "flare_gun":"flame_cast"
 }
 
 func attack(strength := 0.0) -> void:
@@ -679,10 +688,10 @@ func attack(strength := 0.0) -> void:
 		if item.id=="flare_gun":
 			burn(item,slot)
 		else:
-			var pellets := 7 if item.id=="splinter" else 1
+			var pellets := 9 if item.id=="thornburst" else 7 if item.id=="splinter" else 1
 			for i in (2 if double else 1):
 				for j in pellets:
-					var arc := 0.035*i+(j-3)*0.115 if pellets>1 else 0.035*i
+					var arc := 0.035*i+(j-(pellets-1)*0.5)*(0.16 if item.id=="thornburst" else 0.115)
 					var ice := item.id=="ice_blaster"
 					spores.append({"point":player.position,"direction":player.aim.rotated(arc),"left":item.reach,"item":item,"weapon":slot.serial,"power":item.damage+roundf(26*strength) if ice else item.damage,"split":ice and strength>=1.0})
 	else:
@@ -792,6 +801,8 @@ func _physics_process(delta: float) -> void:
 		charge = 0.0
 	if current.get("id")=="ice_blaster" and current.ammo>0 and firing and recovery<=0 and not field.opened and field.use_left<=0 and player.stun_time<=0 and not player.immobilized and player.grass_time<=0 and survival.health>0:
 		charging = current
+		if charge<CHARGE_TIME and charge+delta>=CHARGE_TIME:
+			$"../Effects".player_sound("ice_ready")
 		charge = minf(CHARGE_TIME,charge+delta)
 	elif not charging.is_empty():
 		attack(charge/CHARGE_TIME)
@@ -896,23 +907,70 @@ func _physics_process(delta: float) -> void:
 		if burst.time<=0:
 			bursts.erase(burst)
 
+static func draw_charge(view: Node2D,point: Vector2,direction: Vector2,energy: float) -> void:
+	var muzzle: Vector2 = point+direction*27-Vector2(0,8)
+	for i in 7:
+		var ray := Vector2.RIGHT.rotated(TAU*i/7+energy*4)
+		var spark := muzzle+ray*(6+fposmod(i*0.42-energy*2,1.0)*24*(1-energy))
+		view.draw_line(spark,spark+ray*(3+energy*3),Color(0.7,1,1,0.4+0.6*energy),2)
+
+# A transparent outer fringe lets the hot centers of overlapping tongues show.
+const FLAME_ROWS := [
+	"      1    ",
+	"     12    ",
+	"  1  122   ",
+	"  211232 1 ",
+	"  22233212 ",
+	" 123343222 ",
+	" 123443321 ",
+	"  2333321  ",
+	"   12221   "
+]
+static var flame_sprites: Array[Texture2D] = []
+
+static func _static_init() -> void:
+	for palette in [["ff7e2833","ffa727aa","ffe564ee","fffac0"],["ff5f2133","ff6822a5","ffac2be5","ffef74"],["f6302333","ff481895","ff7820d0","ffb330"]]:
+		var pixels := Image.create(11,9,false,Image.FORMAT_RGBA8)
+		for y in FLAME_ROWS.size():
+			for x in FLAME_ROWS[y].length():
+				var ink := int(FLAME_ROWS[y][x])
+				if ink:
+					pixels.set_pixel(x,y,Color(palette[ink-1]))
+		flame_sprites.append(ImageTexture.create_from_image(pixels))
+
 static func draw_fire(view: Node2D,p: Vector2,dir: Vector2,left: float) -> void:
 	var t := Time.get_ticks_msec()*0.003
-	for i in 56:
+	var fade := clampf(left*9,0,1)
+	for i in 42:
 		var u := fposmod(t+i*0.173,1.0)
-		var hue := Color("ffe586") if u<0.33 else Color("ff922e") if u<0.72 else Color("eb4625")
-		hue.a = minf(1.0,left*9)*(1.0-u*0.6)
-		var center := p+dir.rotated(sin(i*39.7)*0.44)*(14+u*162)
-		var extent := Vector2.ONE*(5+roundf(6*sin(i*7.1)*sin(i*7.1)))
-		view.draw_rect(Rect2((center-extent).round(),extent*2),hue)
+		var ray := dir.rotated(sin(i*39.7)*0.44)
+		var center := p+ray*(20+u*152)-Vector2(0,7+u*u*8)
+		var extent := Vector2(11,9)*(2 if i%3==0 or u<0.25 else 3)
+		var texture := flame_sprites[0 if u<0.24 else 1 if u<0.67 else 2]
+		view.draw_texture_rect(texture,Rect2((center-extent*0.5).round(),extent),false,Color(1,1,1,fade*(1-u*0.48)))
+		if i%3==0:
+			var ember := center-Vector2(0,u*32)
+			view.draw_line(ember,ember-ray*6,Color(1,0.82,0.38,fade),2)
 
 static func draw_shot(view: Node2D,p: Vector2,dir: Vector2,id: String) -> void:
 	match id:
+		"thornburst":
+			var tail := p-dir*12
+			view.draw_line(tail,p,Color("623534"),6)
+			view.draw_line(tail,p+dir*3,Color("ffdb81"),3)
+			for side in [-1,1]:
+				view.draw_line(p-dir*4,tail+dir.orthogonal()*side*4,Color("d98246"),2)
 		"sling":
 			view.draw_circle(p,5,Color("564335"))
 			view.draw_circle(p-Vector2.ONE,3,Color("c8b497"))
 		"splinter","ice_blaster":
 			var ice := id=="ice_blaster"
+			if ice:
+				view.draw_line(p-dir*32,p,Color("86eaff55"),6)
+				view.draw_line(p-dir*14,p-dir*6,Color("5dbee5"),10)
+				view.draw_line(p-dir*4,p+dir*6,Color("edffff"),2)
+				var sparkle := p-dir*21+dir.orthogonal()*sin(p.dot(dir)*0.07)*6
+				view.draw_rect(Rect2(sparkle.round(),Vector2(3,3)),Color("e1ffff"))
 			view.draw_line(p-dir*15,p,Color("428cbc") if ice else Color("633c26"),6)
 			view.draw_line(p-dir*12,p+dir*3,Color("bdfaff") if ice else Color("ffcd75"),3)
 		_:
@@ -937,6 +995,7 @@ func _draw() -> void:
 		var t: float = burst.time/0.36
 		draw_arc(burst.pos,90*(1-t*t),0,TAU,36,Color(1,0.48,0.12,t),14*t)
 	if charge>0:
+		draw_charge(self,player.position,player.aim,charge/CHARGE_TIME)
 		draw_arc(player.position+Vector2(0,-53),11,-PI/2,-PI/2+TAU*charge/CHARGE_TIME,28,Color("98faff"),3)
 	if flame_left>0:
 		draw_fire(self,player.position,Vector2.RIGHT.rotated(angle),flame_left)

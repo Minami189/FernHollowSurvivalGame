@@ -7,6 +7,7 @@ extends Resource
 @export var starting_roamers := 18
 @export var extra_per_day := 4
 @export var wild_cap := 62
+@export var roaming_weights := {"briar":43.0,"skipper":16.0,"mottle":13.0,"quiller":28.0}
 @export var den_count := 12
 @export var grove_plants := 2
 @export var scattered_plants := 96
@@ -22,8 +23,14 @@ extends Resource
 @export var retreat_seconds := 9.0
 # Species omitted from these tables default to weight 1.
 @export var ranged_variants := {}
-@export var opening_weights := {"briar":7.0,"skipper":2.0,"mottle":0.0}
-@export var late_weights := {"briar":3.0,"skipper":4.0,"mottle":3.0}
+@export var opening_weights := {"briar":7.0,"skipper":1.0,"mottle":0.0}
+@export var late_weights := {"briar":5.0,"skipper":2.4,"mottle":1.6,"quiller":2.0}
+
+func roamer(pool: Array,rng: RandomNumberGenerator) -> String:
+	var weights := PackedFloat32Array()
+	for id in pool:
+		weights.append(roaming_weights.get(id,1.0))
+	return pool[rng.rand_weighted(weights)]
 
 func population(day: int,night: bool) -> int:
 	return mini(wild_cap,starting_roamers+(day-1)*extra_per_day+(6 if night else 0))

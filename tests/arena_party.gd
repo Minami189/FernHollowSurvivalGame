@@ -179,7 +179,7 @@ func run() -> void:
 		if phase==2 and frames>150:
 			var adds: Array = arena.enemies.filter(func(unit): return unit.origin=="icefall")
 			if not adds.is_empty():
-				assert(adds.size()==1 and not adds[0].giant and adds[0].life.maximum==85 and adds[0].get_node("View").scale.x==1.0)
+				assert(adds.size()==1 and not adds[0].giant and adds[0].life.maximum==Atlas.FAUNA.frost_maw[3] and is_equal_approx(adds[0].get_node("View").scale.x,Atlas.BODY_SIZE.frost_maw))
 				seen.icefall = true
 		if b.move=="charge" and b.trail.size()>=3 and actor.position.distance_to(actor.home)>85:
 			seen.charging = true

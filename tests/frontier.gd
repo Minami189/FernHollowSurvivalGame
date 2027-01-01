@@ -189,7 +189,7 @@ func run() -> void:
 	p.position = start
 	p.aim = Vector2.LEFT
 	c.attack()
-	check(leech.life.current==24,"slash attached leech")
+	check(leech.life.current==leech.life.maximum-8,"slash attached leech")
 	c.strike(leech,999)
 	var frost = w.spawn("frost_maw",start+Vector2.LEFT*80,"wild")
 	frost.advance(0.01,c)

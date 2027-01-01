@@ -19,6 +19,7 @@ const ART := {
 	"stone_floor":["wwwwwswwwww","gggggsggggg","sssssssssss","wwswwwwwsww","ggsgggggsgg","sssssssssss","wwwwswwwwww","ggggsgggggg"],
 	"kitchen_kit":["         j   ","   sss  j    "," sswwwsjsss  ","ssggggggggss "," sgggggggs   "," sgggggggs   ","  sssssss    ","  j y y j    "," j yHWHy j   ","  ooooooo    "],
 	"sling":[" n       n "," ny     yn ","  no   on  ","  nngggnn  ","   nsssn   ","    nnn    ","    ny     ","    no     ","   ny      ","   no      "],
+	"thornburst":["    j  j  j   ","   jojejjejj  ","nnnyoyowwwwgs ","ojjnyyngggggs ","ebbyoyowwwwgs ","nbbnyynnnnnns ","nbn  n  e e   ","nn            "],
 	"splinter":["     y  h  y ","   nnonnonny "," ynjjjjjeeen "," nnnnooobbby ","  nobnnnnnn  "," nob  n      ","nbb          "],
 	"ice_blaster":["   t  t t    ","  ctctctctt  "," swwcccttccc "," ggdcctctttt ","  sggccccc   "," cd  g       "," dc          "],
 	"frost_cell":["   ss   ","  gwwg  "," cttttc "," ctwctc "," ccttcc "," ctwttc ","  gssg  "],

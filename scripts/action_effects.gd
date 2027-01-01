@@ -85,7 +85,46 @@ static func structure_sound(kind: String) -> AudioStreamWAV:
 	sound.data = pcm
 	return sound
 
+# Short, deterministic layers. Generate once, never on the firing frame.
+static func weapon_sound(kind: String) -> AudioStreamWAV:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 22050
+	var pcm := PackedByteArray()
+	pcm.resize(2*roundi(wav.mix_rate*0.49))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 231
+	var low := 0.0
+	for i in range(pcm.size()/2):
+		var t := float(i)/wav.mix_rate
+		var noise := rng.randf_range(-1,1)
+		low = lerpf(low,noise,0.12)
+		var value := 0.0
+		match kind:
+			"blast":
+				var click := maxf(t-0.155,0)
+				value = (sin(TAU*t*(122-260*t))+4*low)*exp(-16*t)+noise*exp(-42*t)
+				if click>0:
+					value += (0.55*noise+0.36*sin(2390*click))*exp(-55*click)
+			"jet":
+				value = (4*low+0.25*noise+0.18*sin(402*t+low))*sin(PI*t/0.49)*(0.8+0.18*sin(55*t))
+			"charge":
+				value = (sin(TAU*t*(890+980*t))+0.4*sin(9180*t))*exp(-13*t)*0.44
+			"fracture":
+				value = (noise-low)*exp(-20*t)
+				for n in 5:
+					var age := t-0.017*n
+					if age>0:
+						value += sin((8090+n*1864)*age)*0.25*exp(-17*age)
+		pcm.encode_s16(i*2,roundi(clampf(value*minf(1,t*800)*11000,-32767,32767)))
+	wav.data = pcm
+	return wav
+
 static var SOUNDS := {
+	"burr_cast":weapon_sound("blast"),
+	"fire_jet":weapon_sound("jet"),
+	"ice_ready":weapon_sound("charge"),
+	"ice_break":weapon_sound("fracture"),
 	"door_open":structure_sound("door_open"),
 	"door_close":structure_sound("door_close"),
 	"timber_hit":structure_sound("timber_hit"),
@@ -179,7 +218,10 @@ var shaking := ""
 var offset := Vector2.ZERO
 @onready var field := $"../Foraging"
 
+var impacts := preload("res://scripts/impact_fx.gd").new()
+
 func _ready() -> void:
+	add_child(impacts)
 	$"../Session".state.hurt.connect(player_sound.bind("hurt"))
 	$"../Session".state.healed.connect(_heal.bind($"../Player"))
 	$"../Session".state.darkness_hit.connect(func() -> void:
@@ -215,6 +257,10 @@ func _exit_tree() -> void:
 	for voice in voices.values()+remote_voices.values():
 		voice.stop()
 
+func fracture(point: Vector2) -> void:
+	impacts.burst(point,Vector2.ZERO,0)
+	world_sound("ice_break",point,false)
+
 func silk_flash(point: Vector2) -> void:
 	_plant_effect("silk_reflect",point+Vector2.UP*6,Color("73ffcf"))
 
@@ -244,12 +290,15 @@ func _plant_effect(cue: String, point: Vector2, tint: Color) -> void:
 func distance_gain(point: Vector2) -> float:
 	return 1.0-smoothstep(80.0,620.0,point.distance_to(field.player.position))
 
-const PLAYER_CUES := ["dash","hurt","grass","dirt","wade","swing","spore","sling_cast","seed_cast","splinter_cast","ice_cast","flame_cast","eat","fire","boil","saw","thump"]
+const WEAPON_CUES := ["burr_cast","ice_ready","ice_cast","ice_break","flame_cast"]
+const PLAYER_CUES := ["dash","hurt","grass","dirt","wade","swing","spore","sling_cast","seed_cast","splinter_cast","burr_cast","ice_ready","ice_cast","flame_cast","eat","fire","boil","saw","thump"]
 func player_sound(kind: String) -> void:
 	_sound(kind)
 	var net = field.network()
 	if kind in PLAYER_CUES and net!=null and net.ready_to_play and not net.dedicated:
-		if net.host:
+		if kind in WEAPON_CUES:
+			net.weapon_cue(kind,field.player.position)
+		elif net.host:
 			net.send_world_sound(kind,field.player.position)
 		else:
 			net.relay_player_sound.rpc_id(1,net.revision,kind)
@@ -302,6 +351,7 @@ func _sound(kind: String, attenuation := 0.0, remote := false) -> void:
 		voice.pitch_scale = rng.randf_range(0.84,1.13)
 		voice.volume_db -= 5
 	elif kind=="flame_cast":
+		_sound("fire_jet",attenuation-4)
 		voice.pitch_scale = rng.randf_range(0.97,1.0)
 		voice.volume_db -= 7
 	elif kind.ends_with("_cast"):

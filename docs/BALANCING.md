@@ -1,10 +1,29 @@
 [Exploration and five-night balance](STAGE_10_11.md) • [Dedicated multiplayer](COOP.md)
 
+# Enemy size and encounter mix
+
+| Species | Size vs prior sprite | HP | Base damage |
+|---|---:|---:|---:|
+| Mottle | 140% | 120 | 20 |
+| Skipper | 120% | 52 | 10 |
+| Frost Maw | 115% | 96 | 25 |
+| Boar | 110% | 64 | 16 |
+| Briar | 100% | 48 | 16 |
+| Quillback | 95% | 36 | 10 |
+| Burning Axolotl | 90% | 24 | 9 |
+| Leech | 85% | 28 | 5 per tick |
+
+Size scales the body and collider. Oversized creatures retain the doorway squeeze. Giants use 1.55 times the species size, double HP and double damage. Cursed size is 1.5 times base on ordinary units. Giant size takes precedence. Existing saves with stored maximum HP preserve the fraction of remaining health.
+
+Before regional replacements, wild rolls give 43% Briar, 28% Quillback, 16% Skipper and 13% Mottle. Common night wave weights start at 7, 1, 1, 0 in that order and reach 5, 2, 2.4, 1.6. Mottle and Skipper dens send one defender and two additional reinforcements on provocation. Other dens retain their original counts. Treasure groups still have five, six and seven guards. Daily giant selection remains uniform.
+
+Mottle cracks the soil before launching violet spikes. The wave moves 96 units at 300 units per second. Each unit can be hit once, with a 17-unit half-width. The fading crystals behind the front are harmless. A closed wall takes the impact. Skipper crouches, flashes, then dashes up to 158 units at 535 units per second. Its afterimages last 0.19 seconds and do no damage. Existing normal attack damage and cooldowns are unchanged.
+
 # Current field tuning
 
 Each 600-second cycle starts with daylight. Day 1 has seven minutes of daylight and three minutes of night. Each new day shifts 12 seconds from daylight to night through day 11, when both last five minutes. Nights 1–5 have two waves. From night 6 there are three. The final early wave can flank the player.
 
-Ordinary hits cause 0.2 seconds of stun and a 320-unit/s initial shove. Bosses ignore both knockback and stun. Taking a hit never pauses their projectiles. Chickens have 16 HP. The Mottle thrusts along a straight lane. The Skipper commits to its charge at release. With all moves available, Swamp Puppy weights bite, smack and gurgle at 48, 28 and 24. Its 10% double uses a 0.3-second second windup.
+Ordinary hits cause 0.2 seconds of stun and a 320-unit/s initial shove. Bosses ignore both knockback and stun. Taking a hit never pauses their projectiles. Chickens have 16 HP. Mottle and Skipper lock their direction for the final 0.20 seconds of the normal 0.78-second windup. Frenzied halves both times. With all moves available, Swamp Puppy weights bite, smack and gurgle at 48, 28 and 24. Its 10% double uses a 0.3-second second windup.
 
 The Rose Sprite heals the party for 5 HP every two seconds within 148 units. The Lantern Imp provides light only. Wild Rosebalm, Loomfern, Glass Reed, Stormbell, Honeyhazel and Sunspire regrow after three dawns. Other wild plants return after one. Regrowth chooses a new location in the same region beyond two chunks of every player and their structures.
 

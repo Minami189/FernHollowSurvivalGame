@@ -305,7 +305,19 @@ func hold(id: String,step: float) -> void:
 		return
 	if weapon:
 		var combat := $"../../Combat"
-		if (combat.slash if peer_state.is_empty() else remote_swing)>0:
+		if item.ammo_capacity>0:
+			var kick := clampf((combat.attack_time if peer_state.is_empty() else remote_swing)/0.24,0,1)
+			var strength := 7.0 if id in ["thornburst","splinter","ice_blaster"] else 3.0
+			if id in ["thornburst","splinter"] and kick>0.48:
+				var muzzle: Vector2 = player.aim*29-Vector2(0,6)
+				for i in range(-3,4):
+					var ray: Vector2 = player.aim.rotated(i*0.23)
+					var flash_tip: Vector2 = muzzle+ray*((1.0-kick)*54+9-abs(i)*2)
+					draw_line(flash_tip-ray*8,flash_tip,Color(1,0.8,0.36,kick),3)
+				draw_rect(Rect2(muzzle-Vector2.ONE*4,Vector2.ONE*8),Color(1,0.95,0.8,kick))
+			hand -= player.aim*strength*kick*kick
+			angle -= side*strength*0.035*kick*kick
+		elif (combat.slash if peer_state.is_empty() else remote_swing)>0:
 			angle += side*(1.1-(combat.slash if peer_state.is_empty() else remote_swing)*11)
 	var grip := Vector2(6*side,-6) if weapon else Vector2(3*side,-3)
 	if Icons.separate_hand_art(id):

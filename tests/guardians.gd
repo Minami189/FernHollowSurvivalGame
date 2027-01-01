@@ -389,7 +389,7 @@ func check_rooms(arena: Node2D) -> void:
 	b.room.tick_hazards(ice,arena,0.02)
 	b.room.tick_hazards(ice,arena,0.02)
 	var adds: Array = arena.enemies.filter(summons)
-	check(adds.size()==1 and not adds[0].giant and adds[0].stats.damage==25 and adds[0].life.maximum==85,"one normal Frost Maw on marked volley")
+	check(adds.size()==1 and not adds[0].giant and adds[0].stats.damage==25 and adds[0].life.maximum==Atlas.FAUNA.frost_maw[3],"one normal Frost Maw on marked volley")
 	b.room.clear(ice,arena)
 	check(not arena.enemies.any(summons),"clear ice summons")
 	var falls := 0

@@ -366,16 +366,66 @@ W  nnznnnaannzn
   annnnnaaaooyyX
    aaannnnnooo
    nn n  nn n""",
+"fault": """
+   z    a
+ zezaahma  z
+nzzahumazzze
+  amman zz
+    n""",
+"violet_spike": """
+   W
+  Wh
+  Whu
+  Whum
+ hWhum
+ hhuum
+Whhuuma
+Whhuuma
+huummma
+ uumma
+ mmaaa""",
+"mottle": """
+       h
+   j  uhu      j
+   j hummu    jj
+   ejumhhummuje
+  ahjeummummeeaa
+ ahumeemmmmeaumu
+ ummaaaeeeaXXXma
+ amaXXaaXXXyWXaam
+  aaXXyWXXXyyXXa
+  nmaXyyXXXXXnnn
+ jeenaaXXXjjnaaej
+ en naaaaajje n n
+ n   nn nnje  n
+          j""",
+"skipper": """
+  t           t
+  ct      c  tc
+  tct   ctc tck
+   cct cckktckd
+ ttccttckkckdd
+  kccckkctccck
+   dkdkcckkkddd
+  ckkdkdXXyXXyX
+ kccdckdXXwyXwy
+ ckdddkddXXXXXk
+ dk  dkktcttcd
+ d  cc dkkkddck
+   kd  d   d  dk""",
 "leech": """
-     vvvlvv
-    vlllivvvv
-   vllvvvvvvvg
-  vvvvgggvvpfg
-  vlvggggggppgg   g
- gvvgg  gggggggggvg
- vgg       gggggWW
-gg            ggggvg
-                 g""",
+        iivv   g
+      illvvgvvgvg
+     llvvgkgvgKKg
+    lvvgkgggKKKppg
+   lvvgKggKKKKXpfX  v
+   vvgKggKKKggKKXggvli
+  vvgKggKKg  KKggvlWWWg
+ lgKgggKK     gggWXXrpX
+ vgKKKKg      ggvXrppXW
+gggKKg         ggWXXXW
+ Kgg            ggWWW
+                  gg""",
 "frost_maw": """
        ttttttt
      ttccttttccc
@@ -394,17 +444,130 @@ kd   kkkdVVVdkkk   dk
         dkkkd
          dkd""",
 "axolotl": """
-  y          p   p
- wyW        fp   fp
-oyW    p   pf  ss ff p
-oy      ffpsWWWWWWsff
- wWs     ssWWWWWWWWs
-  yss  pfWWXWWWWWWXWfp
-   sWWWWWWWWsWWWWsWW
-   ssWWWWWsWWrrrWWsfp
-     ssWWWWWWWWWWs
-     f sssffsssf
-    sf   sf   sf""",
+    w        w       w
+   wy       oyw     yw
+  owWw    w wyf     yw  w
+  wyWyo   ywwfs    sfoowy
+ wyWWw    owfsWWWWWssfww
+ oyWyo   ofssWWWWWWWWssfow
+  wyo    wfsWWWWWWWWWWsfwy
+  osf   ffsWWXWWWWWWXWWsf
+   ssfsfsWWWWXXWWWWXXWWsf
+   fssWWWWWWWWsWrrWsWWsffw
+    fssWWssWWWWWWWWWWss ow
+     rsssfssssfsssssfr
+     fsf   fsf    fsf
+    ffs   ffs    ffs""",
+"den_briar": """
+               l      i
+         v    lvl   ilv    v
+      g  vl   vllv llv   vl
+      vg vvlvgvvvgvvggvvlvg
+       gglvvllvgggvlviivgg    v
+    gvvlvvvgvggnnnggvlllvvg vgv
+  ilvvgggnennezzezzznngvvgvgvg
+   vggnezezznnnnnnzzzeznnggvggl
+  gvgnezznnnXXXXXXnnnzzzeznnggv
+  ggnzznnnXXXXXXXXXXXnnnzzezzgg
+   nezzenXXXXXXnnXXXXXXnnnezezg
+  nezennXXyyXXXXXXyyXXXXnnezzn
+ gneznnnXXwwXXXXXXwwXXXXnnezenv
+ vgzzenXXXXXXXXXXXXXXXXXnnezenvl
+gvnzenXXXnnXXXXXXXXXXnnnnzzennvg
+gnzennnnzzzennnnnnnnnezznnneznng
+nenn zzennnzzzzzeezzznnnz  nnezzn
+ n  nn  nnnnnnnnnnnnnnnnnn   nn""",
+"den_skipper": """
+              t
+         t   tc     tt
+        tct  tck   tck   t
+        ctccttckk tckd  tck
+    tt   kctcckkdkckd  tck
+    cctt dkkckddkkdd tcckd
+ t   kcckkddddddddkkcckdd c
+ cct  ddkdVVUUUUVVdddkdk cc
+  kcckdVUUVVVVVVVVUUUVdkck
+   ddVUUVVddXXXXddVVVUUddcct
+  dVUUVVdXXXXXXXXXXddVVUdkkt
+ tkdVVVdXXXXXXXXXXXXXddVddkk
+ ckdVddXXXyyXXXXXyyXXXdVVdkd
+ kdVVdXXXXwwXXXXXwwXXXXdVdkc
+dkdVddXXXXXXXXXXXXXXXXXdVdkct
+ ddVddXXddXXXXXXXXXdddXdVdddd
+ dkdddddkckkddddddkkcckdddkk
+    ddkdddddkkccckdddddd""",
+"den_mottle": """
+                 h
+        h       huh       h
+        uu     huum      uu
+        umu   huumum   huum
+     j  mumuhuumumamuhuumma  j
+     je ammumummmaammummma  ej
+      jeamaaaamumaaaammaaa je
+     ujeeaummmaaaaammmuaaeeju
+    hummjeemaXXXXXXXaameejeumu
+   huummaajeXXXXXXXXXXXejammuua
+   ummaaaajXXXXXXXXXXXXXjaaaamm
+  ummhmmmaXXyyXXXXXXXyyXXamuhmma
+  amhuumaaXXwwXXXXXXXwwXXaamuuua
+ ammmmmaaXXXXXXXXXXXXXXXXXaaamma
+  aasmaaXXXaaaXXXXXXXXaaaXXaaaam
+  ammmaaamaamummmaammmaaaamaaam
+    aaammmmaaaaaaaaaaammmmaaa""",
+"den_quiller": """
+                W
+        W      Wj  W    W
+        jj     jj jj   jj
+    W    je   Wje je  Wje   j
+    jj  Wje   jeejen  je  jje
+     eje jee jezzzznejee eje
+  jj  zejzezzennnnezzenneez  jj
+   jejzeennzzzeezzzznnzneznee
+  W ezezzzznnnnnnnnnezzeezzzj
+   jzenznnnXXXXXXXXXnnnnzzezee
+   ezenznXXXXXXXXXXXXXnnzzezen
+  jezennXXXyyXXXXXXyyXXXnnzzenn
+ nezennnXXXwwXXXXXXwwXXXnnnezen
+ jzenjnXXXXXXXXXXXXXXXXXnjnnzen
+ eznejeXXnnnXXXXXXXXXnnnnenjnee
+ nzneejnezzezennnnnnezznnjjeznn
+ nnjjnnnnnnnnzzzzzznnnnnnnnn""",
+"den_leech": """
+       i       l            v
+   v   l       lv  v       lv
+   lv  lv   g  vg vv    v  vg
+  vvg  gvg  ggggvggg  vvg gg
+   gvg ggKKKJJJJJKKKgggggvgg
+ i gggKJJJJKKKKKKKKJJKgvgvg  i
+ lvggKJJKKgggggggggKKJKgggg vl
+ vvgKJKgggWWWggggWWWggKJKggvv
+  ggKKggWWXXXXXXXXXXWWgKKgggg
+  gKKgggWXXXXXXXXXXXXXWgggKKgg
+ gKJgggWXXXpfXXXXXXpfXXWggKJKg
+ gKKgggXXXXrpXXXXXXrpXXXgggKKg
+  KggWXXXXXXXXXXXXXXXXXXWggKK
+ ggvgWWggWWWggggggWWWggWWgggvg
+  ggggggggggvvvvvvgggggggggg
+    kkkcckkkggggggkkkcckk""",
+"den_frost_maw": """
+              T
+     T       TUt     T
+    TT      TTUc    TTt   t
+    TUc  t  UUckT  TUUc   ct
+   tTUc tc TTUckc  UUcc  tc
+   cTUckcctUUcckkTUUckk tck
+   kUUktTUUUVVVVUUUTtkkcckd
+   dkTUUUccTTTTTTccUUUckk
+  tTUUVVctttccccctttcVVUUct
+  UUVVckctckdddddctkckcVUUc
+ tUVVckdtXXXXXXXXXXXctdkcVUk
+ cVckddXtXXXXXXXXXXXctXddkVU
+ ckcdtdXXXXpXXXXXXpXXXXddkcc
+ dkcdcdXXXpfXXXXXXpfXXXdtckk
+tUckdddXXXXXXXXXXXXXXXXdckkct
+UUckccddtXXXXXXXXXXXXtddckcUU
+ UVVkkkctccckkkkkcccctcckkVU
+   VVVVddkkcccccccckkddVVV""",
 "sword": """
 ...........T
 ..........TU

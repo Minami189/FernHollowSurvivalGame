@@ -14,9 +14,7 @@ var trait_mask := 0:
 		if value==trait_mask:
 			return
 		trait_mask = value
-		if not giant:
-			$View.scale = Vector2.ONE*(1.5 if has_trait(Traits.Kind.CURSED) else 1.0)
-			$Shape.scale = $View.scale
+		refresh_size()
 var origin := "resident"
 var den_id := -1
 var hit_stop := 0.0
@@ -106,7 +104,16 @@ var idle := 0.0
 var returning := false
 var alerted := false
 
+func refresh_size() -> void:
+	if species in Plant.Atlas.BOSSES:
+		return
+	var base: float = Plant.Atlas.BODY_SIZE.get(species,1.0)
+	var multiplier := 1.55 if giant else 1.5 if has_trait(Traits.Kind.CURSED) else 1.0
+	$View.scale = Vector2.ONE*base*multiplier
+	$Shape.scale = $View.scale
+
 func _ready() -> void:
+	refresh_size()
 	if species in Plant.Atlas.BOSSES:
 		boss = Guardian.new()
 		add_to_group("guardian_bodies")
@@ -131,8 +138,7 @@ func enlarge() -> void:
 	life.maximum = stats.health
 	life.current = stats.health
 	stats.roam_radius = 460
-	$Shape.scale = Vector2.ONE*1.55
-	$View.scale = $Shape.scale
+	refresh_size()
 
 func wander(delta: float) -> void:
 	if idle > 0:
@@ -166,6 +172,8 @@ func begin_attack(point: Vector2,obstacle := false) -> void:
 	windup = stats.windup
 
 func aim_locked() -> bool:
+	if species in ["mottle","skipper"]:
+		return windup<=0.20
 	if species=="quiller":
 		return windup<=QUILL_FLIGHT+0.000001
 	return species=="frost_maw"
@@ -262,9 +270,11 @@ func disengage(delta: float,arena: Node2D,focus: Node2D = null) -> bool:
 	return true
 
 func advance(delta: float, arena: Node2D) -> void:
-	if (giant or has_trait(Traits.Kind.CURSED)) and not boss and (not arena.garden.panels.is_empty() or $Shape.scale.x==1):
+	if not boss and $View.scale.x>1 and (not arena.garden.panels.is_empty() or $Shape.scale.x==1):
 		# Keep the large silhouette but squeeze through a one-tile doorway.
-		$Shape.scale = Vector2.ONE if arena.garden.near_panel(position) else $View.scale
+		var fit: Vector2 = Vector2.ONE if arena.garden.near_panel(position) else $View.scale
+		if $Shape.scale!=fit:
+			$Shape.scale = fit
 	if has_trait(Traits.Kind.REGENERATING) and life.current>0 and flash<=0 and grass_time<=0:
 		life.current = minf(life.maximum,life.current+life.maximum*0.04*delta)
 	pursuit_left = maxf(0,pursuit_left-delta)
@@ -403,8 +413,12 @@ func advance(delta: float, arena: Node2D) -> void:
 			rest = Guardian.ICE_RECOVERY if species=="queen" else stats.recovery
 			swing = 0.24
 			if species!="quiller" and position.distance_to(arena.player.position)<520:
-				arena.get_node("../Effects").world_sound("ice_hit" if species=="frost_maw" else "claw",position)
-			if barrier:
+				var cue := "ice_hit" if species=="frost_maw" else "stone" if species=="mottle" else "dash" if species=="skipper" else "claw"
+				arena.get_node("../Effects").world_sound(cue,position)
+			if barrier and species=="mottle":
+				barrier = false
+				arena.barrage.launch(species,position,target,stats.damage)
+			elif barrier:
 				barrier = false
 				for plant in arena.garden.defenses:
 					if not plant.wild and plant.collision_layer!=0 and plant.footprint()==target and position.distance_to(target)<=maxf(40,stats.reach)+4 and arena.garden.visible_target(self,plant):
@@ -538,13 +552,20 @@ func rush(arena: Node2D,delta: float) -> void:
 	var wall := move_and_collide(step)
 	charge -= step
 	var victim: Node2D = null
-	for unit in [arena.player]+arena.garden.light_allies():
+	var players: Array = arena.coop.live_players() if arena.coop!=null else [arena.player]
+	for unit in players+arena.garden.light_allies():
 		var near := Geometry2D.get_closest_point_to_segment(unit.position,start,position)
 		if near.distance_to(unit.position)<=20 and arena.clear_path(start,unit.position):
 			victim = unit
 			break
-	if victim==arena.player:
-		arena.hurt_player(stats.damage,start,species)
+	if victim and victim in players:
+		if arena.coop!=null and victim!=arena.coop.hero:
+			arena.coop.damage(victim,stats.damage,start,species,true)
+		elif victim.dash_left<=0 and victim.shield_time<=0:
+			var previous = arena.player
+			arena.player = victim
+			arena.hurt_player(stats.damage,start,species)
+			arena.player = previous
 	elif victim:
 		arena.garden.hit_ally(victim,stats.damage)
 	if victim or wall or charge.length()<0.01:
@@ -561,6 +582,9 @@ func in_slash(point: Vector2) -> bool:
 func resolve_attack(arena: Node2D) -> void:
 	var hero: Vector2 = arena.player.position
 	Traits.cast(self,arena)
+	if species=="mottle":
+		arena.barrage.launch("mottle",position,target,stats.damage)
+		return
 	if species=="skipper":
 		charge = position.direction_to(target)*stats.reach
 		if charge==Vector2.ZERO:

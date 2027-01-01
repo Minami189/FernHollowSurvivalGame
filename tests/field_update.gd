@@ -144,11 +144,41 @@ func run() -> void:
 	violet.advance(0.01,c)
 	p.position = start+Vector2(60,55)
 	violet.advance(0.1,c)
-	check(violet.target==p.position and violet.in_slash(p.position) and not violet.in_slash(start),"violet tracks then thrusts in a line")
+	check(violet.target==p.position and violet.in_slash(p.position) and not violet.in_slash(start),"mottle aims its ground smash")
+	violet.advance(0.50,c)
+	var locked: Vector2 = violet.target
+	p.position += Vector2.RIGHT*40
+	violet.advance(0.2,c)
+	check(violet.target==locked and c.barrage.fans.size()==1 and s.health==100,"smash commits before impact")
+	c.barrage.tick(c,0.18)
+	check(s.health==100,"sidestep avoids spikes")
+	c.barrage.tick(c,0.4)
+	p.position = locked
+	c.barrage.launch("mottle",violet.position,locked,20.0)
+	c.barrage.tick(c,0.08)
+	check(s.health==100,"no damage before spike front arrives")
+	var saved_wave: Dictionary = c.snapshot()
+	check(c.barrage.valid(saved_wave.fans),"spike flight can be saved")
+	c.barrage.tick(c,0.12)
+	c.barrage.tick(c,0.03)
+	check(s.health==80,"advancing spikes hit only once")
+	c.barrage.tick(c,0.4)
+	check(c.barrage.fans.is_empty(),"spike wake fades")
+	check(is_equal_approx(violet.get_node("View").scale.x,1.4) and violet.life.maximum==120,"mottle mass")
+	violet.enlarge()
+	check(is_equal_approx(violet.get_node("Shape").scale.x,1.4*1.55) and violet.life.maximum==240,"giant inherits mottle size")
+	j.restore(base)
+	var wall = g.spawn("wall_kit",start+Vector2.DOWN*40,false)
+	var wall_hp: float = wall.hp
+	c.barrage.launch("mottle",start+Vector2.DOWN*90,start,20.0)
+	c.barrage.tick(c,0.35)
+	check(wall.hp==wall_hp-20 and s.health==100 and c.barrage.fans.is_empty(),"wall absorbs smash and shields player")
 	j.restore(base)
 	var blue = c._spawn("Blue",start+Vector2.RIGHT*98,"skipper")
 	blue.advance(0.01,c)
-	blue.advance(1.0,c)
+	blue.advance(0.60,c)
+	check(blue.aim_locked() and blue.life.maximum==52 and is_equal_approx(blue.get_node("View").scale.x,1.2),"skipper braces and locks")
+	blue.advance(0.20,c)
 	check(blue.charge.length()>0 and s.health==100,"blue commits to charge")
 	for i in 20:
 		if blue.charge.is_zero_approx():
@@ -156,6 +186,26 @@ func run() -> void:
 		blue.advance(1.0/60,c)
 	check(s.health==90 and p.stun_time==0.2 and blue.charge.is_zero_approx(),"contact ends charge and stuns once")
 	j.restore(base)
+	var sample_rng := RandomNumberGenerator.new()
+	sample_rng.seed = 704
+	var roam_counts := {"briar":0,"skipper":0,"mottle":0,"quiller":0}
+	var wave_counts := roam_counts.duplicate()
+	for i in 10000:
+		roam_counts[w.rules.roamer(Atlas.WILD,sample_rng)] += 1
+		wave_counts[w.rules.wave_species(Atlas.WILD,10,2,sample_rng)] += 1
+	for kind in ["mottle","skipper"]:
+		check(roam_counts[kind]<2000 and wave_counts[kind]<2500 and roam_counts[kind]>1000,kind+" reduced frequency "+str([roam_counts[kind],wave_counts[kind]]))
+		var den: Dictionary = w.Den.create(start,kind,1)
+		var index: int = w.dens.size()
+		w.dens.append(den)
+		w.Den.call_residents(w,index)
+		var count_residents := func() -> int:
+			return c.enemies.filter(func(e): return e.origin=="resident_den" and e.den_id==index).size()
+		check(count_residents.call()==1,kind+" one defender")
+		den.provoked = true
+		w.Den.call_residents(w,index)
+		check(count_residents.call()==3,kind+" two reinforcements")
+		j.restore(base)
 	var previous := base.duplicate(true)
 	previous.life.elapsed = 480.0
 	previous.field.sites.branch.wait = 900.0

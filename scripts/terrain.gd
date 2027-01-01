@@ -38,6 +38,9 @@ func _draw() -> void:
 		var obstacle: CollisionShape2D = forest.obstacles[key]
 		var tree: bool = forest.get_node("Foraging").sites[key].id=="wood"
 		var p: Vector2 = forest.scenery[key].position
+		if tree and hash(key)%3==0:
+			draw_set_transform(Vector2.ZERO)
+			woodland_flowers(p,hash(key))
 		if obstacle.disabled:
 			if p==Vector2.ZERO or forest.get_node("Foraging").sites[key].get("cleared",false):
 				continue
@@ -56,6 +59,31 @@ func _draw() -> void:
 		else:
 			draw_set_transform(p+Vector2(-4,2 if tree else 6),0,Vector2(29,9) if tree else Vector2(28,15))
 			draw_circle(Vector2.ZERO,1,Color("47462d60"))
+
+
+# Baked into the existing chunk draw list. No per-flower physics or updates.
+func woodland_flowers(p: Vector2, seed_value: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var center := p+Vector2(rng.randf_range(26,48)*(-1 if seed_value%2 else 1),rng.randf_range(14,32))
+	if Atlas.trail_distance(center)<44 or $"../Waters".touches_water(center,20):
+		return
+	var region := Atlas.region(center)
+	var petals: Color = [Color("fff3c0"),Color("a1f2ff"),Color("ff8141")][region]
+	if center.x<Atlas.bank(0,center.y):
+		petals = Color("f3a6cd")
+	elif region==0 and seed_value%5==0:
+		petals = Color("fec468")
+	for i in rng.randi_range(2,5):
+		var foot := (center+Vector2(rng.randf_range(-15,15),rng.randf_range(-7,7))).snapped(Vector2(2,2))
+		var tip := foot-Vector2(0,2*rng.randi_range(3,6))
+		draw_rect(Rect2(tip,Vector2(2,foot.y-tip.y)),Color("46522c"))
+		draw_rect(Rect2(foot-Vector2(4,4),Vector2(4,2)),Color("6a8239"))
+		draw_rect(Rect2(foot+Vector2(2,-6),Vector2(4,2)),Color("96ac46"))
+		draw_rect(Rect2(tip-Vector2(2,0),Vector2(6,4)),petals.darkened(0.42))
+		draw_rect(Rect2(tip-Vector2(0,2),Vector2(2,6)),petals)
+		draw_rect(Rect2(tip-Vector2(2,0),Vector2(6,2)),petals)
+		draw_rect(Rect2(tip,Vector2(2,2)),Color("d78528"))
 
 
 # Regional wildflower rings identify productive groves even after combat.

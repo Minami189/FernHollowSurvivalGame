@@ -23,6 +23,14 @@ func run() -> void:
 	var g = world.get_node("Garden")
 	var journal = world.get_node("Journal")
 	var waters = world.get_node("Waters")
+	var art := preload("res://scripts/botanical_art.gd")
+	for species in Atlas.TRACKABLE:
+		if species in Atlas.BOSSES or species=="axolotl":
+			continue
+		var den: String = "den_"+species
+		check(art.SHAPES.has(den) and art.sprite(den).get_width()>=24,"den art "+species)
+	for species in ["mottle","skipper","leech","axolotl"]:
+		check(art.sprite(species).get_size()==art.sprite(species+"_cursed").get_size(),"cursed sprite "+species)
 	var wet := 0
 	var total := 0
 	for y in range(-8000,6400,48):
@@ -57,7 +65,7 @@ func run() -> void:
 	old.items.resize(20)
 	journal.store.expand_pack({"life":old})
 	check(old.items.size()==26 and old.items[25].is_empty(),"pack upgrade")
-	for id in ["sling","splinter","ice_blaster","frost_cell","flare_gun"]:
+	for id in ["sling","thornburst","splinter","ice_blaster","frost_cell","flare_gun"]:
 		var bag := Pack.new()
 		var recipe = f.Crafting.RECIPES.filter(func(r): return r.output==id and not r.refill)[0]
 		for cost in recipe.costs:
@@ -98,11 +106,13 @@ func run() -> void:
 			c.attack()
 			if id=="sling":
 				check(c.spores[0].power==Pack.CATALOG.sword.damage and c.recovery==Pack.CATALOG.sword.interval,"sling matches sword")
+			elif id=="thornburst":
+				check(ammo==2 and c.spores.size()==9 and c.spores[4].direction==p.aim and c.spores[0].power==6,"nine centered barbs")
 			else:
 				check(c.spores.size()==7 and c.spores[0].direction.y<c.spores[6].direction.y,"splinter spread")
 		check(slot.ammo==ammo-1,"single ammo "+id)
 		slot.ammo = 0
-		var material: String = {"sling":"stone","ice_blaster":"frost_cell","splinter":"wood","flare_gun":"fire_gill"}[id]
+		var material: String = {"thornburst":"barb","sling":"stone","ice_blaster":"frost_cell","splinter":"wood","flare_gun":"fire_gill"}[id]
 		f.bag.slots[25] = Pack.make(material,4 if id=="sling" else 1)
 		var event := InputEventKey.new()
 		event.keycode = KEY_R

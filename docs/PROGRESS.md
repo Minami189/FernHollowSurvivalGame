@@ -1,5 +1,23 @@
 [Exploration and five-night balance](STAGE_10_11.md) • [Dedicated multiplayer](COOP.md)
 
+# Enemy windups and encounter mix
+
+See [enemy size and encounter mix](BALANCING.md) for tuning. Species size is shared by the local spawn, save restore and multiplayer replica paths. Mottle uses the existing host-driven barrage system. Skipper afterimages use a short history of rendered positions on each client. The changes do not require new save fields.
+
+Check tests/field_update.gd for timing, single hits, wall interception, body sizes, den counts and seeded encounter frequencies. In a two-player run, watch the soil fracture and the Skipper brace, then step sideways as the crystals or glint appear. Verify that inactive afterimages stay behind the moving Skipper. Check a giant at a doorway, then compare Briar and boar warnings with their previous arcs. Test on the phone and a high-latency connection before release.
+
+# Combat and environment polish
+
+Thornburst is a two-shot workbench shotgun. Craft with 3 Barbs from Burr Crown, 4 Wood and 2 Cord. One Barb reloads up to two shots. Nine projectiles each deal 6 base damage across a 73° fan over 185 units with a 1.35 second interval. Splinter keeps its narrower wood spread. Existing weapon damage, collision, drops and world generation are unchanged.
+
+The avatar retains its silhouette and gains gun recoil. The body-only hit response, directional sparks, bouncing damage totals, heavy-hit camera kick and sound layers follow [Svarog’s combat breakdown](https://www.youtube.com/watch?v=vIyxvBYd5ng). The impact layer culls offscreen events, groups hits per target for 85 ms and caps the queue at 28. Host and guest share heavy gun cues on reliable channel 4. Peers derive other hit numbers from health snapshots, so closely spaced hits can combine. The new art uses the existing glyph renderer, with nest themes informed by [The Nest](https://zaebucca.itch.io/adventure-below-the-nest) and [Bug Caverns](https://drozd-studios.itch.io/bug-caverns). Burning Axolotls still emerge from pits. Tree details are cached on load and woodland flowers belong to the terrain draw list.
+
+## Verification and playtest
+
+- Run the normal smoke suite and the additional test in tests/mire_gear.gd. Check the nine-shot spread, the last-slot Barb reload, charged shattering and flame damage.
+- Run tests/sun_bench.gd with vsync disabled, then repeat with the user argument --combat-fx to draw the flame jet, charge, barbs and repeated impacts together. Check the captured frame size because the texture dimensions can overreport resolution. On a GTX 1660 at 1920 × 1080, standalone runs averaged 119 / 110 FPS for field / day-12 boss, then 114 / 103 with extra effects. All four 600-frame samples stayed within 16.67 ms. Background workloads, phones and different hardware can vary.
+- In a two-player room fire both ways, listen for the shotgun and glass break at close range and check that distant shots fade. Check damage labels against enemies on dark and light terrain. Test the mix, readability and frame pacing on an Android phone and over the relay before release.
+
 # Android touch preview · Stage 14 in progress
 
 See [mobile plan and test checklist](MOBILE.md). Run `Fern Hollow - Touch Preview.cmd` on Windows for a separate solo test profile. The normal Windows launch still uses the desktop controller. Run Fern Hollow - Build APK.cmd for a signed Android debug playtest. Local signature and package checks passed. Device launch and phone performance remain unverified.

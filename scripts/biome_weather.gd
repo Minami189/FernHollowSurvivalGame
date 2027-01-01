@@ -112,7 +112,7 @@ func tick(c: Node2D,delta: float) -> void:
 	hero.chilled = cold
 	winter(c,delta,zone)
 	var host: bool = c.coop==null or c.coop.host
-	var shake := 0.0
+	var shake: float = c.get_node("../Effects").impacts.kick
 	if host:
 		timer -= delta
 		if timer<=0:

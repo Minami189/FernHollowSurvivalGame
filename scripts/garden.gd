@@ -425,6 +425,8 @@ func damage(plant: Plant, amount: float,local_hit := true) -> void:
 		plant.heat.left = 5.0
 		plant.heat.radius = maxf(36,plant.heat.radius)
 	var loss := minf(plant.hp,amount)
+	if plant.wild and loss>0:
+		$"../Effects".impacts.burst(plant.position-Vector2(0,12),field.player.position.direction_to(plant.position),loss,plant.get_instance_id())
 	plant.combat_left = REGEN_DELAY
 	plant.hp -= amount
 	if not plant.wild and loss>0 and not field.guest():

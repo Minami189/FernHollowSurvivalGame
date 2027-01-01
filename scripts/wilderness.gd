@@ -1,6 +1,7 @@
 extends Node2D
 
 const Atlas = preload("res://scripts/atlas.gd")
+const DenArt = preload("res://scripts/botanical_art.gd")
 const Den = preload("res://scripts/den_cycle.gd")
 var regrowth: Array[Dictionary] = []
 var clock := 0.0
@@ -24,9 +25,9 @@ var serial := 0
 var pulse := 0
 const Pack = preload("res://scripts/pack.gd")
 const WATCH := [
-	["briar","skipper","briar","mottle","skipper"],
-	["skipper","mottle","briar","skipper","briar","skipper"],
-	["mottle","briar","skipper","mottle","briar","mottle","skipper"]
+	["briar","skipper","briar","mottle","briar"],
+	["skipper","briar","mottle","briar","quiller","briar"],
+	["mottle","briar","skipper","mottle","briar","quiller","briar"]
 ]
 const LAB_PATROL := [Vector2(-96,48),Vector2(96,48)]
 var lab_awake := false
@@ -462,7 +463,7 @@ func replenish() -> void:
 		var p := random_site(285)
 		if p.distance_to(arena.field.ruin_position)<420 or not spawn_safe(p) or near_den(p,320):
 			continue
-		var species := pick(Atlas.WILD)
+		var species := rules.roamer(Atlas.WILD,rng)
 		for zone in 2:
 			if in_region(p,zone) and rng.randf()<0.35:
 				species = Atlas.REGIONAL[zone]
@@ -609,24 +610,12 @@ func _draw() -> void:
 		if den.hp<=0 or den.species=="axolotl":
 			continue
 		draw_set_transform(den.pos)
-		var hue := Color(Atlas.FAUNA[den.species][8])
-		draw_rect(Rect2(-32,-14,64,26),Color("574731"))
-		draw_rect(Rect2(-24,-22,48,34),Color("41342d"))
-		for i in 11:
-			var p := Vector2(2*roundf(15*cos(PI*i/10)),2*roundf(-11*sin(PI*i/10)))
-			draw_rect(Rect2(p-Vector2(8,8),Vector2(16,14)),Color("554431"))
-			draw_rect(Rect2(p-Vector2(6,6),Vector2(12,8)),Color("988458"))
-			draw_rect(Rect2(p-Vector2(6,6),Vector2(10,2)),Color("bfaf7a"))
-		draw_rect(Rect2(-18,-10,36,18),Color("271e23"))
-		for sign_x in [-1,1]:
-			draw_rect(Rect2(sign_x*10-2,-4,4,4),hue.lightened(0.4))
-			for i in 3:
-				draw_rect(Rect2(sign_x*(22+6*i),6-i*4,4,10),hue.darkened(i*0.12))
+		var skin: String = "den_"+den.species
+		var sprite_id: String = skin if skin in DenArt.SHAPES else "den_briar"
+		DenArt.draw(self,sprite_id,Vector2(0,12))
 		draw_string(ThemeDB.fallback_font,Vector2(-90,-36),Atlas.FAUNA[den.species][0]+" den",HORIZONTAL_ALIGNMENT_CENTER,180,13,Color("fff1c1"))
-
-
 		if den.flash>0:
-			draw_rect(Rect2(-28,-19,56,29),Color("ffffffab"))
+			DenArt.draw(self,sprite_id,Vector2(0,12),Vector2(2,2),Color(3,3,3,0.45*smoothstep(0.34,0.5,den.flash)))
 		if den.hp<Den.maximum(den.species):
 			draw_rect(Rect2(-32,-33,64,5),Color("361f23"))
 			draw_rect(Rect2(-31,-32,62*den.hp/Den.maximum(den.species),3),Color("ee7756"))

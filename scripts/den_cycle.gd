@@ -45,7 +45,13 @@ static func call_residents(world: Node2D,index: int) -> void:
 		if actor.origin=="resident_den" and actor.den_id==index:
 			occupied |= 1<<actor.slot_id
 	var pit: bool = den.species=="axolotl"
-	for i in (3 if pit else 5 if den.provoked else 2):
+	var heavy: bool = den.species in ["mottle","skipper"]
+	var slots := 5 if den.provoked else 2
+	if pit:
+		slots = 3
+	elif heavy:
+		slots = 3 if den.provoked else 1
+	for i in slots:
 		if occupied & (1<<i):
 			continue
 		var spot := Vector2.INF

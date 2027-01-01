@@ -73,6 +73,7 @@ const SWORDS := ["sword","thorn","ice_sabre"]
 const WEAPONS := {
 	"sword":[8,1.25,98,114,0],"seed_shot":[9,0.25,335,0,50],
 	"pike":[12,1.1,170,0,0],"ice_sabre":[16,0.75,112,125,0],"flare_gun":[10,0.5,178,54,50],
+	"thornburst":[6,1.35,185,0,2],
 	"sling":[8,1.25,350,0,8],"splinter":[7,1.65,255,0,5],"ice_blaster":[10,0.65,475,0,8]
 }
 
@@ -147,7 +148,7 @@ static func make(id: String, count := 1) -> Dictionary:
 	return {"id": id, "count": count, "ammo": CATALOG[id].ammo_capacity, "durability": CATALOG[id].durability}
 
 static func purpose(id: String) -> String:
-	return {"axe":"Chop trees for wood. Doubles as a weak weapon.","pick":"Break boulders to collect stone.","sword":"Close-range blade. Cleaves groups at 60% damage.","pike":"Long, narrow thrust for keeping enemies back.","ice_sabre":"Sweeps a wide arc with a long blade.","seed_shot":"Fires seeds. Reload with Spittermelon matter.","sling":"Launch a stone. Press R with stone to reload.","splinter":"Fires seven wood splinters in a fan. R reloads with wood.","ice_blaster":"Hold to charge, release to fire. Full charge shatters into ice shards. R uses a Frost Cell.","flare_gun":"Hold to spray flames. R reloads with a Fire Gill.","caster":"Shoots spores. Refill with Spittermelon matter.","thorn":"A quick blade grown from Hardened Pumpkin."}.get(id,description(id))
+	return {"axe":"Chop trees for wood. Doubles as a weak weapon.","pick":"Break boulders to collect stone.","sword":"Close-range blade. Cleaves groups at 60% damage.","pike":"Long, narrow thrust for keeping enemies back.","ice_sabre":"Sweeps a wide arc with a long blade.","seed_shot":"Fires seeds. Reload with Spittermelon matter.","sling":"Launch a stone. Press R with stone to reload.","thornburst":"Fires nine barbs in a wide close-range blast. Reload both barrels with one Burr Crown barb.","splinter":"Fires seven wood splinters in a fan. R reloads with wood.","ice_blaster":"Hold to charge, release to fire. Full charge shatters into ice shards. R uses a Frost Cell.","flare_gun":"Hold to spray flames. R reloads with a Fire Gill.","caster":"Shoots spores. Refill with Spittermelon matter.","thorn":"A quick blade grown from Hardened Pumpkin."}.get(id,description(id))
 
 static func attack_interval(item: Item,rate: float) -> float:
 	return (item.interval if item.interval>0 else 0.75)/rate

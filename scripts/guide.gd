@@ -829,7 +829,7 @@ func draw_guide() -> void:
 		var tips := {"pumpkin_armor":"X equips • 35% less combat damage",
 			"patch":"X restores 25 HP","tonic":"X restores 45 HP",
 			"seed_shot":"50 shots • R with Pulp reloads 25",
-			"sling":"R loads up to 8 stones","splinter":"R with Wood • 7 pellets per shot","ice_blaster":"Hold to charge • R with Frost Cell","frost_cell":"Reloads the Ice Blaster","flare_gun":"50 fuel • R with Fire Gill reloads 25"}
+			"sling":"R loads up to 8 stones","thornburst":"R loads 2 shots with a Barb • 9 per blast","splinter":"R with Wood • 7 pellets per shot","ice_blaster":"Hold to charge • R with Frost Cell","frost_cell":"Reloads the Ice Blaster","flare_gun":"50 fuel • R with Fire Gill reloads 25"}
 		Art.paragraph(self,Vector2(530,305),tips.get(id,Pack.purpose(id)),430,13)
 	for i in 5:
 		draw_rect(Rect2(302+i*90,364,86,38),Color("645035"))

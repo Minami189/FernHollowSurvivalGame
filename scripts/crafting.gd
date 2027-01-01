@@ -61,10 +61,11 @@ static func _static_init() -> void:
 	add("ice_sabre",{"frost_eye":1,"sword":1,"cord":1},"Workbench")
 	add("flare_gun",{"fire_gill":1,"stone":2,"wood":2},"Workbench")
 	add("sling",{"vine":2,"stick":1,"cord":1},"Workbench")
+	add("thornburst",{"barb":3,"wood":4,"cord":2},"Workbench")
 	add("splinter",{"burr":1,"wood":5,"cord":2},"Workbench")
 	add("ice_blaster",{"frost_eye":2,"chime":3,"stone":4,"cord":2},"Workbench")
 	add("frost_cell",{"chime":1,"flint":2,"stone":1},"Workbench")
-	var ammo := {"seed_shot":["pulp",25],"flare_gun":["fire_gill",25],"sling":["stone",1],"splinter":["wood",5],"ice_blaster":["frost_cell",8]}
+	var ammo := {"thornburst":["barb",2],"seed_shot":["pulp",25],"flare_gun":["fire_gill",25],"sling":["stone",1],"splinter":["wood",5],"ice_blaster":["frost_cell",8]}
 	for id in ammo:
 		add(id,{ammo[id][0]:1},"Pack",ammo[id][1])
 		var reload_recipe: Recipe = RECIPES.back()

@@ -45,7 +45,7 @@ func anchor_scenery(sprite: Sprite2D,tree: bool) -> void:
 	sprite.scale = Vector2.ONE*2
 	sprite.offset = -TREE_FOOT/sprite.scale if tree else Vector2(-18,-22)
 
-const FIRS = [
+const FIRS_BASE = [
 	preload("res://assets/fir0.png"),
 	preload("res://assets/fir1.png"),
 	preload("res://assets/fir2.png"),
@@ -53,7 +53,7 @@ const FIRS = [
 	preload("res://assets/fir4.png"),
 	preload("res://assets/fir5.png"),
 ]
-const CINDERS = [
+const CINDERS_BASE = [
 	preload("res://assets/cinder0.png"),
 	preload("res://assets/cinder1.png"),
 	preload("res://assets/cinder2.png"),
@@ -336,24 +336,61 @@ const LEAF_RAMP := {
 	"2c1a19":"442825", "4b2921":"62382a", "703c2c":"8b5132", "915136":"b17042"
 }
 static var TREES: Array = []
+static var FIRS: Array = []
+static var CINDERS: Array = []
+static var SWAMP: Array = []
+
+# Small overlapping sprays at native resolution. Sample the local canopy for
+# shading so a tuft in shadow never has the same value as a sunlit one.
+static func leaf_sprays(pixels: Image, variant: int, tint: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = variant+597
+	for i in 115:
+		var x := rng.randi_range(5,pixels.get_width()-6)
+		var y := rng.randi_range(4,52)
+		var base := pixels.get_pixel(x,y)
+		if base.a<1 or base.v<0.33 or pixels.get_pixel(x-3,y).a<1 or pixels.get_pixel(x+3,y+1).a<1:
+			continue
+		if base.r>base.g and tint.b>0.5 and base.r>base.b:
+			continue
+		var lit := base.lerp(tint,0.21 if i%4 else 0.38)
+		var edge := base.darkened(0.24)
+		var side := 1 if i%2 else -1
+		for step in [Vector2i(-2,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(1,0),Vector2i(2,-1)]:
+			var px: int = x+step.x*side
+			var py: int = y+step.y
+			if pixels.get_pixel(px,py).a>0 and pixels.get_pixel(px,py+1).a>0:
+				pixels.set_pixel(px,py+1,edge)
+				pixels.set_pixel(px,py,lit if step.x!=0 else base)
+
 
 static func _static_init() -> void:
 	var ramp := {}
 	for key in LEAF_RAMP:
 		ramp[Color(key).to_rgba32()] = Color(LEAF_RAMP[key])
-	for source in CROWNS:
+	TREES = canopy(CROWNS,Color("ffe990"),ramp)
+	FIRS = canopy(FIRS_BASE,Color("eaffff"))
+	SWAMP = canopy(SWAMP_BASE,Color("cded89"))
+	CINDERS = canopy(CINDERS_BASE,Color("ffad56"))
+
+static func canopy(sources: Array, tint: Color, ramp := {}) -> Array:
+	var result := []
+	for source in sources:
 		var pixels: Image = source.get_image()
 		if pixels==null:
-			TREES.append(source)
+			result.append(source)
 			continue
 		if pixels.is_compressed():
 			pixels.decompress()
-		for y in pixels.get_height():
-			for x in pixels.get_width():
-				var key := pixels.get_pixel(x,y).to_rgba32()
-				if ramp.has(key):
-					pixels.set_pixel(x,y,ramp[key])
-		TREES.append(ImageTexture.create_from_image(pixels))
+		if not ramp.is_empty():
+			for y in pixels.get_height():
+				for x in pixels.get_width():
+					var key := pixels.get_pixel(x,y).to_rgba32()
+					if ramp.has(key):
+						pixels.set_pixel(x,y,ramp[key])
+		leaf_sprays(pixels,result.size(),tint)
+		result.append(ImageTexture.create_from_image(pixels))
+	return result
 
 const CROWNS = [
 	preload("res://assets/crown0.png"),
@@ -363,7 +400,7 @@ const CROWNS = [
 	preload("res://assets/crown4.png"),
 	preload("res://assets/crown5.png"),
 ]
-const SWAMP = [
+const SWAMP_BASE = [
 	preload("res://assets/swamp0.png"),
 	preload("res://assets/swamp1.png"),
 	preload("res://assets/swamp2.png"),

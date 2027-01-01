@@ -92,17 +92,22 @@ const HYBRIDS := {
 	"ghost":{"title":"Bell Ghost","plant":"bell","foe":"frost_maw","color":"7aeaff"}
 }
 const REGIONAL := ["leech","frost_maw","axolotl"]
+# Base silhouettes and collision bodies. Elite multipliers build on these.
+const BODY_SIZE := {
+	"mottle":1.4, "skipper":1.2, "quiller":0.95, "leech":0.85,
+	"frost_maw":1.15, "axolotl":0.9, "boar":1.1
+}
 const FAUNA := {
 	"crab":["Swamp Crab","crab_meat","",22,120,0,0,0,"ff8057"],
 	"chicken":["Chicken","chicken_meat","",16,153,0,0,0,"ffda91"],
 	"boar":["Boar","boar_meat","",64,158,16,44,33,"96634e"],
 	"quiller":["Quillback","spines","needle",36,145,10,225,19,"e5ae64"],
-	"leech":["Leech","leech_sac","ichor",32,159,5,30,25,"8bc455"],
-	"frost_maw":["Frost Maw","frost_eye","rime",85,145,25,198,69,"8dddff"],
-	"axolotl":["Burning Axolotl","fire_gill","spark",26,164,9,46,34,"ff7646"],
+	"leech":["Leech","leech_sac","ichor",28,159,5,30,25,"8bc455"],
+	"frost_maw":["Frost Maw","frost_eye","rime",96,145,25,198,69,"8dddff"],
+	"axolotl":["Burning Axolotl","fire_gill","spark",24,164,9,46,34,"ff7646"],
 	"briar":["Briar","husk","core",48,76,16,42,32,"df6743"],
-	"skipper":["Skipper","wing","quill",32,119,10,158,26,"63b8c4"],
-	"mottle":["Mottle","carapace","plate",84,51,20,96,40,"a98dce"],
+	"skipper":["Skipper","wing","quill",52,119,10,158,26,"63b8c4"],
+	"mottle":["Mottle","carapace","plate",120,51,20,96,40,"a98dce"],
 	"stag":["Swamp Puppy","antler","crown",660,86,27,78,66,"9ccd56"],
 	"queen":["Rimefang","veil","pearl",780,65,18,196,53,"67dfca"],
 	"maw":["Pyretusk","fang","cinder",1260,53,33,98,83,"ff743e"]

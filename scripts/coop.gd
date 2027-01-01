@@ -598,7 +598,7 @@ func local_state() -> Dictionary:
 	for pet in garden.allies:
 		pets.append([pet.kind,pet.position,pet.facing,pet.remaining,pet.mark,pet.flash,pet.tracer,pet.goal,pet.bolts,pet.hp,pet.maximum])
 	var effects := Vector3(hero.shield_time,hero.grass_time,c.implants.roll_left)
-	return {"suns":c.sun_targets(),"view":hero.position+ghost_offset,"passive":garden.order==2,"flame":c.flame_left,"riding":hero.riding,"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":hero.get_node("Desktop").interacting() and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
+	return {"suns":c.sun_targets(),"view":hero.position+ghost_offset,"passive":garden.order==2,"charge":c.charge/c.CHARGE_TIME,"flame":c.flame_left,"riding":hero.riding,"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":hero.get_node("Desktop").interacting() and not f.opened and not menu.opened,"gear":f.armor>0,"swing":maxf(c.slash,c.attack_time),"pets":pets,"shots":shots,"effects":effects}
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func update_player(epoch: int,data: Dictionary) -> void:
@@ -641,6 +641,7 @@ func update_player(epoch: int,data: Dictionary) -> void:
 	roster[id].passive = data.get("passive",false)==true
 	roster[id].effects = effects.clamp(Vector3.ZERO,Vector3(5,2,7))
 	roster[id].riding = data.get("riding",false)==true
+	roster[id].charge = clampf(data.charge,0,1) if data.get("charge") is float and is_finite(data.charge) else 0.0
 	roster[id].flame = clampf(data.flame,0,0.51) if data.get("flame") is float else 0.0
 	for k in ["tick","pos","hp","aim","held","help","gear","swing","pets","shots"]:
 		roster[id][k] = data[k]
@@ -890,6 +891,36 @@ func draw_team() -> void:
 		companions[id] = views
 	queue_redraw()
 
+# Isolate one-shot heavy weapon cues from pose traffic and routine footsteps.
+# Only the fracture may originate away from a player's current location.
+func weapon_cue(kind: String, point: Vector2, sender := 1) -> void:
+	if not ready_to_play:
+		return
+	if not host:
+		receive_weapon_cue.rpc_id(1,revision,kind,point)
+		return
+	for id in roster:
+		if id!=1 and id!=sender and roster[id].pos.distance_to(point)<660:
+			receive_weapon_cue.rpc_id(id,revision,kind,point)
+
+@rpc("any_peer","call_remote","reliable",4)
+func receive_weapon_cue(epoch: int,kind: String,point: Vector2) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if epoch!=revision or not point.is_finite() or kind not in $"../Effects".WEAPON_CUES:
+		return
+	if host:
+		if not roster.has(sender) or point.distance_to(roster[sender].pos)>650:
+			return
+		if kind!="ice_break":
+			point = roster[sender].pos
+		weapon_cue(kind,point,sender)
+	elif sender!=1:
+		return
+	if kind=="ice_break":
+		$"../Effects".fracture(point)
+	else:
+		$"../Effects".world_sound(kind,point,false)
+
 @rpc("any_peer","call_remote","unreliable")
 func relay_player_sound(epoch: int,kind: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
@@ -1026,6 +1057,8 @@ func _draw() -> void:
 		elif id!=multiplayer.get_unique_id():
 			for point in a.get("shots",PackedVector2Array()):
 				c.draw_shot(self,point,(point-p).normalized(),a.held)
+			if a.get("charge",0.0)>0:
+				c.draw_charge(self,p,a.aim,a.charge)
 			if a.get("flame",0.0)>0:
 				c.draw_fire(self,p,a.aim,a.flame)
 			draw_colored_polygon(PackedVector2Array([p+Vector2(-5,-47),p+Vector2(5,-47),p+Vector2(0,-41)]),tint)
@@ -1131,7 +1164,8 @@ func state(packet: Array) -> void:
 			creatures[key] = actor
 	for id in foes:
 		var row: Array = foes[id]
-		if not creatures.has(id):
+		var known := creatures.has(id)
+		if not known:
 			creatures[id] = c._spawn(id,row[1],row[0])
 			creatures[id].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		var foe = creatures[id]
@@ -1143,6 +1177,9 @@ func state(packet: Array) -> void:
 		foe.swing = row[5]
 		if row[11] and not foe.giant:
 			foe.enlarge()
+		if known and row[6]<foe.life.current:
+			var contact: Vector2 = row[1]-Vector2(0,50 if foe.boss else 16)
+			c.get_node("../Effects").impacts.burst(contact,-Vector2(row[2]).normalized(),foe.life.current-row[6],foe.get_instance_id())
 		foe.life.current = row[6]
 		foe.flash = row[7]
 		foe.attack_facing = row[8]
