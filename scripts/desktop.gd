@@ -5,6 +5,16 @@ const Player = preload("res://scripts/player.gd")
 @onready var cursor := get_viewport().get_mouse_position()
 
 var wait_for_release := false
+var touch: Control
+
+func movement_input() -> Vector2:
+	if touch and not touch.movement.is_zero_approx():
+		return touch.movement
+	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
+
+func interacting() -> bool:
+	return Input.is_key_pressed(KEY_F) or (touch!=null and touch.interact_id>=0)
+
 var destination := Vector2.INF
 var reach := 0.0
 var pending := Callable()
@@ -76,9 +86,12 @@ func _physics_process(delta: float) -> void:
 		wait_for_release = false
 	var field := $"../../Foraging"
 	var typing: bool = (field.network()!=null and field.network().menu.opened) or field.opened and ($"../../Overlay/Recipes".filters.editing if field.crafting_open else $"../../Overlay/PackUI".filters.editing)
-	var movement := Vector2.ZERO if typing or (field.use_left>0 and field.reload_recipe==null) else Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var movement := Vector2.ZERO if typing or (field.use_left>0 and field.reload_recipe==null) else movement_input()
+	var dash := Input.is_action_just_pressed("dash")
+	if touch:
+		dash = touch.take_dash() or dash
 	if destination.is_finite():
-		if not movement.is_zero_approx() or typing or field.opened or field.use_left>0 or Input.is_action_just_pressed("dash"):
+		if not movement.is_zero_approx() or typing or field.opened or field.use_left>0 or dash:
 			stop_walk()
 		else:
 			movement = walk_to_action(delta,field)
@@ -86,5 +99,7 @@ func _physics_process(delta: float) -> void:
 		movement *= 0.4
 	elif $"../../Combat".attack_time>0:
 		movement *= 0.7
-	var target := player.get_canvas_transform().affine_inverse() * cursor
-	player.advance(delta, movement, target - player.global_position, field.use_left<=0 and not wait_for_release and not typing and Input.is_action_just_pressed("dash"))
+	var facing := player.get_canvas_transform().affine_inverse() * cursor - player.global_position
+	if touch:
+		facing = touch.facing(movement)
+	player.advance(delta, movement, facing, field.use_left<=0 and not wait_for_release and not typing and dash)

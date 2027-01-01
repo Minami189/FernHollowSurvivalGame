@@ -1,5 +1,13 @@
 [Exploration and five-night balance](STAGE_10_11.md) • [Dedicated multiplayer](COOP.md)
 
+# Android touch preview · Stage 14 in progress
+
+See [mobile plan and test checklist](MOBILE.md). Run `Fern Hollow - Touch Preview.cmd` on Windows for a separate solo test profile. The normal Windows launch still uses the desktop controller. Run Fern Hollow - Build APK.cmd for a signed Android debug playtest. Local signature and package checks passed. Device launch and phone performance remain unverified.
+
+Run `tests/touch_controls.gd` with Godot 4.8 at fixed 60 FPS to check touch ownership, aim, dash, charge interruption, pack gestures and basic placement. Check two-thumb reach and input cancellation on an actual phone before accepting the controls.
+
+The touch journey test checks the opening through a placed workbench and a simulated background save. The separate aggro test now uses a known clear layout and checks both sight lines. With seed 27, fiber grass at (1056, 481) intersected the test tower at (1060, 480) and blocked retaliation. Live resource generation is unchanged.
+
 # Windows sprite consistency
 
 The sprite reader normalizes Windows line endings before measuring rows. Git also checks out the multiline art file with LF. Run `tests/catalog_ui.gd` to compare Windows and Unix rows and verify pickup dimensions, inventory centering and ingredient navigation.

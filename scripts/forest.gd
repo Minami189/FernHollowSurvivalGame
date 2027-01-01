@@ -63,6 +63,7 @@ const CINDERS = [
 ]
 
 var online := false
+var touch_enabled := OS.has_feature("android") or (OS.has_feature("editor") and OS.get_cmdline_user_args().has("--touch-preview"))
 var editing := false
 const Layout = preload("res://scripts/world_layout.gd")
 
@@ -165,6 +166,17 @@ func _ready() -> void:
 		var coop := preload("res://scripts/coop.gd").new()
 		coop.name = "Coop"
 		add_child(coop)
+	if touch_enabled and not OS.get_cmdline_user_args().has("--dedicated"):
+		var layer := CanvasLayer.new()
+		layer.name = "Touch"
+		layer.layer = 14
+		layer.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(layer)
+		var pad := preload("res://scripts/touch_controls.gd").new()
+		pad.name = "Controls"
+		layer.add_child(pad)
+		pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		$Player/Desktop.touch = pad
 
 func expand(solids: StaticBody2D) -> void:
 	var bounds := Atlas.BOUNDS

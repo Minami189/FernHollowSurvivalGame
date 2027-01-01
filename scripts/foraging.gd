@@ -269,6 +269,8 @@ func craft(index: int, commit := true) -> String:
 	var recipe: Crafting.Recipe = Crafting.RECIPES[index]
 	var result := crafting.transact(recipe,bag,reserve(),stations(),selected,commit)
 	if commit and result.is_empty():
+		if recipe.output=="compass":
+			learned.bloom_crafted = true
 		discover()
 		update_guide()
 		if recipe.deconstruct:
@@ -767,13 +769,9 @@ func _physics_process(delta: float) -> void:
 	if (storing and not near_chest()) or session.state.exposure > 0 or (active_station != "" and not stations().has(active_station)):
 		_menu("")
 
-func collect_nearest() -> void:
-	var drop_key := nearby(drops)
+func collection_site(drop_key: String) -> String:
 	if drop_key!="" and drops[drop_key].get("harvest",false):
-		for key in drops.keys():
-			if drops[key].get("harvest",false):
-				pickup(key)
-		return
+		return ""
 	var site_key := ""
 	var distance: float = player.position.distance_to(drops[drop_key].pos) if drop_key!="" else reach
 	for key in local_sites(player.position,reach):
@@ -782,6 +780,34 @@ func collect_nearest() -> void:
 		if (site.wait<=0 or stump(site)) and gap<=distance and (site.get("loose",false) or Pack.CATALOG[site.id].tool in ["",bag.slots[selected].get("id","")]):
 			distance = gap
 			site_key = key
+	return site_key
+
+func interaction_title() -> String:
+	var target := closest_building(true)
+	match target:
+		"Cook meat": return "Cook"
+		"Stoke fire": return "Stoke"
+		"Recover core": return "Gather"
+		Gourmet.COOKS: return "Talk"
+	if target!="":
+		if target=="Door":
+			var door = $"../Garden".building_at(interaction_point(target))
+			if door and door.fuel>0:
+				return "Close"
+		return "Open"
+	var key := collection_site(nearby(drops))
+	if key!="" and sites[key].id in ["wood","stone"] and not sites[key].get("loose",false):
+		return "Break"
+	return "Gather"
+
+func collect_nearest() -> void:
+	var drop_key := nearby(drops)
+	if drop_key!="" and drops[drop_key].get("harvest",false):
+		for key in drops.keys():
+			if drops[key].get("harvest",false):
+				pickup(key)
+		return
+	var site_key := collection_site(drop_key)
 	if site_key!="":
 		gather(site_key)
 	elif drop_key!="":
@@ -807,33 +833,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key >= KEY_1 and key <= KEY_8:
 		selected = key-KEY_1
 	elif key == KEY_F:
-		if network()!=null and network().helping():
-			return
-		if not opened:
-			var combat := $"../Combat"
-			if combat.halls.travel(combat):
-				return
-			var progress = combat.trials.progress
-			if progress.landing(player.position)>=0 and progress.state.has(24):
-				if not progress.ferry(player):
-					tell("Landing blocked")
-				return
-			if guest():
-				var camp: int = combat.trials.progress.near(player.position)
-				if camp>=0 and not combat.trials.progress.state.has(20+camp):
-					network().request("camp")
-					return
-			elif combat.trials.progress.search(combat):
-				return
-		if not opened and guest() and $"../Combat".trials.drops.any(func(entry): return available(entry) and player.position.distance_to(entry.point)<=95):
-			network().request("augment")
-			return
-		if not opened and not guest() and $"../Combat".trials.pickup(player.position):
-			processed.emit("discover")
-			tell("Augment collected   •   Press Y")
-			return
-		var target := closest_building(true)
-		interact(target,interaction_point(target))
+		interact_nearby()
 	elif key == KEY_C:
 		craft_menu()
 	elif key == KEY_E or key == KEY_TAB:
@@ -847,26 +847,58 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif key == KEY_X:
 		eat()
 	elif key == KEY_R:
-		if use_left>0 or player.stun_time>0:
+		reload_or_repair()
+
+func interact_nearby() -> void:
+	if network()!=null and network().helping():
+		return
+	if not opened:
+		var combat := $"../Combat"
+		if combat.halls.travel(combat):
 			return
-		var slot := bag.slots[selected]
-		if not slot.is_empty() and Pack.CATALOG[slot.id].ammo_capacity>0:
-			for recipe in Crafting.RECIPES:
-				if recipe.refill and recipe.output==slot.id:
-					var material: String = recipe.costs.keys()[0]
-					var cap: int = Pack.CATALOG[slot.id].ammo_capacity
-					if slot.ammo>=cap:
-						tell("Already full")
-					elif bag.total(material)>=recipe.costs[material]:
-						using_stack = slot
-						reload_recipe = recipe
-						use_left = RELOAD_TIME
-						player.dash_left = 0
-					else:
-						tell("Need "+Pack.CATALOG[material].title)
-					return
-		else:
-			tell("Tool repaired" if bag.repair(selected) else bag.repair_hint(selected))
+		var progress = combat.trials.progress
+		if progress.landing(player.position)>=0 and progress.state.has(24):
+			if not progress.ferry(player):
+				tell("Landing blocked")
+			return
+		if guest():
+			var camp: int = combat.trials.progress.near(player.position)
+			if camp>=0 and not combat.trials.progress.state.has(20+camp):
+				network().request("camp")
+				return
+		elif combat.trials.progress.search(combat):
+			return
+	if not opened and guest() and $"../Combat".trials.drops.any(func(entry): return available(entry) and player.position.distance_to(entry.point)<=95):
+		network().request("augment")
+		return
+	if not opened and not guest() and $"../Combat".trials.pickup(player.position):
+		processed.emit("discover")
+		tell("Augment collected   •   Press Y")
+		return
+	var target := closest_building(true)
+	interact(target,interaction_point(target))
+
+func reload_or_repair() -> void:
+	if use_left>0 or player.stun_time>0:
+		return
+	var slot := bag.slots[selected]
+	if not slot.is_empty() and Pack.CATALOG[slot.id].ammo_capacity>0:
+		for recipe in Crafting.RECIPES:
+			if recipe.refill and recipe.output==slot.id:
+				var material: String = recipe.costs.keys()[0]
+				var cap: int = Pack.CATALOG[slot.id].ammo_capacity
+				if slot.ammo>=cap:
+					tell("Already full")
+				elif bag.total(material)>=recipe.costs[material]:
+					using_stack = slot
+					reload_recipe = recipe
+					use_left = RELOAD_TIME
+					player.dash_left = 0
+				else:
+					tell("Need "+Pack.CATALOG[material].title)
+				return
+	else:
+		tell("Tool repaired" if bag.repair(selected) else bag.repair_hint(selected))
 
 func interact(target: String,point: Vector2,box_key := "") -> void:
 	if target=="Door":

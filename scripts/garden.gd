@@ -401,7 +401,9 @@ func remove(plant: Plant) -> void:
 func breakable(plant: Plant) -> bool:
 	return not plant.wild and plant.kind not in Atlas.KITS and plant.kind!="post"
 
-func damage(plant: Plant, amount: float) -> void:
+func damage(plant: Plant, amount: float,local_hit := true) -> void:
+	if local_hit and plant.wild and plant.hp>0 and amount>0:
+		field.learned["fought_"+plant.kind] = true
 	if field.guest() and plant.wild:
 		arena.coop.request("plant","",plant.position,amount)
 		return
@@ -501,7 +503,7 @@ func boss_engaged(foe: Node2D) -> bool:
 func hurt_foe(foe: Node2D,power: float,source := Vector2.INF,attacker: Node2D = null) -> float:
 	if foe is Plant:
 		var before: float = foe.hp
-		damage(foe,arena.trials.damage(power,false))
+		damage(foe,arena.trials.damage(power,false),false)
 		return before-maxf(0,foe.hp)
 	var before: float = foe.life.current
 	arena.strike(foe,power,false,source,false,false,attacker)
@@ -619,9 +621,6 @@ func produce(plant: Plant,delta: float) -> void:
 		field.harvest_drop(Atlas.FLORA[plant.kind][1],plant.position+Vector2.DOWN*28)
 
 func _physics_process(delta: float) -> void:
-	var view := get_viewport_rect()
-	var canvas := get_canvas_transform()
-
 	tick_wilting(delta)
 	tend_party(delta)
 	var ferns: Array[Plant] = []
@@ -671,8 +670,6 @@ func _physics_process(delta: float) -> void:
 		if not shared_active and plant.wild and plant.warning<=0 and plant.position.distance_squared_to(player.position)>1100000 and not near_defense(plant.position,defense_points):
 			continue
 		if plant.kind in Atlas.FLORA:
-			if plant.wild and not field.learned.has("seen_"+plant.kind) and view.has_point(canvas*(plant.position-Vector2(0,14))) and illuminated(plant.position):
-				field.learned["seen_"+plant.kind] = true
 			plant.animate(delta)
 		if plant.kind=="burr":
 			plant.angle = fmod(plant.angle+delta*1.7,TAU)

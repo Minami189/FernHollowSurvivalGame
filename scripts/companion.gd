@@ -143,7 +143,7 @@ func burst() -> void:
 func fixed_hit(enemy: Node2D,amount: float) -> void:
 	# The beam and retaliation specify final damage, independent of ally attack stats.
 	if enemy is StaticBody2D:
-		garden.damage(enemy,amount)
+		garden.damage(enemy,amount,false)
 	else:
 		garden.arena.strike(enemy,amount,false,position,true,kind=="ghost",self)
 

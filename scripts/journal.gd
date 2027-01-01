@@ -166,6 +166,13 @@ func save_now() -> bool:
 	return persist(dawn if session.state.health<=0 else snapshot())
 
 func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_PAUSED and is_node_ready() and world.touch_enabled and not world.online:
+		if not startup and slot>0 and not $"../Awakening".active:
+			save_now()
+			if not get_tree().paused and session.state.health>0:
+				field._menu("")
+				open_menu()
+		return
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and world.play_intro:
 		if updates.state==Updater.INSTALLING:
 			return
@@ -312,6 +319,11 @@ var address: LineEdit
 var pin: LineEdit
 
 func open_rooms() -> void:
+	# The desktop launcher restarts the process with room arguments.
+	if world.touch_enabled:
+		message = "The touch preview supports solo journeys."
+		panel.queue_redraw()
+		return
 	room_page = true
 	online_service = InvitePeer.settings().get_value("online","service","")
 	confirm = ""
@@ -622,7 +634,7 @@ func paint() -> void:
 	var origin := (panel.size/2-Vector2(235,height*0.5)).floor()
 	panel.draw_rect(Rect2(Vector2.ZERO,panel.size),Color("1d1412db"))
 	Art.panel(panel,Rect2(origin,Vector2(470,height)),22)
-	if confirm=="":
+	if confirm=="" and not world.touch_enabled:
 		button("rooms",Rect2(origin+Vector2(25,-44),Vector2(258,38)),"F9    Multiplayer worlds")
 		button("updates",Rect2(origin+Vector2(291,-44),Vector2(154,38)),"Updates")
 	label_at(Rect2(origin,Vector2(470,64)),"Choose a journey" if startup else "Paused   •   Slot %d"%slot,Art.CREAM,21)

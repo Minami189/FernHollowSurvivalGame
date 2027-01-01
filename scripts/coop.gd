@@ -81,7 +81,7 @@ func spectate(delta: float) -> void:
 	if c.survival.health>0:
 		ghost_offset = Vector2.ZERO
 	elif not menu.opened and not leaving:
-		var direction := Input.get_vector("move_left","move_right","move_up","move_down")
+		var direction: Vector2 = hero.get_node("Desktop").movement_input()
 		var bounds := Atlas.BOUNDS
 		if Atlas.in_cave(hero.position):
 			bounds = Rect2(Atlas.CAVE-Vector2(620,560),Vector2(1240,1740))
@@ -102,17 +102,34 @@ func paint_ghost(at: Vector2) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 @rpc("any_peer","call_remote","reliable")
-func locate(kind: String) -> void:
+func locate(kind: String,seconds := 0) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if host and roster.has(id) and kind in Atlas.TRACKABLE and roster[id].hp>0:
-		var point := preload("res://scripts/pack_ui.gd").nearest_monster(c,kind,roster[id].pos)
+	if host and roster.has(id) and (kind in Atlas.TRACKABLE or kind in Atlas.FLORA) and roster[id].hp>0:
+		var point := preload("res://scripts/pack_ui.gd").nearest_target(c,kind,roster[id].pos)
 		located.rpc_id(id,kind,point)
+		if seconds>0:
+			share_bloom(id,kind,point,mini(seconds,60))
 
 @rpc("authority","call_remote","reliable")
 func located(kind: String,point: Vector2) -> void:
 	var ui := $"../Overlay/PackUI"
 	if ui.remote_target==kind:
 		ui.remote_point = point
+		ui.compass_point = point
+
+func share_bloom(id: int,kind: String,point: Vector2,seconds: int) -> void:
+	if not ready_to_play or not roster.has(id):
+		return
+	for peer in roster:
+		if peer==1:
+			receive_bloom(revision,roster[id].username,kind,point,seconds)
+		else:
+			receive_bloom.rpc_id(peer,revision,roster[id].username,kind,point,seconds)
+
+@rpc("authority","call_remote","reliable")
+func receive_bloom(epoch: int,owner: String,kind: String,point: Vector2,seconds: int) -> void:
+	if revision==epoch:
+		$"../Overlay/Guide".bloom_ping(self,owner,kind,point,seconds)
 
 var pings: Array[Dictionary] = []
 var fire_origins := {}
@@ -581,7 +598,7 @@ func local_state() -> Dictionary:
 	for pet in garden.allies:
 		pets.append([pet.kind,pet.position,pet.facing,pet.remaining,pet.mark,pet.flash,pet.tracer,pet.goal,pet.bolts,pet.hp,pet.maximum])
 	var effects := Vector3(hero.shield_time,hero.grass_time,c.implants.roll_left)
-	return {"suns":c.sun_targets(),"view":hero.position+ghost_offset,"passive":garden.order==2,"flame":c.flame_left,"riding":hero.riding,"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":Input.is_key_pressed(KEY_F) and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
+	return {"suns":c.sun_targets(),"view":hero.position+ghost_offset,"passive":garden.order==2,"flame":c.flame_left,"riding":hero.riding,"tick":frame,"pos":hero.position,"aim":hero.aim,"hp":c.survival.health,"held":f.bag.slots[f.selected].get("id",""),"help":hero.get_node("Desktop").interacting() and not f.opened and not menu.opened,"gear":f.armor>0,"swing":c.slash,"pets":pets,"shots":shots,"effects":effects}
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func update_player(epoch: int,data: Dictionary) -> void:
@@ -1701,7 +1718,7 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 			for plant in garden.plants:
 				if plant.position==p and pos.distance_to(p)<1000 and (plant.kind==key if key!="" else plant.kind not in Atlas.FLOORS):
 					if action=="plant" and plant.wild:
-						garden.damage(plant,clampf(amount,0,1000))
+						garden.damage(plant,clampf(amount,0,1000),false)
 					elif not plant.wild and pos.distance_to(p)<250:
 						if action=="remove":
 							if plant.kind in Atlas.KITS or plant.kind=="post":

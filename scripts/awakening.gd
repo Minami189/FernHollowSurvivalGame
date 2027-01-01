@@ -40,7 +40,7 @@ func begin() -> void:
 	veil.color = Color("181529")
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.text = "Space   •   Wake up"
+	prompt.text = "Tap to wake up" if get_parent().touch_enabled else "Space   •   Wake up"
 	prompt.modulate = Color("ffedc2",0)
 	prompt.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	prompt.offset_top = -58

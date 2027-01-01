@@ -12,6 +12,7 @@ const MINT := Art.SAGE
 const RED := Color("ff7462")
 
 @onready var guide = $"../../Foraging".guide
+@onready var touch: bool = $"../..".touch_enabled
 var finds: Array[Dictionary] = []
 var toast_time := 0.0
 
@@ -250,7 +251,7 @@ func _draw() -> void:
 	if not message.is_empty() and not garden.field.opened:
 		stamp(mid-168,size.y-92,message,color,336)
 	if not garden.allies.is_empty() and not garden.active and not is_instance_valid(boss):
-		stamp(mid-144,44,"J   %s     •     Allies %d / %d" % [garden.ORDERS[garden.order],garden.allies.size(),garden.ally_limit],MINT,288)
+		stamp(mid-144,44,("Tap  •  %s     •     Allies %d / %d" if touch else "J   %s     •     Allies %d / %d") % [garden.ORDERS[garden.order],garden.allies.size(),garden.ally_limit],MINT,288)
 		if session.player.hart_cooldown>0 and not garden.field.opened:
 			Art.label(self,Vector2(mid+163,39),"Hart  %ds"%ceili(session.player.hart_cooldown),GOLD,13)
 		if Rect2(mid-144,25,288,26).has_point(get_local_mouse_position()) or (get_tree().paused and not $"../../Journal".panel.visible):
@@ -264,11 +265,13 @@ func _draw() -> void:
 		Art.panel(self,Rect2(center-Vector2(136,18),Vector2(272,36)),9)
 		Art.label(self,center-Vector2(0,3),"Cooking   •   %s   %.1fs"%[garden.field.Pack.CATALOG[pot.output].title,pot.left],Art.CREAM,14)
 		draw_rect(Rect2(center.x-125,center.y+10,250*(1-pot.left/(pot.TIME if pot.output in pot.DISHES else pot.ROAST_TIME)),3),Art.BRASS)
+	elif touch and garden.active:
+		stamp(mid-225,78,"Tap a spot, then tap Place. Switch slots to cancel.",MINT,450)
 	elif garden.moving_fire:
 		stamp(mid-255,73,"Move campfire    •    Right-click to place    /    Esc to cancel",MINT,510)
-	elif not garden.field.opened and garden.cursor().distance_to(garden.session.fire.position)<40 and garden.session.distance()<=200:
+	elif not touch and not garden.field.opened and garden.cursor().distance_to(garden.session.fire.position)<40 and garden.session.distance()<=200:
 		stamp(mid-150,73,"M / Middle  Move    •    Del  Dismantle",GOLD,300)
-	elif garden.active or (not garden.field.opened and garden.hovered()):
+	elif garden.active or (not touch and not garden.field.opened and garden.hovered()):
 		var id: String = garden.TYPES[garden.choice]
 		var button := "Left-click" if id in garden.Atlas.FLORA else "Right-click"
 		var title := "%s  ×%d     %s to place    /    Esc to cancel" % [garden.Pack.CATALOG[id].title,garden.field.bag.total(id),button]
@@ -318,6 +321,8 @@ func _draw() -> void:
 		var text := "PAUSED     /     P to resume     /     F5 to save or restart"
 		if s.health <= 0:
 			text = s.cause.to_upper() + "     /     R to return to dawn     /     F5 for journeys"
+		if touch:
+			text = s.cause.to_upper()+"    •    Retry from dawn" if s.health<=0 else ""
 		stamp(0,size.y/2,text,Color.WHITE,int(size.x))
 
 
@@ -344,18 +349,21 @@ func interaction_marker(target: String) -> void:
 			hint = "F   •   Give boar meat %d/1   +   berries %d/2"%[mini(1,bag.total("boar_meat")),mini(2,bag.total("berries"))]
 		Art.panel(self,Rect2(center-Vector2(174,28),Vector2(348,56)),10)
 		Art.label(self,center-Vector2(0,10),line,Art.CREAM,14)
-		Art.prompt(self,center+Vector2(0,11),hint,GOLD,13)
+		Art.prompt(self,center+Vector2(0,11),hint.replace("F   •","Act   •") if touch else hint,GOLD,13)
 		return
 	if target=="Door":
 		var door_pin := (world*point+Vector2(0,28 if point.y>garden.player.position.y else -55)).round()
 		Art.panel(self,Rect2(door_pin-Vector2(42,12),Vector2(84,24)),8)
-		Art.prompt(self,door_pin,"F / Right-click",GOLD,13)
+		Art.prompt(self,door_pin,"Tap door" if touch else "F / Right-click",GOLD,13)
 		return
 	var height: float = {"Stoke fire":79,"Cook meat":79,"Recover core":83,"Deconstructor":60,"Workbench":49,"Chest":30}.get(target,53)
 	var pin := (world*point-Vector2(0,height*world.x.length()+17+sin(Time.get_ticks_msec()*0.005)*2)).round()
 	var width := font.get_string_size(target,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+40
 	var box := Rect2(pin-Vector2(width/2,13).round(),Vector2(width,26))
 	Art.panel(self,box,8)
+	if touch:
+		Art.label(self,pin,target,GOLD,13)
+		return
 	Art.prompt(self,box.position+Vector2(16,13),"F",GOLD,13)
 	Art.label(self,pin+Vector2(11,0),target,Art.CREAM,13)
 	draw_colored_polygon(PackedVector2Array([pin+Vector2(-5,12),pin+Vector2(5,12),pin+Vector2(0,18)]),Art.BRASS)

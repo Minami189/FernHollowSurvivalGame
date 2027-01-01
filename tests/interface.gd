@@ -23,17 +23,34 @@ func run() -> void:
 	var recipes = world.get_node("Overlay/Recipes")
 	f.bag.slots[f.selected] = f.Pack.make("compass")
 	f.learned["seen_briar"] = true
+	assert(not pack.fought("briar"))
+	var combat = world.get_node("Combat")
+	var briar = combat._spawn("CompassBriar",f.player.position+Vector2(70,0))
+	combat.strike(briar,1)
+	assert(pack.fought("briar"))
 	assert(f.bag.insert(f.Pack.make("husk")))
 	pack.choosing_plant = true
 	click(pack.tab_box(1).get_center())
 	assert(pack.monsters)
 	click(pack.plant_row(0).get_center())
-	assert(pack.known_target()=="briar" and f.bag.total("husk")==0)
+	assert(pack.known_target()=="briar" and f.bag.total("husk")==1 and pack.cooldown()==180)
 	assert(preload("res://scripts/save_check.gd").item(f.bag.slots[f.selected]))
-	f.bag.slots[f.selected].track_until = 0.0
+	assert(guide.local_pings.size()==1 and guide.local_pings[0].left==60)
+	f.selected = 1
+	briar.position += Vector2(16,0)
+	pack.track_plant()
+	assert(guide.local_pings.size()==1 and guide.local_pings[0].point==briar.position)
+	f.selected = 0
+	f.learned.bloom_end = 0.0
+	guide._process(60.0)
+	assert(guide.local_pings.is_empty())
+	pack.choosing_plant = true
+	click(pack.plant_row(0).get_center())
+	assert(pack.choosing_plant and f.learned.bloom_end==0.0)
+	pack.choosing_plant = false
 	assert(pack.known_target()=="")
 	f.bag.slots[f.selected] = {}
-	print("PASS monster tracking, payment and expiry")
+	print("PASS monster tracking, free ping and expiry")
 	f._menu("Pack")
 	for i in range(8,26):
 		var rect: Rect2 = pack.box(i,false)

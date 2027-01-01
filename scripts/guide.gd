@@ -83,6 +83,7 @@ const ROOM_BUTTON := Rect2(593,13,161,34)
 const NEXT_DAY := Rect2(595,442,156,32)
 const RECALL := Rect2(-180,51,360,36)
 const RIDE := Rect2(-180,51,164,36)
+const IMP_PACK := Rect2(0,51,180,36)
 var status := ""
 var rng := RandomNumberGenerator.new()
 
@@ -130,6 +131,18 @@ func add_local_ping(point: Vector2,sender: String) -> void:
 		local_pings.pop_front()
 	local_pings.append({"point":point,"left":Atlas.PING_SECONDS,"tint":MINT,"sender":sender})
 	set_process(true)
+	queue_redraw()
+
+func bloom_ping(net: Node,owner: String,kind: String,point: Vector2,seconds: int) -> void:
+	var marks: Array = local_pings if net==null else net.pings
+	for i in range(marks.size()-1,-1,-1):
+		if marks[i].get("bloom","")==owner:
+			marks.remove_at(i)
+	if point.is_finite() and seconds>0:
+		var title: String = Atlas.FAUNA[kind][0] if kind in Atlas.TRACKABLE else Atlas.FLORA[kind][0]
+		marks.append({"point":point,"sender":title,"bloom":owner,"left":float(seconds),"duration":60.0,"tint":Color("b9ef76")})
+		if net==null:
+			set_process(true)
 	queue_redraw()
 
 func clear_local_pings() -> void:
@@ -189,6 +202,14 @@ func show_page(value: int) -> void:
 	get_tree().paused = page!=0 and not get_node("../..").online
 	queue_redraw()
 
+func inspect_ally(unit: Node2D) -> void:
+	if not is_instance_valid(unit) or unit.hp<=0 or page!=0 or field.opened or get_tree().paused:
+		return
+	inspected = unit
+	arena.held = false
+	arena.requested = false
+	show_page(3)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if page!=0 or field.opened or get_tree().paused or not event is InputEventMouseButton:
 		return
@@ -196,17 +217,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var point: Vector2 = garden.get_global_transform_with_canvas().affine_inverse()*event.position
 	var closest := INF
+	var selected_unit: Node2D
 	for unit in garden.allies+garden.plants:
 		if unit is StaticBody2D and (unit.wild or unit.kind not in Atlas.FLORA):
 			continue
 		var gap: Vector2 = point-unit.position+Vector2(0,12)
 		if absf(gap.x)<=21 and absf(gap.y)<=25 and gap.length_squared()<closest:
 			closest = gap.length_squared()
-			inspected = unit
-	if inspected:
-		arena.held = false
-		arena.requested = false
-		show_page(3)
+			selected_unit = unit
+	if selected_unit:
+		inspect_ally(selected_unit)
 		get_viewport().set_input_as_handled()
 
 var offset_cards := 0
@@ -275,10 +295,15 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if page==3:
+		if not is_instance_valid(inspected):
+			show_page(0)
+			get_viewport().set_input_as_handled()
+			return
+		var pack_rect := IMP_PACK if inspected in garden.allies and inspected.kind=="light_plant" else RECALL
 		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and RIDE.has_point(event.position-size*0.5) and inspected in garden.allies and inspected.kind=="light_plant":
 			garden.ride(inspected)
 			show_page(0)
-		elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and RECALL.has_point(event.position-size*0.5):
+		elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and pack_rect.has_point(event.position-size*0.5):
 			if garden.recall(inspected):
 				show_page(0)
 			else:
@@ -632,7 +657,7 @@ func ping_arrow(tip: Vector2,dir: Vector2,mark: Dictionary,k: float) -> void:
 	var center := tip-dir*15*k
 	var side := dir.orthogonal()
 	draw_circle(center,13*k,Art.INK)
-	draw_arc(center,12*k,-PI/2,-PI/2+TAU*mark.left/Atlas.PING_SECONDS,36,mark.tint,2)
+	draw_arc(center,12*k,-PI/2,-PI/2+TAU*mark.left/mark.get("duration",Atlas.PING_SECONDS),36,mark.tint,2)
 	draw_colored_polygon(PackedVector2Array([center+dir*9*k,center+(-dir*6+side*7)*k,center-dir*3*k,center+(-dir*6-side*7)*k]),mark.tint)
 	Art.label(self,center-Vector2(0,22*k),mark.sender,mark.tint,12)
 
@@ -862,15 +887,15 @@ func draw_ally() -> void:
 	draw_line(Vector2(-182,-31),Vector2(182,-31),Art.BRASS)
 	Art.paragraph(self,Vector2(0,-12),Atlas.PLANTED[id] if planted else Atlas.SKILLS[id],362,15)
 	if not planted and id=="light_plant":
-		var pack_button := Rect2(0,51,180,36)
 		Art.panel(self,RIDE,11,Color("536139"))
 		Art.label(self,RIDE.get_center(),"Dismount" if garden.mount==inspected else "Ride  +10% speed",MINT,14)
-		Art.panel(self,pack_button,11,Color("634633"))
-		Art.label(self,pack_button.get_center(),"Return to pack",MINT,14)
+		Art.panel(self,IMP_PACK,11,Color("634633"))
+		Art.label(self,IMP_PACK.get_center(),"Return to pack",MINT,14)
 	else:
 		Art.panel(self,RECALL,11,Color("634633"))
 		Art.label(self,RECALL.get_center(),"Pick up plant" if planted else "Return companion to pack",MINT,15)
-	Art.prompt(self,Vector2(0,111),status if status!="" else "Keeps current HP   •   Esc to close",GOLD,13)
+	var hint := "Keeps current HP   •   Tap outside to close" if $"../..".touch_enabled else "Keeps current HP   •   Esc to close"
+	Art.prompt(self,Vector2(0,111),status if status!="" else hint,GOLD,13)
 
 func _draw() -> void:
 	if page==9:
@@ -907,7 +932,8 @@ func _draw() -> void:
 		draw_blessings()
 		return
 	if page==3:
-		draw_ally()
+		if is_instance_valid(inspected):
+			draw_ally()
 		return
 	draw_set_transform(origin())
 	if page==1:

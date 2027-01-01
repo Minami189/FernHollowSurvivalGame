@@ -257,6 +257,8 @@ func guidance() -> void:
 	if text.is_empty():
 		return
 	Art.panel(self,Rect2(20,383,632,30),16,Art.INK)
+	if $"../..".touch_enabled:
+		text = field.guide.touch_tip(text)
 	Art.prompt(self,Vector2(336,398),text,Color("ffdb74"),14)
 
 func draw_mixer(recipe: Book.Recipe) -> void:
@@ -298,7 +300,7 @@ func draw_mixer(recipe: Book.Recipe) -> void:
 	if timer>0 or not ready:
 		Art.label(self,Vector2(middle,303),status if timer>0 else reason,MINT if timer>0 else ALERT,13)
 	Art.panel(self,ACTION,9,MINT if ready else Color("59473b"))
-	Art.prompt(self,ACTION.get_center(),"Enter  Mix" if ready else "Mix",Art.CREAM if ready else DIM,16)
+	Art.prompt(self,ACTION.get_center(),"Enter  Mix" if ready and not $"../..".touch_enabled else "Mix",Art.CREAM if ready else DIM,16)
 
 func _draw() -> void:
 	if not field.crafting_open or get_tree().paused:
@@ -312,7 +314,8 @@ func _draw() -> void:
 	else:
 		Art.panel(self,RETURN,7,Art.INK)
 		Art.label(self,RETURN.get_center(),"<  Previous recipe",GOLD,14)
-	Art.prompt(self,Vector2(599,23),"Esc Close",DIM,13)
+	if not $"../..".touch_enabled:
+		Art.prompt(self,Vector2(599,23),"Esc Close",DIM,13)
 	if field.guiding():
 		guidance()
 	if rows.is_empty():
@@ -394,4 +397,4 @@ func _draw() -> void:
 	elif reason != "":
 		label(308,307,reason,ALERT)
 	Art.panel(self,ACTION,9,MINT if reason.is_empty() else Color("59473b"))
-	Art.prompt(self,ACTION.get_center(),"Enter  Craft" if reason.is_empty() else "Unavailable",Art.CREAM if reason.is_empty() else DIM,16)
+	Art.prompt(self,ACTION.get_center(),("Craft" if $"../..".touch_enabled else "Enter  Craft") if reason.is_empty() else "Unavailable",Art.CREAM if reason.is_empty() else DIM,16)

@@ -506,6 +506,8 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		return
 	if enemy.boss and enemy.boss.room.state.get("awake",false) and not Atlas.inside(enemy,player.position):
 		return
+	if player_hit and amount>0 and enemy.life.current>0 and player==$"../Player":
+		field.learned["fought_"+str(enemy.species)] = true
 	if not scaled:
 		amount = trials.damage(amount,player_hit)
 	if coop!=null and not coop.host:
@@ -781,19 +783,21 @@ func _physics_process(delta: float) -> void:
 	slash = maxf(0,slash-delta)
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or field.opened:
 		held = false
+	var touch: Control = player.get_node("Desktop").touch
+	var firing: bool = held or requested or (touch!=null and touch.firing())
 	flame_left = maxf(0,flame_left-delta)
 	var current: Dictionary = field.bag.slots[field.selected]
 	if not charging.is_empty() and (not is_same(current,charging) or field.opened or field.use_left>0 or player.immobilized or player.stun_time>0 or survival.health<=0 or player.grass_time>0):
 		charging = {}
 		charge = 0.0
-	if current.get("id")=="ice_blaster" and current.ammo>0 and (held or requested) and recovery<=0 and not field.opened and field.use_left<=0 and player.stun_time<=0 and not player.immobilized and player.grass_time<=0 and survival.health>0:
+	if current.get("id")=="ice_blaster" and current.ammo>0 and firing and recovery<=0 and not field.opened and field.use_left<=0 and player.stun_time<=0 and not player.immobilized and player.grass_time<=0 and survival.health>0:
 		charging = current
 		charge = minf(CHARGE_TIME,charge+delta)
 	elif not charging.is_empty():
 		attack(charge/CHARGE_TIME)
 		charging = {}
 		charge = 0
-	elif held or requested:
+	elif firing:
 		attack()
 	requested = false
 	for i in range(spores.size()-1,-1,-1):

@@ -5,6 +5,8 @@ func _initialize() -> void:
 
 func run() -> void:
 	var world := preload("res://tests/fixture.gd").world()
+	# Keep random resource colliders out of the fixed attack lane.
+	world.get_node("Foraging").layout_seed = 407
 	root.add_child(world)
 	await physics_frame
 	var c = world.get_node("Combat")
@@ -15,6 +17,7 @@ func run() -> void:
 	var foe = c._spawn("Fighter",point)
 	var tower = g.spawn("bell",point+Vector2(30,0),false)
 	var pet = g.add_pet("melon",point-Vector2(25,0))
+	assert(g.visible_target(foe,tower) and g.visible_target(tower,foe),"Fixture needs a clear line of attack in both directions")
 	g.defend(tower,0.01)
 	g.defend(tower,1.0)
 	assert(foe.attacker==tower)

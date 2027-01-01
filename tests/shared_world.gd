@@ -35,7 +35,8 @@ func run() -> void:
 		assert(f.storage.testbox.total("stone")==1)
 		assert(f.storage.testbox.total("stick")==4)
 		assert(net.editors.is_empty())
-		print("PASS host received guest changes")
+		assert(net.pings.any(func(m): return m.has("bloom") and m.left>50))
+		print("PASS shared compass ping and host received guest changes")
 		var guest: int = net.roster.keys().filter(func(id): return id!=1)[0]
 		for i in 240:
 			var remote: Dictionary = net.roster[guest]
@@ -68,9 +69,10 @@ func run() -> void:
 		assert(f.storing and f.chest.total("stone")==3)
 		var compass = scene.get_node("Overlay/PackUI")
 		compass.remote_target = "briar"
-		net.locate.rpc_id(1,"briar")
+		net.locate.rpc_id(1,"briar",60)
 		await ticks(34)
 		assert(compass.remote_point.is_finite())
+		assert(net.pings.any(func(m): return m.has("bloom") and m.left>50))
 		print("PASS host resolved monster compass")
 		assert(f.bag.insert(f.chest.take(0,2)))
 		assert(f.chest.insert(net.Pack.make("stick",4)))

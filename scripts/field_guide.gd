@@ -228,8 +228,13 @@ func tutorial(g: Node) -> void:
 			make(g,"lab_kit")
 		return
 	var storage: Pack = f.reserve()
+	var needs_compass: bool = not f.learned.has("bloom_crafted") and bag.total("compass")==0 and f.chest.total("compass")==0
+	var glow_count: int = bag.total("glow")+(storage.total("glow") if storage else 0)
+	if needs_compass and glow_count>=1:
+		make(g,"compass")
+		return
 	for r in Book.RECIPES:
-		if not r.output.begins_with("ally_"):
+		if needs_compass or r.output!=Atlas.hybrid("light_plant"):
 			continue
 		var ready := true
 		for cost in r.costs:
@@ -240,13 +245,18 @@ func tutorial(g: Node) -> void:
 			recipe_index = Book.RECIPES.find(r)
 			point("F  •  Mix "+Pack.CATALOG[r.output].title+" at the deconstructor",f.lab_position)
 			return
-	if bag.total("glow")+(storage.total("glow") if storage else 0)<5:
+	if glow_count<5:
+		var goal_name := "Bloom Compass" if needs_compass else "Lantern Imp"
+		var extract := locate(g,"glow")
+		if extract.is_finite():
+			point(goal_name+"  •  Pick up Glow",extract)
+			return
 		request("glow")
 		if bag.total("light_plant")>0 or (storage and storage.total("light_plant")>0):
-			point("F  •  Process a Light Plant for its matter",f.lab_position)
+			point("F  •  Process a Light Plant for "+goal_name,f.lab_position)
 		else:
 			var drop := locate(g,"light_plant")
-			point("Lantern Imp  •  Collect a Light Plant",drop if drop.is_finite() else plant_spot(g,"light_plant"))
+			point(goal_name+"  •  Collect a Light Plant",drop if drop.is_finite() else plant_spot(g,"light_plant"))
 	else:
 		request(Atlas.hybrid("light_plant"))
 		var closest := locate(g,"husk")
@@ -260,6 +270,20 @@ func tutorial(g: Node) -> void:
 						closest = den.pos
 		point("Lantern Imp  •  Collect 3 Briar husks to mix with 5 Light Plant matter",closest if closest.is_finite() else fallback(g,"husk"))
 
+func touch_tip(text: String) -> String:
+	if text.contains("leveled weapon"):
+		return "Hold your weapon in the pack to fit an implant"
+	if text.begins_with("Right-click to place") or text.begins_with("Left-click to plant"):
+		return "Tap a spot, then tap Place"
+	if text.begins_with("Left-click to attack"):
+		return "Hold Attack near a wild plant, then tap its drop"
+	if text.begins_with("Left-click to summon"):
+		return "Tap Use to summon your ally"
+	var tip := text.replace("Press F or left-click","Tap").replace("F or left-click","Tap")
+	tip = tip.replace("Left-click","Tap").replace("left-click","tap").replace("F  •","Tap  •").replace("F to stoke","tap Stoke")
+	tip = tip.replace("C  •","Hammer  •").replace("E  •","Pack  •")
+	return tip.replace(" or press Enter","").replace("Esc to continue","Back to continue")
+
 func paint(hud: Control,g: Node) -> void:
 	if preload("res://scripts/preferences.gd").skip:
 		return
@@ -269,21 +293,23 @@ func paint(hud: Control,g: Node) -> void:
 		hud.draw_set_transform(Vector2(center_x-224,29))
 		preload("res://scripts/icons.gd").paint(hud,"plant_box")
 		hud.draw_set_transform(Vector2.ZERO)
-		Art.prompt(hud,Vector2(center_x+16,19),"C at a workbench  •  Plant Box  •  4 wood + 2 cord",Art.CREAM,14)
-		Art.prompt(hud,Vector2(center_x+16,39),"Place near plants to gather extracts automatically. Right-click to open.",Art.SAGE,13)
+		Art.prompt(hud,Vector2(center_x+16,19),"Plant Box  •  Workbench  •  4 wood + 2 cord" if g.get_parent().touch_enabled else "C at a workbench  •  Plant Box  •  4 wood + 2 cord",Art.CREAM,14)
+		Art.prompt(hud,Vector2(center_x+16,39),"Plants you place produce materials every 2 min. Boxes collect them.",Art.SAGE,13)
 		return
 	var teach_dash: bool = not g.player.has_dashed and g.allies.is_empty()
 	if message.is_empty() and not teach_dash:
 		return
 	var center := hud.size*0.5
-	var title := DASH_TIP if message.is_empty() else message
+	var touch: bool = g.get_parent().touch_enabled
+	var tip := "Tap Dash while moving" if touch else DASH_TIP
+	var title := tip if message.is_empty() else (touch_tip(message) if touch else message)
 	var extra := teach_dash and not message.is_empty()
 	var font := ThemeDB.fallback_font
 	var width := font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+34
 	if not material.is_empty():
 		width += 30
 	if extra:
-		width = maxf(width,font.get_string_size(DASH_TIP,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+34)
+		width = maxf(width,font.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+34)
 	var bar := Rect2(roundf(center.x-width/2),4,width,50 if extra else 30)
 	Art.panel(hud,bar,15,Color(Art.INK,0.9))
 	var label := Vector2(center.x,19)
@@ -294,7 +320,7 @@ func paint(hud: Control,g: Node) -> void:
 		label.x += 15
 	Art.prompt(hud,label,title,Art.CREAM,14)
 	if extra:
-		Art.prompt(hud,Vector2(center.x,39),DASH_TIP,Color("ffcc84"),13)
+		Art.prompt(hud,Vector2(center.x,39),tip,Color("ffcc84"),13)
 	if message.is_empty():
 		return
 	var spot := Vector2.INF
