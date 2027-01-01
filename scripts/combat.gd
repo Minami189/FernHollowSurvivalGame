@@ -1,5 +1,9 @@
 extends Node2D
 
+var night_garden := preload("res://scripts/night_garden.gd").new()
+var tactics := preload("res://scripts/raid_tactics.gd").new()
+const Hunter = preload("res://scripts/night_hunter.gd")
+
 signal attacked(kind: String)
 
 const Atlas = preload("res://scripts/atlas.gd")
@@ -24,12 +28,12 @@ var barrage := preload("res://scripts/barrage.gd").new()
 var bursts: Array[Dictionary] = []
 var implants := preload("res://scripts/implants.gd").new()
 
-func weapon_hit(foe: CharacterBody2D,amount: float,weapon: Dictionary) -> void:
+func weapon_hit(foe: CharacterBody2D,amount: float,weapon: Dictionary,share := 1.0) -> void:
 	if foe not in enemies:
 		return
 	var before: float = foe.life.current
 	var point := foe.position
-	strike(foe,amount)
+	strike(foe,trials.damage(amount,true,share),true,Vector2.INF,true)
 	implants.hit(self,weapon,point,before-foe.life.current,foe)
 
 func shot_weapon(uid: int) -> Dictionary:
@@ -174,6 +178,8 @@ func _spawn(id: String, point: Vector2, species := "briar") -> CharacterBody2D:
 	creature.stats.damage = info[5]
 	creature.stats.reach = info[6]
 	creature.stats.impact_radius = info[7]
+	if species in Hunter.TIMES:
+		Hunter.setup(creature)
 	if species in ["quiller","frost_maw"]:
 		creature.stats.windup = FROST_CAST if species=="frost_maw" else 0.88
 		creature.stats.recovery = 2.4 if species=="frost_maw" else 5.0
@@ -200,19 +206,23 @@ func snapshot() -> Dictionary:
 			"hp":creature.life.current,"hp_cap":creature.life.maximum,"alerted":creature.alerted,"windup":creature.windup,
 			"barrier":creature.barrier,"target":creature.target,"rest":creature.rest,"idle":creature.idle,
 			"waypoint":creature.waypoint,"returning":creature.returning,"random":creature.wander_rng.state}
+		if not creature.special.is_empty():
+			actors[str(creature.name)].special = creature.special.duplicate(true)
 		if creature.windup>0:
 			actors[str(creature.name)].attack_facing = creature.attack_facing
 		if creature.species=="quiller" and creature.windup>0 and creature.aim_locked():
 			actors[str(creature.name)].launch_point = creature.launch_point
 	var shots := []
 	for shot in spores:
-		shots.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"id":shot.item.id,"weapon":shot.get("weapon",0),"power":shot.get("power",shot.item.damage),"split":shot.get("split",false)})
+		shots.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"id":shot.item.id,"weapon":shot.get("weapon",0),"power":shot.get("power",shot.item.damage),"share":shot.get("share",1.0),"split":shot.get("split",false)})
 	var data := {"wild":$"../Wilderness".snapshot(),"waves":$"../Waves".snapshot(),"actors":actors,"shots":shots,"recovery":recovery}
 	if not barrage.fans.is_empty():
 		data.fans = barrage.fans.duplicate(true)
 	return data
 
 func restore(data: Dictionary) -> void:
+	tactics.reset()
+	night_garden.reset()
 	site_blocks.clear()
 	barrage.fans.assign(data.get("fans",[]).duplicate(true))
 	for creature in enemies:
@@ -232,6 +242,8 @@ func restore(data: Dictionary) -> void:
 		actor.repath = record.repath
 		actor.velocity = record.velocity
 		actor.origin = record.origin
+		if actor.species in Hunter.TIMES and record.has("special"):
+			actor.special.merge(record.special,true)
 		actor.den_id = record.den
 		actor.chase = record.chase
 		actor.calm = record.calm
@@ -290,7 +302,7 @@ func restore(data: Dictionary) -> void:
 	flame_left = 0
 	implants = preload("res://scripts/implants.gd").new()
 	for shot in data.shots:
-		spores.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"item":Pack.CATALOG[shot.id],"weapon":shot.get("weapon",0),"power":shot.get("power",Pack.CATALOG[shot.id].damage),"split":shot.get("split",false)})
+		spores.append({"point":shot.point,"direction":shot.direction,"left":shot.left,"item":Pack.CATALOG[shot.id],"weapon":shot.get("weapon",0),"share":shot.get("share",1.0),"power":shot.get("power",Pack.CATALOG[shot.id].damage),"split":shot.get("split",false)})
 	attack_time = 0.0
 	recovery = data.recovery
 	held = false
@@ -523,6 +535,8 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		enemy.life.current = maxf(0,enemy.life.current-amount*sun_multiplier(enemy))
 		enemy.flash = 0.5
 		return
+	if not enemy.special.is_empty():
+		amount *= Hunter.receive(enemy,source if source.is_finite() else player.position,player_hit)
 	amount *= sun_multiplier(enemy)
 	var before_hit: float = enemy.life.current
 	if not enemy.life.hit(Vitality.Team.PLAYER,amount):
@@ -532,7 +546,10 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		halls.wake(enemy,self)
 		if enemy.boss.damage_roll(enemy,before_hit-enemy.life.current):
 			$"../Effects".world_sound("ice_hit",enemy.position)
-	enemy.hit_stop = 0.0 if enemy.boss else 0.1
+	# Plant hits cannot pin Rootbreakers in place or erase a player's shove.
+	if player_hit or enemy.species!="rootbreaker":
+		enemy.hit_stop = 0.0 if enemy.boss else 0.1
+		enemy.push = Vector2.ZERO if enemy.boss else (away if not away.is_zero_approx() else player.aim)*160
 	var rolling_hit: bool = attacker is CharacterBody2D and attacker.get("kind")=="burr"
 	if bell_hit or rolling_hit:
 		enemy.stunned = maxf(enemy.stunned,1.6 if rolling_hit and not enemy.boss else 1.0)
@@ -543,7 +560,6 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 			enemy.windup = 0
 			enemy.charge = Vector2.ZERO
 	$"../Effects".impacts.burst(contact,away,before_hit-enemy.life.current,enemy.get_instance_id())
-	enemy.push = Vector2.ZERO if enemy.boss else (away if not away.is_zero_approx() else player.aim)*160
 	enemy.flash = 0.5
 	enemy.calm = 0
 	if not enemy.boss:
@@ -587,7 +603,11 @@ func strike(enemy: CharacterBody2D, amount: float, player_hit := true, source :=
 		if enemy.boss:
 			# Each unique boss supplies one hybrid recipe.
 			count = 3
-		if enemy.boss or enemy.species in Atlas.GAME or enemy.wander_rng.randf()<0.40:
+		if enemy.species=="gardener":
+			get_node("../Waves").scouting.erase("hunt")
+			field.spawn_drop(Pack.make("night_seed",1),enemy.position,true)
+			field.tell("Night Gardener defeated   •   Collect the Night Seed")
+		elif enemy.boss or enemy.species in Atlas.GAME or enemy.wander_rng.randf()<0.40:
 			field.spawn_drop(Pack.make(enemy.stats.loot,count),enemy.position,enemy.boss!=null)
 		enemy.collision_layer = 0
 		enemies.erase(enemy)
@@ -637,6 +657,7 @@ func burn(item: Item,slot: Dictionary) -> void:
 	angle = player.aim.angle()
 	spread = deg_to_rad(item.arc_degrees)*0.5
 	reach = item.reach
+	night_garden.sweep(self)
 	for target in enemies.duplicate():
 		if in_melee(target.position,18) and clear_path(player.position,target.position):
 			weapon_hit(target,item.damage,slot)
@@ -658,7 +679,7 @@ func shatter(shot: Dictionary,at: Vector2,origin = null) -> void:
 		coop.weapon_cue("ice_break",at)
 	for i in 10:
 		var dir: Vector2 = shot.direction.rotated(i*TAU/10.0)
-		spores.append({"point":at+dir*6,"direction":dir,"left":132.0,"item":shot.item,"weapon":shot.weapon,"power":6.0,"origin":origin})
+		spores.append({"point":at+dir*6,"direction":dir,"left":132.0,"item":shot.item,"weapon":shot.weapon,"power":6.0,"share":0.0,"origin":origin})
 
 const SHOT_CUES := {
 	"caster":"spore", "seed_shot":"seed_cast", "sling":"sling_cast",
@@ -693,7 +714,7 @@ func attack(strength := 0.0) -> void:
 				for j in pellets:
 					var arc := 0.035*i+(j-(pellets-1)*0.5)*(0.16 if item.id=="thornburst" else 0.115)
 					var ice := item.id=="ice_blaster"
-					spores.append({"point":player.position,"direction":player.aim.rotated(arc),"left":item.reach,"item":item,"weapon":slot.serial,"power":item.damage+roundf(26*strength) if ice else item.damage,"split":ice and strength>=1.0})
+					spores.append({"point":player.position,"direction":player.aim.rotated(arc),"left":item.reach,"item":item,"weapon":slot.serial,"power":item.damage+roundf(26*strength) if ice else item.damage,"share":1.0/(pellets*(2 if double else 1)),"split":ice and strength>=1.0})
 	else:
 		if item.durability>0:
 			field.wear_tool()
@@ -701,6 +722,7 @@ func attack(strength := 0.0) -> void:
 		spread = deg_to_rad(item.arc_degrees)/2
 		reach = item.reach
 		slash = 0.24
+		night_garden.sweep(self)
 		blade = item.id
 		if blade in Pack.SWORDS:
 			field.sweep_grass(player.position,player.aim,blade)
@@ -783,10 +805,12 @@ func _physics_process(delta: float) -> void:
 	poll_hunt()
 	halls.sync(self)
 	weather.tick(self,delta)
+	night_garden.tick(self,delta)
 	implants.tick(self,delta)
 	trials.tick(self,delta)
 	if coop==null or coop.host:
 		barrage.tick(self,delta)
+		tactics.tick(self,delta)
 	recovery = maxf(0,recovery-delta)
 	attack_time = maxf(0,attack_time-delta)
 	slash = maxf(0,slash-delta)
@@ -833,12 +857,15 @@ func _physics_process(delta: float) -> void:
 			excluded.append(origin)
 			query.exclude = excluded
 		var hit := weapon_ray(query)
+		if night_garden.shot(self,shot.point,hit.get("position",end)):
+			spores.remove_at(i)
+			continue
 		var struck := false
 		for ghost in volcanoes():
 			var contact := Geometry2D.get_closest_point_to_segment(ghost.base,shot.point,hit.get("position",end))
 			if ghost.hp>0 and contact.distance_to(ghost.base)<=34 and (not origin is Vector2 or origin!=ghost.base):
 				origin = ghost.base
-				hit_volcano(ghost.base,trials.damage(power),player.position)
+				hit_volcano(ghost.base,trials.damage(power,true,shot.get("share",1.0)),player.position)
 				struck = true
 				break
 		if struck:
@@ -850,7 +877,7 @@ func _physics_process(delta: float) -> void:
 			var closest := Geometry2D.get_closest_point_to_segment(den.pos,shot.point,hit.get("position",end))
 			if den.hp>0 and den.species!="axolotl" and closest.distance_to(den.pos)<29 and (not origin is Vector2 or origin!=den.pos):
 				origin = den.pos
-				wild.Den.damage(wild,j,trials.damage(power))
+				wild.Den.damage(wild,j,trials.damage(power,true,shot.get("share",1.0)))
 				struck = true
 				break
 		if struck:
@@ -858,10 +885,10 @@ func _physics_process(delta: float) -> void:
 			spores.remove_at(i)
 			continue
 		if not hit.is_empty() and hit.collider is CharacterBody2D and hit.collider in enemies:
-			weapon_hit(hit.collider,power,shot_weapon(shot.get("weapon",0)))
+			weapon_hit(hit.collider,power,shot_weapon(shot.get("weapon",0)),shot.get("share",1.0))
 		if not hit.is_empty() and hit.collider is Plant and hit.collider.wild:
 			var prev: float = hit.collider.hp
-			garden.damage(hit.collider,trials.damage(power))
+			garden.damage(hit.collider,trials.damage(power,true,shot.get("share",1.0)))
 			implants.hit(self,shot_weapon(shot.get("weapon",0)),hit.collider.position,prev-maxf(0,hit.collider.hp),hit.collider)
 		shot.left -= step
 		shot.point = end
@@ -980,6 +1007,7 @@ static func draw_shot(view: Node2D,p: Vector2,dir: Vector2,id: String) -> void:
 
 func _draw() -> void:
 	weather.draw(self)
+	preload("res://scripts/night_art.gd").tracks(self,get_node("../Waves").scouting)
 	trials.draw_drops(self)
 	implants.paint(self)
 	if not trials.route.is_empty():

@@ -94,10 +94,14 @@ const HYBRIDS := {
 const REGIONAL := ["leech","frost_maw","axolotl"]
 # Base silhouettes and collision bodies. Elite multipliers build on these.
 const BODY_SIZE := {
-	"mottle":1.4, "skipper":1.2, "quiller":0.95, "leech":0.85,
+	"gardener":1.35,"mottle":1.4, "skipper":1.2, "quiller":0.95, "leech":0.85,
 	"frost_maw":1.15, "axolotl":0.9, "boar":1.1
 }
 const FAUNA := {
+	"lantern_moth":["Lantern Moth","wing","",40,150,0,230,65,"a0ffe5"],
+	"piper":["Hollow Piper","husk","",60,142,0,240,30,"daa6fa"],
+	"gardener":["Night Gardener","night_seed","",220,136,18,86,62,"ffd259"],
+	"rootbreaker":["Rootbreaker","carapace","",100,120,14,56,31,"ffbc56"],
 	"crab":["Swamp Crab","crab_meat","",22,120,0,0,0,"ff8057"],
 	"chicken":["Chicken","chicken_meat","",16,153,0,0,0,"ffda91"],
 	"boar":["Boar","boar_meat","",64,158,16,44,33,"96634e"],
@@ -300,6 +304,8 @@ static func region(p: Vector2) -> int:
 	return 0
 
 static func habitat(id: String) -> String:
+	if id in ["lantern_moth","piper","gardener","rootbreaker"]:
+		return "Night raids"
 	if id=="crab":
 		return REGIONS[0]
 	for i in 3:

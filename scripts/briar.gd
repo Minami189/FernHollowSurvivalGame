@@ -176,8 +176,15 @@ func aim_locked() -> bool:
 		return windup<=0.20
 	if species=="quiller":
 		return windup<=QUILL_FLIGHT+0.000001
-	return species=="frost_maw"
+	return species in ["frost_maw","rootbreaker","lantern_moth","piper","gardener"]
 
+var flank_left := 0.0
+var lane := -1
+var lane_due := 0.0
+var lane_offset := Vector2.ZERO
+var lane_target := 0
+var intent := 0
+var special := {}
 var barrier := false
 var windup := 0.0
 var rest := 0.0
@@ -208,7 +215,9 @@ func try_breach(arena: Node2D,destination: Vector2) -> bool:
 			closest = obstacle
 	if not closest:
 		return false
-	if rest<=0:
+	if stats.damage<=0:
+		return false
+	if rest<=0 and arena.tactics.wall_free(self,arena,closest.footprint()):
 		begin_attack(closest.footprint(),true)
 	return true
 
@@ -270,6 +279,7 @@ func disengage(delta: float,arena: Node2D,focus: Node2D = null) -> bool:
 	return true
 
 func advance(delta: float, arena: Node2D) -> void:
+	flank_left = maxf(0,flank_left-delta)
 	if not boss and $View.scale.x>1 and (not arena.garden.panels.is_empty() or $Shape.scale.x==1):
 		# Keep the large silhouette but squeeze through a one-tile doorway.
 		var fit: Vector2 = Vector2.ONE if arena.garden.near_panel(position) else $View.scale
@@ -342,6 +352,16 @@ func advance(delta: float, arena: Node2D) -> void:
 		idle = 0.45
 		return
 	var focus := combat_target(arena)
+	if species in ["piper","lantern_moth"] and not (focus is CharacterBody2D and focus.get("kind")=="pumpkin"):
+		focus = arena.player
+	if origin=="hunt" and position.distance_to(home)>360 and windup<=0:
+		going_home = true
+		attacker = null
+		alerted = false
+		pursuit_left = 0.0
+		focus = arena.player
+	if species=="rootbreaker" and origin!="retreat":
+		focus = arena.Hunter.hunt(self,arena,delta,focus)
 	if not boss and origin!="retreat" and disengage(delta,arena,focus):
 		return
 	if calm>0:
@@ -390,6 +410,8 @@ func advance(delta: float, arena: Node2D) -> void:
 	if boss and not boss.move.is_empty():
 		boss.advance(self,arena,delta)
 		return
+	if not special.is_empty() and origin!="retreat" and arena.Hunter.advance(self,arena,delta):
+		return
 	if windup > 0:
 		if not aim_locked():
 			if not barrier:
@@ -412,7 +434,7 @@ func advance(delta: float, arena: Node2D) -> void:
 		if windup <= 0:
 			rest = Guardian.ICE_RECOVERY if species=="queen" else stats.recovery
 			swing = 0.24
-			if species!="quiller" and position.distance_to(arena.player.position)<520:
+			if species not in ["quiller","lantern_moth","piper"] and position.distance_to(arena.player.position)<520:
 				var cue := "ice_hit" if species=="frost_maw" else "stone" if species=="mottle" else "dash" if species=="skipper" else "claw"
 				arena.get_node("../Effects").world_sound(cue,position)
 			if barrier and species=="mottle":
@@ -436,7 +458,7 @@ func advance(delta: float, arena: Node2D) -> void:
 		velocity = position.direction_to(home)*stats.speed*1.5
 		move_and_slide()
 		return
-	var guardian := species in Plant.Atlas.BOSSES or origin in ["guard","keeper","trial"]
+	var guardian := species in Plant.Atlas.BOSSES or origin in ["guard","keeper","trial","hunt"]
 	var pursuit: float = stats.detection
 	if origin=="wild":
 		# Outside camp, roaming packs hear a traveller from farther away.
@@ -471,6 +493,16 @@ func advance(delta: float, arena: Node2D) -> void:
 	var destination := player_pos if alerted else home
 	if not alerted:
 		attacker = null
+	if alerted and not boss:
+		destination = arena.tactics.approach(self,focus,arena)
+	var lured := false
+	if origin=="wave" and species in Atlas.WILD and pursuit_left<=0 and focus==arena.player and distance>70:
+		var lure: Vector2 = arena.get_node("../Waves").scouting.get("lure",Vector2.INF)
+		if position.distance_squared_to(lure)<380*380:
+			lured = true
+			destination = lure
+			if position.distance_to(lure)<27:
+				return
 	if alerted and species=="axolotl" and distance>stats.reach:
 		var flank := Vector2.RIGHT.rotated(slot_id*TAU/3)
 		var side := player_pos+flank*minf(105,distance*0.72)
@@ -480,18 +512,23 @@ func advance(delta: float, arena: Node2D) -> void:
 		boss.facing = -1 if player_pos.x<position.x else 1
 	if species=="queen" and alerted and rest<=0 and boss.room.pursue(self,arena):
 		return
-	if alerted and focus is Plant and distance<=stats.reach and arena.garden.visible_target(self,focus):
-		if rest<=0:
+	if alerted and focus is Plant and species not in ["lantern_moth","piper"] and distance<=stats.reach and arena.garden.visible_target(self,focus):
+		if rest<=0 and special.get("wait",0.0)<=0 and arena.tactics.permit(self,focus,arena):
 			begin_attack(player_pos,true)
 		return
-	if alerted and distance <= (boss.reach(self) if boss else stats.reach) and arena.clear_path(position,player_pos):
+	if alerted and not lured and distance <= (boss.reach(self) if boss else stats.reach) and arena.clear_path(position,player_pos):
 		if rest <= 0:
 			chase = 0
 			if boss:
 				boss.start(self,player_pos)
 				return
-			begin_attack(player_pos)
-		return
+			if arena.tactics.permit(self,focus,arena):
+				begin_attack(player_pos)
+				if not special.is_empty():
+					arena.Hunter.start(self,arena)
+				return
+		if destination==player_pos:
+			return
 	if position.distance_to(destination) < 3:
 		return
 	if not alerted or boss or position.distance_squared_to(progress_anchor)>16*16:
@@ -499,7 +536,7 @@ func advance(delta: float, arena: Node2D) -> void:
 		blocked_time = 0.0
 	else:
 		blocked_time += delta
-	if blocked_time>=0.85 and repath<=0:
+	if blocked_time>=0.85 and repath<=0 and breach:
 		if try_breach(arena,destination):
 			return
 	var point := destination
@@ -522,7 +559,7 @@ func advance(delta: float, arena: Node2D) -> void:
 			hunt_revision = -1
 			breach = false
 			if alerted and not boss:
-				route = PackedVector2Array() if blocked_time>=0.85 else arena.open_route(position,destination)
+				route = arena.open_route(position,destination)
 				breach = route.is_empty()
 				if breach:
 					route = arena.raid_route(position,destination)
@@ -582,6 +619,9 @@ func in_slash(point: Vector2) -> bool:
 func resolve_attack(arena: Node2D) -> void:
 	var hero: Vector2 = arena.player.position
 	Traits.cast(self,arena)
+	if species in ["lantern_moth","piper"]:
+		arena.Hunter.finish(self,arena)
+		return
 	if species=="mottle":
 		arena.barrage.launch("mottle",position,target,stats.damage)
 		return

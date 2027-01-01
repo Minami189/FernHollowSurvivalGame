@@ -6,34 +6,34 @@ const TIERS := ["Common","Uncommon","Rare","Legendary"]
 const COLORS := ["e8debd","99de8a","91cdff","ffbf52"]
 const POOLS := [
 	["Vitality","Stride","Edge","Roots"],
-	["Wind","Fangs","Grove","Spikes","Harvest","Tempo"],
+	["Wind","Grove","Spikes","Harvest","Tempo"],
 	["Pack","Heart","Endurance","Briars","Forest","Bark","Frenzy"],
 	["Colony","Titan","Wildfire","Thorns","Overgrowth"]
 ]
 const GIFTS := {
 	"Vitality":["balm","+5 maximum HP"],
 	"Stride":["wing","+2 movement speed"],
-	"Edge":["sword","+1 player damage"],
+	"Edge":["sword","+1 per shot or strike (max 2)"],
 	"Roots":["vine","+5 maximum ally HP"],
 	"Wind":["wing","Stamina refill ×1.25"],
 	"Fangs":["fang","+2 player damage"],
 	"Grove":["loom","+20 maximum ally HP"],
-	"Spikes":["spines","+2 ally damage"],
+	"Spikes":["spines","+5% ally damage"],
 	"Pack":["ally_balm","+1 mobile ally slot"],
 	"Heart":["balm","+20 maximum HP"],
 	"Endurance":["light_plant","+3 maximum stamina"],
-	"Briars":["thorn","+5 ally damage"],
+	"Briars":["thorn","+10% ally damage"],
 	"Forest":["pumpkin","+35 maximum ally HP"],
 	"Colony":["ally_pumpkin","+2 mobile ally slots"],
-	"Titan":["pumpkin_armor","+40 maximum HP and +4 damage"],
-	"Wildfire":["flare","+8 ally damage and +4 speed"],
-	"Thorns":["thorn","Your hits deal 15% more damage."],
+	"Titan":["pumpkin_armor","+40 maximum HP"],
+	"Wildfire":["flare","+15% ally damage"],
+	"Thorns":["thorn","+10% base damage (once)"],
 	"Bark":["pumpkin_armor","Take 12% less damage from attacks."],
 	"Harvest":["balm","Defeating a hostile restores 1 HP."],
-	"Tempo":["wing","+10% attack speed"],
-	"Frenzy":["sword","+20% attack speed"],
+	"Tempo":["wing","+5% weapon speed"],
+	"Frenzy":["sword","+10% weapon speed"],
 	"Quickstep":["wing","Your dash bars refill 20% faster."],
-	"Overgrowth":["melon","Allies deal 20% more damage."]
+	"Overgrowth":["melon","Allies +15% damage, +10% passive regen"]
 }
 const SITES := ["Swamp Puppy","Rimefang","Pyretusk"]
 var rng := RandomNumberGenerator.new()
@@ -56,7 +56,7 @@ func pickup(at: Vector2) -> bool:
 	var entry := take_drop(at)
 	if entry.is_empty():
 		return false
-	offers.append(entry.cards)
+	accept_cards(entry.cards)
 	return true
 
 func take_drop(at: Vector2,who := "") -> Dictionary:
@@ -210,7 +210,10 @@ func restore(data: Dictionary,trophies: Array) -> void:
 	reviewed = data.get("reviewed",false)
 	rng.state = data.get("rng",rng.state)
 	levels = data.get("levels",{}).duplicate()
-	offers = data.get("offers",[]).duplicate(true)
+	offers.clear()
+	migrate_cards()
+	for cards in data.get("offers",[]):
+		accept_cards(cards)
 	route = data.get("route",[]).duplicate()
 	cleared = data.get("cleared",0)
 	active = data.get("active",false)
@@ -219,7 +222,7 @@ func restore(data: Dictionary,trophies: Array) -> void:
 	if data.is_empty():
 		for won in trophies:
 			if won:
-				roll()
+				roll(3,true)
 		if not trophies.has(false):
 			new_route(2)
 
@@ -238,17 +241,63 @@ func count(key: String) -> int:
 func ally_hp() -> int:
 	return 5*count("Roots")+20*count("Grove")+35*count("Forest")
 
+const ALLY := {"Spikes":5,"Briars":10,"Wildfire":15,"Overgrowth":15}
+const HASTE := {"Tempo":5,"Frenzy":10}
+
+func percent(table: Dictionary) -> int:
+	var total := 0
+	for key in table:
+		total += table[key]*count(key)
+	return total
+
 func attack_rate() -> float:
-	return 1.0+0.1*count("Tempo")+0.2*count("Frenzy")
+	return 1.0+mini(20,percent(HASTE))*0.01
 
-func power(player_hit: bool) -> int:
-	if player_hit:
-		return count("Edge")+2*count("Fangs")+4*count("Titan")
-	return 2*count("Spikes")+5*count("Briars")+8*count("Wildfire")
+func damage(base: float,player_hit := true,share := 1.0) -> float:
+	if not player_hit:
+		return base*(1.0+mini(30,percent(ALLY))*0.01)
+	return base*(1.1 if count("Thorns") else 1.0)+mini(2,count("Edge"))*share
 
-func damage(base: float,player_hit := true) -> float:
-	var multiplier := 1.0+0.15*count("Thorns") if player_hit else 1.0+0.2*count("Overgrowth")
-	return (base+power(player_hit))*multiplier
+func allowed(key: String) -> bool:
+	if key=="Fangs": return false
+	if key=="Edge": return count(key)<2
+	if key in ["Overgrowth","Thorns"] and count(key)>0: return false
+	if key in ALLY: return percent(ALLY)<30
+	if key in HASTE: return percent(HASTE)<20
+	return true
+
+func migrate_cards() -> void:
+	var old := levels.duplicate()
+	var refunds := [0,0,0,0]
+	for key in ["Edge","Thorns","Fangs"]+ALLY.keys()+HASTE.keys():
+		levels.erase(key)
+	for key in ["Edge","Fangs","Thorns","Overgrowth","Wildfire","Briars","Spikes","Frenzy","Tempo"]:
+		var wanted: String = "Edge" if key=="Fangs" else key
+		var left: int = old.get(key,0)
+		while left>0 and allowed(wanted):
+			levels[wanted] = count(wanted)+1
+			left -= 1
+		refunds[tier(key)] += left
+	for rank in 4:
+		for i in refunds[rank]:
+			roll(rank,true)
+
+# Shared ground cards keep their rarity. Resolve capped choices for the recipient only.
+func accept_cards(cards: Array) -> void:
+	var result := cards.duplicate()
+	for i in result.size():
+		if allowed(result[i]):
+			continue
+		var pool: Array = POOLS[tier(result[i])].duplicate()
+		for key in pool.duplicate():
+			if key in result or not allowed(key):
+				pool.erase(key)
+		if pool.is_empty():
+			for key in ["Vitality","Roots","Stride"]:
+				if key not in result:
+					pool.append(key)
+		result[i] = pool[rng.randi_range(0,pool.size()-1)]
+	offers.append(result)
 
 func apply_stats(arena: Node,loading := false) -> void:
 	var hero = arena.player
@@ -258,7 +307,7 @@ func apply_stats(arena: Node,loading := false) -> void:
 	life.maximum = cap
 	if not loading and life.current>0:
 		life.current += gain
-	hero.speed_bonus = 2*count("Stride")+4*count("Wildfire")
+	hero.speed_bonus = 2*count("Stride")
 	hero.dash_bars = 7+3*count("Endurance")
 	hero.dash_rate = 0.4*pow(1.25,count("Wind"))*(1.0+0.2*count("Quickstep"))
 	var garden = arena.garden
@@ -277,18 +326,26 @@ func den_reward() -> void:
 	var chance := rng.randi_range(1,100)
 	roll(0 if chance<=80 else 1 if chance<=95 else 2)
 
-func roll(rank := 3) -> void:
+func roll(rank := 3,personal := false) -> void:
 	var pool: Array = POOLS[rank].duplicate()
 	var options := []
 	for i in 3:
 		options.append(pool.pop_at(rng.randi_range(0,pool.size()-1)))
-	offers.append(options)
+	if personal:
+		accept_cards(options)
+	else:
+		# Ground cards are shared. A capped host must not filter a guest's draft.
+		offers.append(options)
 
 func choose(index: int) -> void:
 	if offers.is_empty() or index<0 or index>=3:
 		return
 	var key: String = offers.pop_front()[index]
 	levels[key] = levels.get(key,0)+1
+	var queued := offers.duplicate()
+	offers.clear()
+	for cards in queued:
+		accept_cards(cards)
 	reviewed = false
 
 func new_route(last: int) -> void:

@@ -192,6 +192,8 @@ func _draw() -> void:
 				if c.swing>0:
 					var foot := p+ray*radius*0.8
 					draw_colored_polygon(PackedVector2Array([foot+Vector2(-6,0),foot+Vector2(6,0),foot-Vector2(0,38*(1-release))]),Color("98e9ff"))
+		elif c.species in ["lantern_moth","piper"] and not c.barrier:
+			motion = Vector2.ZERO
 		elif c.species=="quiller":
 			if c.windup>0:
 				preload("res://scripts/barrage.gd").warn(self,c.species,p.angle(),c.stats.reach/unit_scale,c.aim_locked())
@@ -217,6 +219,9 @@ func _draw() -> void:
 	var boss: bool = c.species in Atlas.BOSSES
 	if boss:
 		preload("res://scripts/guardian_view.gd").paint(self,c,clock)
+	elif not c.special.is_empty():
+		draw_set_transform(Vector2.ZERO)
+		preload("res://scripts/night_art.gd").draw(self,c,motion,bob,clock)
 	elif c.species in Art.SHAPES:
 		var face: float = c.attack_facing if c.windup>0 or c.swing>0 else (-1.0 if c.velocity.x<0 else 1.0)
 		if not wet:
@@ -345,7 +350,7 @@ func draw_status() -> void:
 	if boss:
 		bars.draw_set_transform(Vector2(0,-60-preload("res://scripts/guardian_view.gd").label_shift(c)))
 	if not boss:
-		var lift := 9 if c.species=="frost_maw" else 0
+		var lift := 13 if not c.special.is_empty() else 9 if c.species=="frost_maw" else 0
 		if c.species in ["mottle","skipper","axolotl"]:
 			lift = 12 if c.species=="mottle" and c.windup>0 else 6
 		if c.trait_mask!=0:

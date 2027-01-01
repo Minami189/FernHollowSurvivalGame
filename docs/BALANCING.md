@@ -1,5 +1,25 @@
 [Exploration and five-night balance](STAGE_10_11.md) • [Dedicated multiplayer](COOP.md)
 
+# Night encounters
+
+Nights 1–2 use the ordinary roster. Specialist costs come out of the wave strength, including a cost of three for a regional Axolotl pack. Specialists do not roll random night modifiers. Eligible surface players take turns as the focus of a wave. The next warning can be delayed while attackers are mid-attack. Dawn discards the pending queue.
+
+| First night | Enemy | HP | Cost | Threat and counter |
+|---|---|---:|---:|---|
+| 3 | Rootbreaker | 100 | 3 | Marks a nearby planted ally for 2 s. Draw it off with a hit for 3 s. Front takes 50%, rear 175%. A rear hit cancels the 1.2 s bite for 14 damage. Plant hits deal damage without knockback or hit pause. Player knockback and dedicated stuns still apply. |
+| 5 | Lantern Moth | 40 | 2 | Predicts movement, glows for 1 s and leaves pollen for 3 s. Movement slows by 25% inside a radius of 65. |
+| 7 | Hollow Piper | 60 | 3 | Calls an existing escort onto a 4 s flank. Hit the caller or break line of sight during the 1.5 s call. |
+| 9 | Night Gardener | 220 | 5 | Rake deals 18 damage. Cut or shoot buds in the first 1.4 s to prevent a 4 s hedge. Stays in the world at dawn. |
+
+Night 6 pairs the hunter and moth in the last wave. The Gardener arrives in the last wave every third night starting on night 9. A surviving hunt retains its HP and replaces the next Gardener with a Piper and Rootbreaker. A reachable discovered camp or grove is preferred, with a fallback near the previous fight.
+
+Each target has two close positions for Briars, leeches and boars. Different attackers start at least 0.35 s apart while the previous attacker lives. Only one heavy windup at a time can target the same victim. Each wall section permits one simultaneous breach windup.
+
+From day 3, visiting a scouting marker within 100 units previews the enemy portraits for 5.5 seconds and removes one escort from the first wave. Each Night Seed trophy can be spent at a workbench on either item.
+
+- Dusk Bell requires one Night Seed, one cord and two wood. Carry it to see the forecast during the last 60 seconds of daylight.
+- Hollow Lure requires one Night Seed, two plant fiber and two berries. Use it outdoors at night to draw ordinary wave attackers within 380 units for 10 seconds. Recently provoked raiders, those focused on another target and raiders within 70 units of the player stay engaged.
+
 # Enemy size and encounter mix
 
 | Species | Size vs prior sprite | HP | Base damage |
@@ -109,7 +129,9 @@ Base stamina refills at 40% of the original rate. Wind multiplies refill by 1.25
 
 Chance modifiers add percentage points to the base probability. Briar adds 3 points and Leech adds 5. Sunspire marks and lights a target for up to two seconds, then heals 18 HP within 148 units without damaging enemies. Potency multiplies the effect strength. Cooldown reductions add before scaling the base duration. The weapon panel lists the supported materials. Honeyhazel, Burr Crown, Glass Reed and Coalroot recharge in 25, 50, 50 and 25 seconds respectively while carried.
 
-Tempo (uncommon) adds 10% attack speed and Frenzy (rare) adds 20%. Bonuses stack additively. Harvest heals 1 HP per hostile kill per stack.
+Common Edge gives +1 per strike or shot, up to two ranks. Spread shots divide this bonus across projectiles. Legendary Thorns gives +10% of base damage once. Removed Fangs picks convert to available Edge ranks. Excess saved ranks grant replacement choices at their original rarity. Shared pickups filter choices for each recipient.
+
+Tempo adds 5% weapon speed and Frenzy adds 10%, capped at 20% together. Spikes, Briars, Wildfire and Overgrowth add 5%, 10%, 15% and 15% respectively to eligible ally damage, capped at 30% together. Overgrowth also increases passive ally regeneration by 10% and can be taken once. Harvest heals 1 HP per hostile kill per stack.
 
 ## Homestead and gourmet balance
 

@@ -357,6 +357,8 @@ func _input(event: InputEvent) -> void:
 			$"../Guide".ping(field.player.get_canvas_transform().affine_inverse()*event.position)
 		elif compass_equipped():
 			choosing_plant = true
+		elif field.bag.slots[field.selected].get("id","")=="raid_lure":
+			field.eat()
 		else:
 			return
 		arena.held = false

@@ -196,7 +196,17 @@ func valid(data: Variant) -> bool:
 		if not combat.wild.get(key,0) is int or combat.wild.get(key,0)<0:
 			return false
 	wild_model.erase("rose_seeded") # Optional for journeys created before the guaranteed rose.
-	if not like(combat.waves,initial.combat.waves) or not like(combat.wild,wild_model):
+	var wave_model: Dictionary = initial.combat.waves.duplicate()
+	for key in ["scout","quiet","peer"]:
+		wave_model.erase(key)
+	var scout = combat.waves.get("scout",{})
+	if not scout is Dictionary or (scout.has("day") and not like(scout,{"day":1,"point":Vector2.ZERO,"done":true})) or not scout.get("hunt",Vector2.ZERO) is Vector2:
+		return false
+	if scout.has("lure") and (not like(scout,{"lure":Vector2.ZERO,"until":0.0}) or not Atlas.BOUNDS.has_point(scout.lure)):
+		return false
+	if not combat.waves.get("peer",0) is int or not combat.waves.get("quiet",0.0) is float:
+		return false
+	if not like(combat.waves,wave_model) or not like(combat.wild,wild_model):
 		return false
 	if not combat.wild.get("regrowth",[]) is Array:
 		return false
@@ -233,6 +243,23 @@ func valid(data: Variant) -> bool:
 		actor_model.erase("pursuit_left")
 		if not like(actor,actor_model) or not actor.get("launch_point",actor.position) is Vector2:
 			return false
+		if actor.has("special"):
+			var info = actor.special
+			if not like(info,{"face":Vector2.ZERO,"distract":0.0,"scan":0.0,"mark":Vector2.INF,"wait":0.0}):
+				return false
+			match actor.species:
+				"gardener":
+					if not like(info,{"left":0.0,"buds":[],"bloom":0.0}) or info.buds.size()>2:
+						return false
+					for bud in info.buds:
+						if not bud is Vector2 or not info.get("vertical") is bool:
+							return false
+				"lantern_moth":
+					if not like(info,{"left":0.0,"patch":Vector2.ZERO}):
+						return false
+				"piper":
+					if not like(info,{"call":0.0,"escort":""}) or info.escort!=info.escort.validate_node_name():
+						return false
 		if actor.get("attack_facing",1.0) not in [-1.0,1.0]:
 			return false
 		if actor.origin=="resident_den" and (actor.den<0 or actor.den>=combat.wild.dens.size() or actor.slot<0 or actor.slot>=5):
@@ -241,5 +268,7 @@ func valid(data: Variant) -> bool:
 			return false
 	for shot in combat.shots:
 		if not shot is Dictionary or not shot.has_all(["point","direction","left","id"]) or shot.id not in Pack.CATALOG:
+			return false
+		if shot.has("share") and (not shot.share is float or not (shot.share>=0.0 and shot.share<=1.0)):
 			return false
 	return true

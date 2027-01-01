@@ -621,6 +621,11 @@ func draw_map() -> void:
 		var site: Vector2 = progress.sites[i]
 		if exploration.known(site):
 			landmark(site,"camp",progress.NAMES[i]+(" • Searched" if progress.state.has(20+i) else ""))
+	var scouting: Dictionary = $"../../Waves".scouting
+	if scouting.has("hunt"):
+		landmark(scouting.hunt,"danger","Hunt • Night Gardener")
+	if scouting.has("point") and not scouting.done and not arena.survival.night and exploration.known(scouting.point):
+		landmark(scouting.point,"grove","Scout the tracks before dusk")
 	for i in Atlas.VAULTS.size():
 		if exploration.known(Atlas.VAULTS[i]) and wild.awakened[i] and not wild.looted[i]:
 			landmark(Atlas.VAULTS[i],"loot","Treasure")
@@ -783,6 +788,10 @@ func draw_guide() -> void:
 		if id in Atlas.GAME:
 			text_at(307,201,"F at a lit fire cooks the meat. X eats it.")
 			text_at(307,230,"Drops 1 crab" if id=="crab" else "Drops 1 chicken meat" if id=="chicken" else "Fights back • drops 2–3 boar meat",MINT)
+		elif id in arena.Hunter.COST and show_recipes:
+			text_at(307,201,"Drops "+Pack.CATALOG[item].title)
+			var details := {"rootbreaker":"Flank during the bite to interrupt it.","lantern_moth":"Avoid pollen • 25% slow inside.","piper":"Break sight or hit to stop the call.","gardener":"Cut red buds • survive the rake • hunt at dawn."}
+			text_at(307,236,details[id],MINT)
 		elif id in Atlas.BOSSES or show_recipes:
 			text_at(307,201,"Mix "+Pack.CATALOG[item].title+" directly with plant matter")
 			var notes := {
@@ -847,7 +856,7 @@ func draw_blessings() -> void:
 	var trials = arena.trials
 	var mid := size*0.5
 	Art.label(self,mid-Vector2(0,152),"Choose an augment",GOLD,26)
-	Art.prompt(self,mid-Vector2(0,119),"Choose one for this journey. Repeated cards stack. Press L to review.",Art.CREAM,14)
+	Art.prompt(self,mid-Vector2(0,119),"Caps    •    +30% ally damage    •    +20% weapon speed    •    L Review",Art.CREAM,14)
 	for i in 3:
 		var key: String = trials.offers[0][i]
 		var info: Array = trials.GIFTS[key]

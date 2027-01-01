@@ -2,6 +2,9 @@ extends RefCounted
 
 # Each material has a separate contour color, including stems and tool handles.
 const ART := {
+	"raid_lure":[" vll    llv ","  vv ll vv  ","   vyyhyv   ","  voyHHyo   "," oorprrpyyo "," oaprWprayo ","  oarraaoo  ","   oyyyy    ","    voo     ","   lv vv    "],
+	"watch_bell":["    oo    ","   y  y   ","   oooo   ","  yHWhyo  "," yhWHhyyo "," yhHhhyyo "," yhhhyoyo ","ohhhhyyyyb","byyyyyyyyb","   boo    ","   byb    "],
+	"night_seed":["    ll   l "," ll lv  lv ","  vvvl v   ","    vvv    ","   uuuu    ","  uUUUum   "," uUWHhuum  "," uHHYyumm  ","  uYYmum   ","   ummm    ","    mm     "],
 	"light_wire":["        WHH ","   HHyy HyH ","  Hy  oyby  "," Hy HHyyyo  "," HyHy  oyyo "," HyHy HHyyyo"," oyHyHy  oyo","  oyHy   Hy ","   oyHHHHyo ","    oyyyoo  "," WHHy       "," HyH        "],
 	"quill":["     ww","    wcc","   wcd","  wcd"," ccg","sg","y"],
 	"plate":[" gggg ","gwsssg","gsggsd","gswwsd"," gssd","  gg"],

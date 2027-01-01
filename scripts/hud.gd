@@ -15,6 +15,33 @@ const RED := Color("ff7462")
 @onready var touch: bool = $"../..".touch_enabled
 var finds: Array[Dictionary] = []
 var toast_time := 0.0
+var raid_top := 8.0
+const NightArt = preload("res://scripts/night_art.gd")
+
+func observe_raiders() -> void:
+	var viewport := Rect2(Vector2.ZERO,size)
+	var view: Transform2D = garden.arena.get_global_transform_with_canvas()
+	for foe in garden.arena.enemies:
+		if foe.species in NightArt.PORTRAITS and foe.visible and foe.life.current>0 and viewport.has_point(view*foe.position):
+			garden.field.learned["seen_"+foe.species] = true
+
+func raid_banner(text: String,kinds: Array) -> void:
+	var px := 16
+	var icons := kinds.size()*48
+	var width := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	while width+icons+36>size.x-300 and px>12:
+		px -= 1
+		width = font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	var extent := Vector2(ceilf(width)+icons+32,36 if kinds.is_empty() else 54)
+	var box := Rect2(Vector2(roundf((size.x-extent.x)/2),raid_top),extent)
+	Art.panel(self,box,16,Color("30201cf5"))
+	Art.label(self,box.get_center()-Vector2(icons/2,0),text,Art.CREAM,px)
+	for i in kinds.size():
+		var kind: String = kinds[i]
+		var learned: Dictionary = garden.field.learned
+		var known := learned.has("seen_"+kind) or learned.has("fought_"+kind)
+		NightArt.portrait(self,Vector2(box.end.x-icons+16+i*48,box.get_center().y),kind,known)
+
 
 func _ready() -> void:
 	garden.field.collected.connect(_collected)
@@ -32,6 +59,8 @@ func _process(_delta: float) -> void:
 	guide.wait -= _delta
 	if guide.wait<=0 and not get_tree().paused:
 		guide.refresh(garden)
+		if not garden.field.opened and $"../Guide".page==0:
+			observe_raiders()
 		guide.wait = 0.2
 	if not finds.is_empty() and not get_tree().paused and not garden.field.opened:
 		toast_time += _delta
@@ -79,6 +108,8 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 func stamp(x: float, y: float, value: String, color := Color.WHITE, width := -1) -> void:
+	if y<150 and width>0 and absf(x+width/2.0-size.x/2)<10:
+		raid_top = maxf(raid_top,y+13)
 	if width>0 and Art.has_input(value):
 		Art.prompt(self,Vector2(x+width/2.0,y-5),value,color)
 		return
@@ -185,6 +216,7 @@ func guardian_bar(actor: CharacterBody2D) -> void:
 	stamp(box.position.x,48,"%d / %d" % [ceili(actor.life.current),actor.life.maximum],Color.WHITE,width)
 
 func _draw() -> void:
+	raid_top = 8
 	var s := session.state
 	var t := s.tuning
 	var mid := size.x / 2
@@ -193,16 +225,23 @@ func _draw() -> void:
 	var boss = garden.arena.halls.focus
 	if is_instance_valid(boss) and not garden.field.opened and $"../Guide".page==0:
 		guardian_bar(boss)
+		raid_top = 65
 	if not garden.field.opened and not get_tree().paused and $"../Guide".page==0:
 		$"../Guide".book.shortcuts(self,garden.field)
 	if not get_tree().paused and not garden.field.opened and session.speed==1 and session.player.get_node("Avatar").wake<0:
 		if not is_instance_valid(boss) and not garden.arena.trials.teaching(session.player.position) and garden.arena.trials.celebration<=0:
 			guide.paint(self,garden)
-	var warning: String = $"../../Waves".banner()
+			if not preload("res://scripts/preferences.gd").skip and (garden.field.box_tip>0 or not guide.message.is_empty() or not session.player.has_dashed):
+				raid_top = 63
+	var waves := $"../../Waves"
+	var warning: String = waves.banner()
+	var show_raid: bool = not warning.is_empty() and (waves.night>0 or warning.begins_with("Tonight"))
 	if garden.arena.weather.cracks.any(func(q: Dictionary) -> bool: return q.left>0 and q.point.distance_to(session.player.position)<110):
+		show_raid = false
 		warning = "Quake   •   Move out of the ring"
-	if not warning.is_empty() and not garden.field.opened:
-		stamp(mid-165,size.y-135,warning,GOLD,330)
+	if not show_raid and not warning.is_empty() and not garden.field.opened:
+		var span := mini(710,int(size.x)-28)
+		stamp(mid-span*0.5,size.y-135,warning,GOLD,span)
 	var message := ""
 	var color := Art.CREAM
 	var progress = garden.arena.trials.progress
@@ -261,6 +300,7 @@ func _draw() -> void:
 				stamp(mid-170,66+i*20,nameplate,Art.CREAM,340)
 	var pot = garden.field.crafting.gourmet
 	if pot.left>0:
+		raid_top = maxf(raid_top,104)
 		var center := Vector2(size.x/2,78)
 		Art.panel(self,Rect2(center-Vector2(136,18),Vector2(272,36)),9)
 		Art.label(self,center-Vector2(0,3),"Cooking   •   %s   %.1fs"%[garden.field.Pack.CATALOG[pot.output].title,pot.left],Art.CREAM,14)
@@ -301,6 +341,8 @@ func _draw() -> void:
 		if target and target.kind in garden.Atlas.FLORA:
 			controls = "Right-click for details     M Move     H Repair     Del Salvage"
 		stamp(mid-255,95,controls,GOLD,510)
+	if show_raid and not garden.field.opened and $"../Guide".page==0 and not get_tree().paused:
+		raid_banner(warning,waves.portraits())
 	var target_name: String = "" if garden.field.opened or get_tree().paused else garden.field.closest_building(true)
 	if garden.arena.coop!=null and garden.arena.coop.helping():
 		target_name = ""

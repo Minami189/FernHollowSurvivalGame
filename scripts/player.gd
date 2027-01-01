@@ -11,6 +11,7 @@ var hart_cooldown := 0.0
 var shield_time := 0.0
 var grass_time := 0.0
 var slow_time := 0.0
+var pollen := false
 var recoil := Vector2.ZERO
 var aim := Vector2.RIGHT
 var frost_slow := false
@@ -55,6 +56,8 @@ func advance(delta: float, movement: Vector2, facing: Vector2, dash: bool) -> vo
 		return
 	if slow_time>0:
 		movement *= 0.55
+	elif pollen:
+		movement *= 0.75
 	if not facing.is_zero_approx():
 		aim = facing.normalized()
 	var cost := settings.cooldown*DASH_COST/7.0

@@ -48,7 +48,7 @@ func tune(c: Node) -> void:
 	c.strike(foe,1)
 	check(foe.flash>0 and foe.get_node("View").material==null,"hit flash leaves attack layer alone")
 	c.trials.levels = {"Tempo":1,"Frenzy":1}
-	check(is_equal_approx(c.trials.attack_rate(),1.3),"stack attack speed")
+	check(is_equal_approx(c.trials.attack_rate(),1.15),"stack attack speed")
 
 func run() -> void:
 	var world := preload("res://tests/fixture.gd").world()
@@ -237,7 +237,7 @@ func run() -> void:
 	t.levels = {"Wind":1,"Endurance":1,"Vitality":1,"Pack":1,"Colony":1,"Roots":1,"Forest":1,"Stride":1,"Edge":1,"Spikes":1}
 	t.apply_stats(c)
 	check(c.survival.health==105 and g.hp_bonus==40 and g.ally_limit==g.base_limit+3 and p.speed_bonus==2,"card bonuses")
-	check(p.dash_bars==10 and p.dash_rate==0.5 and t.power(true)==1 and t.power(false)==2,"stamina and attack cards")
+	check(p.dash_bars==10 and p.dash_rate==0.5 and t.damage(8)==9 and is_equal_approx(t.damage(10,false),10.5),"stamina and attack cards")
 	j.restore(j.snapshot())
 	check(c.survival.health==105 and g.ally_limit==g.base_limit+3,"card reload")
 	key(KEY_L)

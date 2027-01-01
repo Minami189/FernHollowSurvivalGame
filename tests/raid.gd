@@ -66,7 +66,10 @@ func run() -> void:
 				if waves.pending.is_empty():
 					break
 				waves.tick(2)
-			var count: int = waves.active_count()
+			var count := 0
+			for actor in c.enemies:
+				if actor.origin=="wave":
+					count += waves.Hunter.COST.get(actor.species,1)
 			safe = safe and count>previous and count==waves.rules.strength(day,wave)
 			total += count
 			previous = count

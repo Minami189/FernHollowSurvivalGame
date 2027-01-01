@@ -1,5 +1,24 @@
 [Exploration and five-night balance](STAGE_10_11.md) • [Dedicated multiplayer](COOP.md)
 
+# Night threat portraits
+
+The top-center wave banner shows the direction, countdown and portraits from scripts/night_art.gd. Scouting shows a brief preview and the Dusk Bell reveals the lineup before dusk. Each player sees a silhouette until a living specialist enters their view during play. Previously fought species also count. The personal learned dictionary persists these sightings separately from compass unlocks.
+
+Check the final wave of night 6 with a returning player and a new guest. Compare the Rootbreaker and Lantern Moth portraits before and after contact. Confirm the preview stays clear of the ally command, cooking progress and guide.
+
+# Night encounters and augment limits
+
+The host schedules specialists and tracks one hunt in scripts/waves.gd. See [night tuning](BALANCING.md) for the schedule and recipes. Approach assignments in scripts/raid_tactics.gd are temporary. Attack state, scouting, lures and the surviving Gardener persist through world snapshots. Clients draw warnings and reconstruct hedge collision from host positions. Existing saves can omit the new fields. Offensive picks are reconciled per survivor in scripts/trials.gd.
+
+Automated coverage includes tests/night_roles.gd for caps and saved picks, shielding, staggering, the Piper, pollen, buds, hunts, scouting and Night Seed recipes. tests/raid.gd checks wave spending and escalation.
+
+Manual playtest checklist
+
+1. In a solo test world open F6, use G to advance the day, close the menu and press N. F7 advances to the next warning. Compare nights 3, 6, 7 and 9 in an open field and at a garden with a single gate.
+2. Approach tracks in daylight. Check the forecast and first escort count. Check that repeated frontal Storm Bell hits allow the Rootbreaker to finish its bite. Attack from behind to interrupt it and draw it away from the plant. Break the Piper’s sight with a wall.
+3. Cut one bud, walk around the other hedge and let the Gardener survive dawn. Save, reload and follow the hunt marker. Each participant should receive one trophy. Check both workbench options.
+4. Repeat with separated players on a real network and on Android. Check for lag around dawn, readable warnings, crowded gates and usable dodge routes. Compare sword, shotgun and ally-heavy builds before changing the caps.
+
 # Enemy windups and encounter mix
 
 See [enemy size and encounter mix](BALANCING.md) for tuning. Species size is shared by the local spawn, save restore and multiplayer replica paths. Mottle uses the existing host-driven barrage system. Skipper afterimages use a short history of rendered positions on each client. The changes do not require new save fields.

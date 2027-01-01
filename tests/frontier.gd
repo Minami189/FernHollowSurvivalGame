@@ -170,11 +170,14 @@ func run() -> void:
 	check(j.check.valid(j.snapshot()),"new dens save")
 	j.restore(old)
 	for i in 3:
+		# A complete axolotl trio costs three slots. Opening wave one only has two.
 		waves.begin(1)
+		waves.launched = 1
 		waves.launch()
 		check(not waves.pending.has(Atlas.REGIONAL[i]),"locked "+Atlas.REGIONAL[i])
 		waters.opened[i] = true
 		waves.begin(1)
+		waves.launched = 1
 		waves.launch()
 		check(waves.pending.has(Atlas.REGIONAL[i]),"unlocked "+Atlas.REGIONAL[i])
 		waters.opened[i] = false

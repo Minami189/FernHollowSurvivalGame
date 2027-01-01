@@ -81,6 +81,8 @@ static func _static_init() -> void:
 	add("door_kit",{"wood":3,"cord":1},"Workbench")
 	add("wood_floor",{"wood":1},"Pack")
 	add("stone_floor",{"stone":1},"Pack")
+	add("raid_lure",{"night_seed":1,"vine":2,"berries":2},"Workbench")
+	add("watch_bell",{"night_seed":1,"cord":1,"wood":2},"Workbench")
 	add("wrap",{"cord":6,"shell":1},"Workbench")
 
 static func result_description(recipe: Recipe) -> String:

@@ -30,7 +30,7 @@ func run() -> void:
 		field.bag.slots[0] = Pack.make(item.id)
 		arena.recovery = 0
 		arena.attack()
-		assert(is_equal_approx(arena.recovery,0.5 if item.id=="flare_gun" else item.interval/1.3),item.id)
+		assert(is_equal_approx(arena.recovery,0.5 if item.id=="flare_gun" else item.interval/1.15),item.id)
 	assert(Pack.CATALOG.thorn.damage==10)
 	for id in ["wood","vine","flint","stone","stick"]:
 		assert(Pack.CATALOG[id].stack_limit==32)

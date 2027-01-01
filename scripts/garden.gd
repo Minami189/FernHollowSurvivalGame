@@ -534,7 +534,7 @@ func heal_ally(target: Node2D,amount: float) -> void:
 func passive_time(unit: Node2D,delta: float) -> float:
 	var blocked := minf(delta,unit.combat_left)
 	unit.combat_left = maxf(0,unit.combat_left-delta)
-	return delta-blocked
+	return (delta-blocked)*(1.1 if arena.trials.count("Overgrowth") else 1.0)
 
 func heal_circle(center: Vector2,radius: float,amount: float,passive := false) -> void:
 	if session.state.health>0 and player.position.distance_to(center)<=radius:

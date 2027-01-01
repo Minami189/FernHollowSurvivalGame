@@ -1078,6 +1078,8 @@ func publish() -> void:
 	var foes := {}
 	for foe in c.enemies:
 		foes[str(foe.name)] = [foe.species,foe.position,foe.velocity,foe.windup,foe.target,foe.swing,foe.life.current,foe.flash,foe.attack_facing,foe.boss.snapshot() if foe.boss else {},foe.origin,foe.giant,foe.life.maximum,foe.grass_time,foe.charge,foe.stunned,foe.attached,foe.home,foe.trait_mask]
+		if not foe.special.is_empty():
+			foes[str(foe.name)].append(foe.special)
 	var casts := {}
 	for plant in garden.plants:
 		if plant.wild and plant.kind in ["melon","balm"] and (plant.warning>0 or plant.beam>0):
@@ -1184,6 +1186,8 @@ func state(packet: Array) -> void:
 		foe.flash = row[7]
 		foe.attack_facing = row[8]
 		foe.home = row[17]
+		if row.size()>19:
+			foe.special = row[19]
 		foe.trait_mask = row[18] if row.size()>18 else 0
 		if foe.boss:
 			foe.boss.restore(row[9],foe)
@@ -1538,6 +1542,11 @@ func request_hex() -> void:
 func request(action: String,key := "",point := Vector2.ZERO,amount := 0.0,stack := {}) -> void:
 	command.rpc_id(1,revision,action,key,point,float(amount),stack)
 
+func request_lure() -> void:
+	var state: Dictionary = Profiles.capture(self)
+	if f.bag.spend("raid_lure",1):
+		request("raid_lure","",hero.position,0.0,state)
+
 func request_wire(a: Vector2,b: Vector2) -> void:
 	var state: Dictionary = Profiles.capture(self)
 	if f.bag.spend("light_wire",garden.wires.cost(a,b)):
@@ -1615,6 +1624,20 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 		return
 	var pos: Vector2 = roster[id].pos
 	match action:
+		"raid_lure":
+			if not Profiles.acceptable(stack,journal.check):
+				return
+			var bag := Pack.new()
+			bag.restore_slots(stack.life.items)
+			if not bag.spend("raid_lure",1):
+				return
+			if not $"../Waves".can_lure(pos):
+				grant.rpc_id(id,Pack.make("raid_lure",1))
+				return
+			stack.life.items = bag.snapshot()
+			profiles.accounts[roster[id].username.to_lower()].state = stack
+			$"../Waves".lure(pos)
+			sync_world()
 		"pet_hit":
 			for pet in roster[id].pets:
 				if p.distance_to(pet[1])<100 and amount>0 and amount<=pet[10]:
@@ -1728,6 +1751,9 @@ func command(epoch: int,action: String,key: String,p: Vector2,amount: float,stac
 						break
 			else:
 				c.survival.fuel = minf(c.survival.tuning.capacity,c.survival.fuel+c.survival.tuning.wood_seconds)
+		"bud":
+			if pos.distance_to(p)<800:
+				c.night_garden.cut(c,p)
 		"hit","bell_hit":
 			for actor in c.enemies:
 				if str(actor.name)==key and pos.distance_to(actor.position)<1200:
@@ -1807,7 +1833,7 @@ func vault_notice(message: String) -> void:
 
 @rpc("authority","call_remote","reliable")
 func receive_augment(cards: Array) -> void:
-	c.trials.offers.append(cards)
+	c.trials.accept_cards(cards)
 	f.processed.emit("discover")
 	f.tell("Augment collected   •   Press Y")
 

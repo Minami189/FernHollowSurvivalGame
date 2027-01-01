@@ -612,6 +612,16 @@ func eat(finish := false) -> void:
 			bag.slots[selected] = worn
 			armor = 0.0
 		return
+	if slot.id=="raid_lure":
+		if not $"../Waves".can_lure(player.position):
+			tell("Use at night outdoors • one active lure at a time")
+			return
+		if guest():
+			network().request_lure()
+		else:
+			bag.take(selected,1)
+			$"../Waves".lure(player.position)
+		return
 	if slot.id=="pumpkin_armor":
 		var old := armor
 		armor = slot.durability
